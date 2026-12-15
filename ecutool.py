@@ -1,0 +1,539 @@
+#!/usr/bin/env python3
+"""
+ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
+
+  python ecutool.py profiles
+  python ecutool.py inspect FILE.bin             detect ECU/software, verify checksums
+  python ecutool.py checksum FILE.bin --out FIXED.bin [--fix-all --yes]
+  python ecutool.py diff a.bin b.bin
+  python ecutool.py dump MS42 --chip <flashrom chip> --out ms42_car1
+  python ecutool.py ident  --port COM3           (or /dev/ttyUSB0)
+  python ecutool.py live   --port COM3 [--all]
+  python ecutool.py faults --port COM3 [--prg MS420DS0.prg]   (experimental)
+  python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570  DME hardware number -> BMW family (from your own file)
+  python ecutool.py fault-text --prg MS420DS0.prg 1 2 7        look up fault location numbers offline
+  python ecutool.py faults-clear --port COM3 --yes
+  python ecutool.py readmem --port COM3 --addr 0x48000 --len 64   (experimental)
+
+Requires: pip install pyserial (K-line commands); flashrom (dump only).
+
+What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
+MS43 430069 detection/checksums were checked against real stock files; the K-line fault,
+all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
+have NOT been tested on a car. This tool never writes to an ECU.
+"""
+import argparse, hashlib, os, stat, struct, subprocess, sys
+
+PROFILES = {
+    "MS42": {"cars": "E46 M52TU (328i)", "proto": "ds2", "addr": 0x12,
+             "programmer": "ch341a_spi", "chip": None, "notes": "C167 MCU"},
+    "MS41": {"cars": "E36 M52 6-cyl", "proto": "ds2", "addr": 0x12,
+             "programmer": "ch341a_spi", "chip": None, "notes": "C167 MCU"},
+    "M1.7": {"cars": "E36 4-cyl (Motronic 1.7/3.x)", "proto": None, "addr": None,
+             "programmer": "ch341a_spi", "chip": None,
+             "notes": "Often socketed EPROM; confirm protocol and chip"},
+}
+
+WRITE_CHECKLIST = """BEFORE YOU WRITE THIS TO A DME:
+ - Keep an untouched backup of the original (read twice, compare hashes).
+ - Practise on a spare DME with the same hardware number first.
+ - Stable 12 V supply, ignition on, engine off, laptop must not sleep. An interrupted write can leave the ECU unable to start or talk.
+ - A 512 KB file read over OBD must only be written with OBD software.
+ - Do not change the bootloader area or the ISN: it is one-time programmable, and a changed ISN can desync the EWS.
+ - Confirm the software ID and hardware number match your ECU."""
+
+
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+# ---------------------------------------------------------------- file inspection
+def ascii_at(d, a, n):
+    return "".join(chr(b) for b in d[a:a + n] if 32 <= b < 127)
+
+
+def detect_version(d):
+    r = {"family": None, "ident": None, "cal_ver": None, "size": len(d)}
+    if len(d) != 0x80000:
+        return r
+    ident = ascii_at(d, 0x3F80, 64)
+    if ident[:4] != "5WK9":
+        return r
+    r["ident"] = ident
+    fam = ascii_at(d, 0x3F94, 4)
+    if fam in ("MS42", "MS43"):
+        r["family"] = fam
+        r["cal_ver"] = ascii_at(d, {"MS42": 0x48000, "MS43": 0x70000}[fam] + 8, 6)
+    return r
+
+
+KNOWN_VERSIONS = {"MS42": ["0110C6"], "MS43": ["430069"]}
+
+
+def _crc_table():
+    t = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = (c >> 1) ^ 0xA001 if c & 1 else c >> 1
+        t.append(c)
+    return t
+
+
+CRC_TAB = _crc_table()
+# CRC-16 (poly 0x8005, reflected, no final XOR). Each block has a table entry in the file:
+# [crc LE16][count LE16][start LE32, end LE32] x count.  Worked out from stock files.
+CS_BLOCKS = [
+    {"name": "Boot", "at": 0x3C24, "init": 0x2D2D, "ranges": [(0x0, 0x3C23)],
+     "note": "confirmed on MS42 and 18 MS43 stock files"},
+    {"name": "Calibration", "at": 0x4FEE0, "init": 0x3643, "ranges": [(0x48000, 0x4F843)],
+     "note": "confirmed on 16 different stock calibrations"},
+    {"name": "Program", "at": 0x50306, "init": 0x3030,
+     "ranges": [(0x500A4, 0x50305), (0x50342, 0x52EFD), (0x60000, 0x60C43), (0x70000, 0x7EC65),
+                (0x11000, 0x1FFFD), (0x20000, 0x2FFFD), (0x30000, 0x3FFFF)],
+     "note": "one data point only (program code is identical in every stock file)"},
+]
+CS_BOOT_MS43 = {"name": "Boot", "at": 0x3C24, "init": 0x2D2D, "ranges": [(0x0, 0x308D)],
+                "note": "confirmed on 18 MS43 stock files"}
+
+
+def cs_blocks_for(d):
+    f = detect_version(d)["family"]
+    return CS_BLOCKS if f == "MS42" else [CS_BOOT_MS43] if f == "MS43" else []
+
+
+def cs_entry(d, at):
+    stored, cnt = struct.unpack_from("<HH", d, at)
+    ranges = [struct.unpack_from("<II", d, at + 4 + 8 * i) for i in range(min(cnt, 16))]
+    return stored, ranges
+
+
+def cs_layout_ok(d, blk):
+    _, ranges = cs_entry(d, blk["at"])
+    return [tuple(r) for r in ranges] == [tuple(r) for r in blk["ranges"]]
+
+
+def cs_compute(d, blk):
+    c = blk["init"]
+    for a, b in blk["ranges"]:
+        for i in range(a, b + 1):
+            c = (c >> 8) ^ CRC_TAB[(c ^ d[i]) & 0xFF]
+    return c & 0xFFFF
+
+
+def cs_status(d):
+    out = []
+    for blk in cs_blocks_for(d):
+        if not cs_layout_ok(d, blk):
+            out.append((blk, None, None, False))
+            continue
+        stored, calc = cs_entry(d, blk["at"])[0], cs_compute(d, blk)
+        out.append((blk, stored, calc, stored == calc))
+    return out
+
+
+def cmd_inspect(a):
+    d = open(a.file, "rb").read()
+    print(f"{a.file}: {len(d)} bytes  SHA-256 {hashlib.sha256(d).hexdigest()}")
+    v = detect_version(d)
+    if not v["ident"]:
+        print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS4x dump.")
+        print("(Older-DME, S54 and other files: use the web page's map viewer; this tool has no checksum rules for them.)")
+        return
+    print("Ident:", v["ident"])
+    print(f"Family {v['family']}, calibration software {v['cal_ver']}")
+    known = v["family"] and v["cal_ver"] in KNOWN_VERSIONS.get(v["family"], [])
+    print("Version has been checked against real dumps." if known else
+          "WARNING: this software version has not been checked. Layouts and checksum tables may differ.")
+    for blk, stored, calc, ok in cs_status(d):
+        if stored is None:
+            print(f"  {blk['name']:12} block table differs from the known layout; not checked")
+        else:
+            print(f"  {blk['name']:12} stored 0x{stored:04X} calculated 0x{calc:04X}  {'OK' if ok else 'MISMATCH'}  ({blk['note']})")
+    if v["family"] == "MS43":
+        print("  MS43: only the boot checksum is known; program and calibration tables were not identified.")
+
+
+def cmd_checksum(a):
+    d = bytearray(open(a.file, "rb").read())
+    v = detect_version(bytes(d))
+    if v["family"] != "MS42":
+        sys.exit("Checksum correction is only available for MS42 512 KB files.")
+    before = {b["name"]: ok for b, _, _, ok in cs_status(bytes(d))}
+    names = ["Calibration"] + (["Boot", "Program"] if a.fix_all else [])
+    if a.fix_all and not a.yes:
+        sys.exit("--fix-all rewrites the boot and program checksums too. The program method rests on one stock reference, "
+                 "and a changed boot area needs boot-mode flashing. Re-run with --yes if you understand that.")
+    changed = []
+    for blk in CS_BLOCKS:
+        if blk["name"] not in names:
+            continue
+        if not cs_layout_ok(bytes(d), blk):
+            print(f"{blk['name']}: block table differs from the known layout; NOT touched.")
+            continue
+        was, calc = cs_entry(bytes(d), blk["at"])[0], cs_compute(bytes(d), blk)
+        if was != calc:
+            d[blk["at"]], d[blk["at"] + 1] = calc & 0xFF, calc >> 8
+            changed.append(blk["name"])
+            print(f"{blk['name']}: 0x{was:04X} -> 0x{calc:04X}")
+    if not changed:
+        print("Nothing to fix.")
+        return
+    for blk, stored, calc, ok in cs_status(bytes(d)):
+        if before.get(blk["name"]) and not ok:
+            sys.exit(f"Refusing to save: the result would fail {blk['name']}, which passed before.")
+    if os.path.abspath(a.out) == os.path.abspath(a.file):
+        sys.exit("--out must differ from the input; originals are never overwritten.")
+    open(a.out, "wb").write(bytes(d))
+    print(f"Saved {a.out}  SHA-256 {hashlib.sha256(bytes(d)).hexdigest()}")
+    print(WRITE_CHECKLIST)
+
+
+# ---------------------------------------------------------------- chip dump / diff
+def cmd_profiles(_):
+    for k, p in PROFILES.items():
+        print(f"{k:5} {p['cars']:32} proto={p['proto']} chip={p['chip']}")
+
+
+def cmd_dump(a):
+    p = PROFILES[a.profile]
+    chip = a.chip or p["chip"]
+    if not chip:
+        sys.exit("No chip set. Pass --chip (see `flashrom -L`).")
+    hashes = []
+    for i in range(3):
+        path = f"{a.out}_read{i}.bin"
+        subprocess.run(["flashrom", "-p", p["programmer"], "-c", chip, "-r", path], check=True)
+        hashes.append(sha(path))
+        print(i, hashes[-1])
+    if len(set(hashes)) != 1:
+        sys.exit("MISMATCH: check wiring, voltage, MCU interference.")
+    golden = f"{a.out}_BACKUP.bin"
+    os.replace(f"{a.out}_read0.bin", golden)
+    os.chmod(golden, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+    print(f"OK: 3 identical reads. Backup: {golden} (read-only). Edit copies only.")
+
+
+def cmd_diff(a):
+    x, y = open(a.a, "rb").read(), open(a.b, "rb").read()
+    if len(x) != len(y):
+        print(f"Size differs: {len(x)} vs {len(y)}")
+    start, n = None, min(len(x), len(y))
+    for i in range(n + 1):
+        d = i < n and x[i] != y[i]
+        if d and start is None:
+            start = i
+        elif not d and start is not None:
+            print(f"0x{start:06X}-0x{i-1:06X} ({i-start} bytes)")
+            start = None
+
+
+# ---------------------------------------------------------------- K-line / DS2
+def ds2_frame(addr, data=b"\x00"):
+    body = bytes([addr, len(data) + 3]) + bytes(data)
+    c = 0
+    for b in body:
+        c ^= b
+    return body + bytes([c])
+
+
+def ds2_parse(r):
+    """Returns (ok, payload, why). payload excludes address, length, ack and checksum."""
+    if len(r) < 4:
+        return False, b"", "reply too short"
+    if r[1] != len(r):
+        return False, b"", f"length byte {r[1]} but {len(r)} bytes received"
+    c = 0
+    for b in r:
+        c ^= b
+    if c:
+        return False, b"", "checksum failed"
+    return r[2] == 0xA0, bytes(r[3:-1]), f"ack 0x{r[2]:02X}"
+
+
+class Ds2:
+    def __init__(self, port, ser=None):
+        if ser is None:
+            import serial
+            ser = serial.Serial(port, 9600, bytesize=8, parity=serial.PARITY_EVEN, stopbits=1, timeout=1)
+        self.s = ser
+
+    def transact(self, addr, data):
+        req = ds2_frame(addr, data)
+        self.s.reset_input_buffer() if hasattr(self.s, "reset_input_buffer") else None
+        self.s.write(req)
+        self.s.read(len(req))                     # discard K-line echo
+        head = self.s.read(2)                     # address, length
+        if len(head) < 2:
+            return req, b""
+        rest = self.s.read(max(0, head[1] - 2))
+        return req, head + rest
+
+
+# Battery byte position (payload offset) per BMW part number, from ms4x.net Logger.S.
+LIVE_BAT_OFFSET = {"1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20,
+                   "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22}
+BAT_MUL = 0.1015625   # ms4x.net Logger.S; the Arduino DS2 library uses 0.1
+# [name, payload byte, bytes (2 = big-endian 16-bit), factor, offset, unit]
+# from the MS420DS0 diagnostic job layout; valid only where the battery byte is at position 20.
+LIVE_MS42 = [
+    ('MOTORDREHZAHL', 0, 2, 1.0, 0.0, '1/min'),
+    ('MOTORTEMPERATUR_MWB', 8, 1, 0.75, -48.0, '°C'),
+    ('OEL_TEMPERATUR_MWB', 9, 1, 0.7961, -48.0, '°C'),
+    ('AN_LUFTTEMPERATUR_MWB', 7, 1, 0.75, -48.0, '°C'),
+    ('KUEHLW_AUSL_TEMPERATUR_MWB', 10, 1, 0.75, -48.0, '°C'),
+    ('UBATT', 20, 1, 0.10196, 0.0, 'V'),
+    ('GESCHWINDIGKEIT', 2, 1, 1.0, 0.0, 'km/h'),
+    ('DKP_WINKEL', 4, 1, 0.46862, 0.0, ''),
+    ('PWG_WINKEL_OLD', 3, 1, 0.46862, 0.0, ''),
+    ('ZUENDWINKEL', 11, 1, -0.375, 72.0, '°'),
+    ('LAMBDA_INTEGRATOR_1', 21, 2, 1.5259e-05, 0.5, ''),
+    ('LAMBDA_INTEGRATOR_2', 23, 2, 1.5259e-05, 0.5, ''),
+    ('DREHZAHL_E_LUEFTER_VON_AC', 33, 1, 1.0, 0.0, ''),
+    ('EINSPRITZZEIT', 12, 2, 0.004, 0.0, ''),
+    ('LMM_MASSE', 5, 2, 0.25, 0.0, ''),
+    ('LL_INTEGRATOR', 14, 2, 0.001526, 0.0, ''),
+    ('LL_STELLER_TV', 16, 2, 0.001526, 0.0, ''),
+    ('DK_ADAPTION', 32, 1, 0.3922, 0.0, ''),
+    ('LS_VKAT_HEIZUNG_TV_1', 25, 1, 0.3906, 0.0, ''),
+    ('LS_VKAT_HEIZUNG_TV_2', 26, 1, 0.3906, 0.0, ''),
+    ('LS_NKAT_HEIZUNG_TV_1', 27, 1, 0.3906, 0.0, ''),
+    ('LS_NKAT_HEIZUNG_TV_2', 28, 1, 0.3906, 0.0, ''),
+    ('LAST', 29, 2, 0.02119, 0.0, ''),
+    ('K_MW_1', 31, 1, 0.02, 0.0, ''),
+    ('K_MW_4', 32, 1, 0.02, 0.0, ''),
+    ('INT', 21, 2, 0.0015259, -50.0, ''),
+    ('INT_2', 23, 2, 0.0015259, -50.0, ''),
+    ('LMM', 5, 2, 0.25, 0.0, ''),
+    ('LL_LUFTBEDARF', 5, 2, 0.25, 0.0, ''),
+]
+
+
+def need_ds2(a):
+    return Ds2(a.port)
+
+
+def read_id(link):
+    req, rep = link.transact(0x12, b"\x00")
+    ok, pl, why = ds2_parse(rep)
+    print("TX", req.hex(" "), " RX", rep.hex(" "))
+    if not ok:
+        sys.exit(f"No valid positive reply ({why}).")
+    ecu = ascii_at(pl, 0, 7)
+    print("ECU id (BMW part number):", ecu)
+    return ecu
+
+
+def cmd_ident(a):
+    read_id(need_ds2(a))
+
+
+def cmd_live(a):
+    link = need_ds2(a)
+    ecu = read_id(link)
+    req, rep = link.transact(0x12, b"\x0B\x03")
+    ok, pl, why = ds2_parse(rep)
+    print("TX", req.hex(" "), " RX", rep.hex(" "))
+    if not ok:
+        sys.exit(f"General values: no valid positive reply ({why}).")
+    known = ecu in LIVE_BAT_OFFSET
+    off = LIVE_BAT_OFFSET.get(ecu, 16)
+    if off < len(pl):
+        print(f"Battery voltage: {pl[off] * BAT_MUL:.2f} V (payload byte {off}"
+              f"{'' if known else ', a default position that is not confirmed for this ECU'})")
+    if not a.all:
+        return
+    if LIVE_BAT_OFFSET.get(ecu) != 20:
+        print("This ECU's reply layout differs from (or could not be matched to) the one in the MS420DS0 file; "
+              "raw payload shown, nothing guessed:", pl.hex(" "))
+        return
+    print("Values per the MS420DS0 job layout (EXPERIMENTAL; confirm with a value you know, e.g. cold coolant):")
+    for name, o, n, f, ofs, unit in LIVE_MS42:
+        if o + n > len(pl):
+            continue
+        raw = pl[o] * 256 + pl[o + 1] if n == 2 else pl[o]
+        print(f"  {name:34} {raw * f + ofs:10.2f} {unit}   (raw {raw}, byte {o})")
+
+
+def load_fault_texts(prg):
+    """Fault location number -> text, read at run time from your own BMW .prg (e.g. MS420DS0.prg).
+    Needs decoderPrg.py from BimmerDaten (GPL-3.0) next to this file or on PYTHONPATH; nothing from BMW is bundled."""
+    try:
+        import decoderPrg
+    except ImportError:
+        sys.exit("--prg needs decoderPrg.py from the BimmerDaten project (GPL-3.0) in the same folder as ecutool.py.")
+    p = decoderPrg.parse_prg(prg)
+    t = next((x for x in p.tables if x.name.upper() == "FORTTEXTE"), None)
+    if not t:
+        sys.exit(f"{prg} has no FORTTEXTE table (fault location texts).")
+    cols = [c.upper() for c in t.columns]
+    i_ort, i_txt = cols.index("ORT"), cols.index("ORTTEXT")
+    out = {}
+    for r in t.rows:
+        try:
+            out[int(r.values[i_ort], 0)] = r.values[i_txt]
+        except (ValueError, IndexError):
+            pass
+    return out
+
+
+# Word-level German->English glossary (my own wording, ~170 terms). Applied at run time to text read from your own .prg;
+# no BMW table is bundled. Unknown words are left in German, so the output is a rough gloss, not a proper translation.
+_GL = {
+ "ansteuerung":"control of","zuendung":"ignition","zuendspule":"ignition coil","zylinder":"cylinder","zylindern":"cylinders",
+ "einspritzventil":"injector","signal":"signal","bank":"bank","kat":"catalyst","nkat":"rear catalyst","lambdasonde":"O2 sensor",
+ "sonde":"sensor","geber":"sensor","plausibilitaet":"plausibility","plausibilitaetsfehler":"plausibility error","vor":"before",
+ "nach":"after","magnetventil":"solenoid valve","potentiometer":"potentiometer","fahrerwunsch":"driver demand","leck":"leak",
+ "verbrennungsaussetzer":"misfire","drosselklappen":"throttle","drosselklappe":"throttle","motordrosselklappe":"electronic throttle",
+ "motordrosselklappen":"electronic throttle","tank":"fuel tank","fuehler":"sensor","auslass":"exhaust","einlass":"intake",
+ "lambdasondenheizung":"O2 sensor heater","regel":"control","nockenwelle":"camshaft","nockenwellengeber":"camshaft sensor",
+ "kurbelwellengeber":"crankshaft sensor","und":"and","oder":"or","fehler":"fault","diagnose":"diagnosis","diagnosefehler":"diagnosis fault",
+ "pumpe":"pump","nicht":"not","maximalwert":"maximum value","minimalwert":"minimum value","ueberschritten":"exceeded",
+ "unterschritten":"not reached","kein":"no","heizleistung":"heater power","lambdatrimmregelung":"fuel trim control",
+ "kuehlmitteltemperatur":"coolant temperature","kuehlwassertemperatur":"coolant temperature","multifunktionslenkrad":"multifunction steering wheel",
+ "tankentlueftung":"evaporative purge","klemmt":"stuck","leerlaufsteller":"idle actuator","leerlaufssteller":"idle actuator",
+ "spule":"coil","relais":"relay","bremslichtschalter":"brake light switch","bremslichttestschalter":"brake light test switch",
+ "ueberwachung":"monitoring","schnittstelle":"interface","zuendstrommessung":"ignition current measurement","klopfsensor":"knock sensor",
+ "selbsttest":"self test","endlage":"end position","position":"position","referenzspannung":"reference voltage","spannungsregler":"voltage regulator",
+ "mechanischer":"mechanical","mechanisch":"mechanical","kennfeldkuehlung":"map cooling","instrumemtenkombi":"instrument cluster",
+ "botschaft":"message","mehr":"more","kraftstoffsystem":"fuel system","erkannt":"detected","offen":"open","kurzschluss":"short circuit",
+ "adaption":"adaptation","spannungshub":"voltage swing","lambdaregelung":"lambda control","regelanschlag":"control limit","spannung":"voltage",
+ "langsam":"slow","sprungzeit":"switching time","lambdareglerabweichung":"lambda controller deviation","gross":"large","grosses":"large",
+ "kleines":"small","regelfrequenz":"control frequency","fehlerhaft":"faulty","schaltzeit":"switching time",
+ "katalysatorwirkungsgrad":"catalyst efficiency","durchsatz":"flow","sekundaerluftsystem":"secondary air system","sekundaerluft":"secondary air",
+ "sekundaerluftpumpe":"secondary air pump","sekundaerluftventil":"secondary air valve","gering":"low","unplausibel":"implausible",
+ "plausibel":"plausible","luftmassenmesser":"air mass meter","motor":"engine","kuehleraustritt":"radiator outlet","maximale":"maximum",
+ "ansauglufttemperatur":"intake air temperature","schliessende":"closing","oeffnende":"opening","kupplungsschalter":"clutch switch",
+ "pedalwertgeber":"pedal position sensor","wipptaster":"rocker switch","kraftstoffkreislaufumschaltung":"fuel circuit switching",
+ "abgasklappe":"exhaust flap","widerstand":"resistance","kraftstoffpumpe":"fuel pump","klimakompressor":"A/C compressor",
+ "steuergeraete":"control units","steuergeraet":"control unit","ansteuertastverhaeltnis":"drive duty cycle","schwergaengig":"sluggish",
+ "motoroeltemperatur":"engine oil temperature","saugrohr":"intake manifold","elektroluefter":"electric fan","saugstrahlpumpe":"jet pump",
+ "geschlossen":"closed","oeffnet":"opens","schliesst":"closes","verstopfte":"blocked","leitung":"line","feinleck":"fine leak","luftmasse":"air mass",
+ "gegenueber":"versus","endstufenabschaltung":"output stage shutdown","interner":"internal","system":"system","leerlaufdrehzahl":"idle speed",
+ "leckluft":"leak air","drehzahlueberwachung":"speed monitoring","manipulationsschutz":"tamper protection","an":"at","als":"than",
+ "geschwindigkeit":"speed","segmentzeitmessung":"segment time measurement","rundlauf":"smooth running","gestoert":"disturbed",
+ "funktionspruefung":"function test","zu":"too",
+}
+def gloss_en(text):
+    import re
+    def w(m):
+        k = m.group(0).lower()
+        return _GL.get(k, m.group(0))
+    return re.sub(r"[^\W\d_]+", w, str(text))
+
+
+def load_hwnr(path):
+    """Parse BMW's HWNR.DA2 (hardware number, exchange number, EPROM number, ECU family) from your own copy at run time.
+    Nothing from it is bundled. Returns {hwnr: (exchange, family)}."""
+    out = {}
+    with open(path, "r", encoding="latin-1") as f:
+        for ln in f:
+            ln = ln.strip()
+            if not ln or ln.startswith(";"):
+                continue
+            p = [x.strip() for x in ln.split(",")]
+            if len(p) >= 4 and p[0].isdigit():
+                out[p[0]] = (p[1], p[3])
+    return out
+
+
+def cmd_hw_lookup(a):
+    t = load_hwnr(a.hwnr)
+    for n in a.number:
+        r = t.get(n)
+        if not r:
+            print(f"{n}: not in this file")
+            continue
+        ex = "none" if r[0] in ("0000000", "9999999") else r[0]
+        print(f"{n}: family {r[1]}; exchange (replacement) number {ex}")
+
+
+def cmd_fault_text(a):
+    texts = load_fault_texts(a.prg)
+    for c in a.code:
+        t = texts.get(c)
+        print(f"{c}: {'(not in this file)' if t is None else (gloss_en(t) + '   [' + t + ']' if a.english else t)}")
+
+
+def cmd_faults(a):
+    texts = load_fault_texts(a.prg) if a.prg else {}
+    link = need_ds2(a)
+    req, rep = link.transact(0x12, b"\x04\x00")
+    print("TX", req.hex(" "), " RX", rep.hex(" "))
+    ok, pl, why = ds2_parse(rep)
+    if not ok:
+        sys.exit(f"No valid positive reply ({why}). Nothing more was sent.")
+    pages = min(pl[0] if pl else 0, 16)
+    print(f"First reply payload {pl.hex(' ')}. Its first byte ({pages}) is read as the number of pages: unconfirmed.")
+    for pg in range(1, pages + 1):
+        req, rep = link.transact(0x12, bytes([0x04, pg]))
+        print(f"Page {pg} TX", req.hex(" "), " RX", rep.hex(" "))
+        ok, pl, why = ds2_parse(rep)
+        if not ok:
+            print(f"  no valid reply ({why}); stopping.")
+            break
+        recs = pl[1:]
+        for i in range(0, len(recs) - 9, 10):
+            r = recs[i:i + 10]
+            print(f"  record {r.hex(' ')}  fault location number {r[0]}"
+                  f"{' = ' + (gloss_en(texts[r[0]]) if getattr(a, 'english', False) and r[0] in texts else texts.get(r[0], '(not in this file)')) if texts else ''}; bytes 2 and 3 are frequency and counter per the job")
+    print("Nothing was cleared." + ("" if texts else " Add --prg PATH_TO_MS420DS0.prg to show the fault text."))
+
+
+def cmd_faults_clear(a):
+    if not a.yes:
+        sys.exit("This sends 12 04 05 (FS_LOESCHEN) and erases stored fault codes and freeze-frame data. "
+                 "Read and note them first, then re-run with --yes.")
+    link = need_ds2(a)
+    req, rep = link.transact(0x12, b"\x04\x05")
+    ok, _, why = ds2_parse(rep)
+    print("TX", req.hex(" "), " RX", rep.hex(" "))
+    print("ECU acknowledged." if ok else f"No positive acknowledgement ({why}).")
+
+
+def cmd_readmem(a):
+    """EXPERIMENTAL read-only memory read: 12 09 06 00 AH AM AL LEN (SPEICHER_LIN_LESEN in MS420DS0/MS430DS0)."""
+    if not 1 <= a.len <= 255 or not 0 <= a.addr <= 0xFFFFFF:
+        sys.exit("--addr must fit in 24 bits and --len must be 1-255.")
+    link = need_ds2(a)
+    out = bytearray()
+    addr, left = a.addr, a.len
+    while left:
+        n = min(left, a.chunk)
+        data = bytes([0x06, 0x00, (addr >> 16) & 255, (addr >> 8) & 255, addr & 255, n])
+        req, rep = link.transact(0x12, data)
+        ok, pl, why = ds2_parse(rep)
+        print("TX", req.hex(" "), " RX", rep.hex(" "))
+        if not ok:
+            sys.exit(f"No valid positive reply at 0x{addr:06X} ({why}).")
+        out += pl[:n]
+        addr += n
+        left -= n
+    print(out.hex(" "))
+    if a.out:
+        open(a.out, "wb").write(bytes(out))
+        print("Saved", a.out)
+    print("Experimental: how the ECU's memory addresses map to file offsets has not been verified.")
+
+
+ap = argparse.ArgumentParser(description="BMW DME toolchain (never writes to an ECU)")
+sub = ap.add_subparsers(required=True)
+sub.add_parser("profiles").set_defaults(f=cmd_profiles)
+x = sub.add_parser("inspect"); x.add_argument("file"); x.set_defaults(f=cmd_inspect)
+x = sub.add_parser("checksum"); x.add_argument("file"); x.add_argument("--out", required=True)
+x.add_argument("--fix-all", action="store_true"); x.add_argument("--yes", action="store_true"); x.set_defaults(f=cmd_checksum)
+x = sub.add_parser("dump"); x.add_argument("profile", choices=PROFILES); x.add_argument("--chip"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_dump)
+x = sub.add_parser("diff"); x.add_argument("a"); x.add_argument("b"); x.set_defaults(f=cmd_diff)
+x = sub.add_parser("ident"); x.add_argument("--port", required=True); x.set_defaults(f=cmd_ident)
+x = sub.add_parser("live"); x.add_argument("--port", required=True); x.add_argument("--all", action="store_true"); x.set_defaults(f=cmd_live)
+x = sub.add_parser("faults"); x.add_argument("--port", required=True); x.add_argument("--prg"); x.add_argument("--english", action="store_true"); x.set_defaults(f=cmd_faults)
+x = sub.add_parser("fault-text"); x.add_argument("--prg", required=True); x.add_argument("--english", action="store_true", help="rough word-by-word English gloss, original German in brackets"); x.add_argument("code", type=lambda v: int(v, 0), nargs="+"); x.set_defaults(f=cmd_fault_text)
+x = sub.add_parser("hw-lookup"); x.add_argument("--hwnr", required=True, help="your own HWNR.DA2"); x.add_argument("number", nargs="+"); x.set_defaults(f=cmd_hw_lookup)
+x = sub.add_parser("faults-clear"); x.add_argument("--port", required=True); x.add_argument("--yes", action="store_true"); x.set_defaults(f=cmd_faults_clear)
+x = sub.add_parser("readmem"); x.add_argument("--port", required=True)
+x.add_argument("--addr", type=lambda v: int(v, 0), required=True); x.add_argument("--len", type=int, required=True)
+x.add_argument("--chunk", type=int, default=32); x.add_argument("--out"); x.set_defaults(f=cmd_readmem)
+
+if __name__ == "__main__":
+    args = ap.parse_args()
+    args.f(args)
