@@ -49,10 +49,10 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 - Some older definitions carry no category names, so those appear as "Group N".
 
 **S54 (MSS54 family)**
-- Definitions cover the 32 KB (MSS54) and 64 KB (MSS54HP and CSL) partial dumps only, not full flash images.
+- The definitions describe the 32 KB (MSS54) and 64 KB (MSS54HP and CSL) partial dumps. The page also accepts the full 512 KB (MSS54) and 1 MB (MSS54HP and CSL) images and maps the addresses into them. That mapping was verified byte-for-byte on 11 full dumps, and every table reads identically from a full image and its partial.
 - `hw1301` and `hw1401` have no matching published dump, so they are untested. `hw1901` was only tested against a neighbouring hardware version.
 - Hardware variants of the same ECU have maps in the same places, so "Find best match" often ties. Pick by the hardware number on your DME.
-- No S54 checksum is implemented. Saving an edited S54 file shows the older-DME warnings and the page cannot correct anything.
+- No S54 checksum is implemented, on purpose. The `checksum_compensator` in the MSS54-XDFs repo is built to keep the emissions CVN unchanged after edits, which I did not port. Saving an edited S54 file shows warnings and corrects nothing, so the checksums must be fixed with another tool before writing.
 - About 97 items per definition are not decoded (32-bit and other unsupported layouts).
 
 **MS43**

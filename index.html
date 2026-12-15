@@ -531,7 +531,7 @@ function detectVersion(d) {
 const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
 function reportVersion(v) {
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
-  if (!v.ident) { say("Software: no Siemens ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump."); return; }
+  if (!v.ident) { say("Software: no MS42/MS43 ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump (S54 and older DME files are fine for the map viewer)."); return; }
   say("Ident string (0x3F80): " + v.ident);
   say(`ECU family: ${v.family || "unknown"}    Calibration software ID: ${v.calVer || "unknown"}`);
   const known = v.family && KNOWN_VERSIONS[v.family] && KNOWN_VERSIONS[v.family].includes(v.calVer);
@@ -656,14 +656,16 @@ const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
 function preWriteCheck(orig, out) {
   const stop = [], warn = [], v = detectVersion(out);
   if (out.length !== orig.length) stop.push("the file size changed");
-  if (xdf && xdf.legacy && v.family !== "MS42") {
+  if (xdf && (xdf.legacy || xdf.noChecksum) && v.family !== "MS42") {
     if (out.every(x => x === 0xFF) || out.every(x => x === 0x00)) stop.push("the file is entirely blank (all 0xFF or all 0x00)");
-    if (xdf.binSize && out.length !== xdf.binSize) warn.push(`this definition is for a ${xdf.binSize}-byte image but the file is ${out.length} bytes`);
+    const okSz = [xdf.binSize, xdf.fullSize].filter(Boolean);
+    if (okSz.length && !okSz.includes(out.length)) warn.push(`this definition is for a ${okSz.join(" or ")}-byte image but the file is ${out.length} bytes`);
     const hit = [];
     for (const [a, b] of changedRanges(orig, out)) for (const c of (xdf.checksums || [])) if (a <= c.end && b >= c.start) hit.push(`${c.title || "checksum"} (${hx(c.start)}-${hx(c.end)}, stored at ${hx(c.store)})`);
     if (hit.length) warn.push("your edits fall inside a checksum range: " + [...new Set(hit)].join("; ") + ". This page cannot calculate that checksum, so you must correct it with your flashing tool or TunerPro, otherwise the ECU may refuse to run");
     else warn.push("this page does not know how this DME's checksum works, so it could not check or correct one; confirm your tool does that");
-    warn.push("this is an older-DME definition. Nothing here has been tested against a real dump from this ECU, and the byte order and scaling are taken from the definition as written; check the 'Definition fit' line and compare values with a known-good file before flashing");
+    if (!xdf.legacy) warn.push("this page cannot calculate or correct this ECU's checksums. An edited file will normally be rejected by the ECU until the checksums are corrected in another tool; check that tool's own instructions before writing");
+    else warn.push("this is an older-DME definition. Nothing here has been tested against a real dump from this ECU, and the byte order and scaling are taken from the definition as written; check the 'Definition fit' line and compare values with a known-good file before flashing");
   } else if (v.family === "MS42" && out.length === MS42.size) {
     for (const [name, a, b] of MS42.sections) {
       if (name === "Unused space") continue;
@@ -748,6 +750,12 @@ function compileMath(eq) {
   } catch (e) { return null; }
 }
 function mathOf(el) { const m = kid(el, "MATH"); return compileMath(m ? m.getAttribute("equation") : null); }
+// Some definitions describe a partial dump that is a slice of a bigger flash image; map those addresses into the full file.
+function xl(a) {
+  const sg = xdf && xdf.segOn ? xdf.seg : null;
+  if (sg) for (const [from, len, to] of sg) if (a >= from && a < from + len) return a - from + to;
+  return a;
+}
 // 0.50 definitions have no EMBEDDEDDATA: the cells sit at <address> with <indexsizebits> (default 8) bits each.
 function embOf(el) {
   const e = kid(el, "EMBEDDEDDATA"); if (e) return e;
@@ -757,7 +765,7 @@ function embOf(el) {
 }
 function elemSpec(emb, base, defLsb) {
   const flags = num(emb.getAttribute("mmedtypeflags")) || 0, a = emb.getAttribute("mmedaddress");
-  return { addr: a ? num(a) + base : null, bits: num(emb.getAttribute("mmedelementsizebits")) || 8,
+  return { addr: a ? xl(num(a) + base) : null, bits: num(emb.getAttribute("mmedelementsizebits")) || 8,
            signed: !!(flags & 1), lsb: (flags & 2) ? true : defLsb, isFloat: !!(flags & 4),
            rows: num(emb.getAttribute("mmedrowcount")), cols: num(emb.getAttribute("mmedcolcount")),
            stride: num(emb.getAttribute("mmedmajorstridebits")) || 0, colMajor: emb.getAttribute("popbycol") === "1" };
@@ -867,7 +875,12 @@ function xdfWarn(fileName) {
   if (!dump || !xdf) return;
   const v = detectVersion(dump);
   if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS43 definitions describe the calibration region only
-  if (xdf.legacy) {
+  if (xdf.seg) xdf.segOn = !!xdf.fullSize && dump.length === xdf.fullSize;
+  if (xdf.seg) {
+    if (xdf.segOn) say(`This definition describes a ${xdf.binSize / 1024} KB partial dump. Its addresses were mapped into your ${dump.length / 1024} KB full image (partial = ${xdf.seg.map(([f, l, t]) => hx(t) + "-" + hx(t + l - 1)).join(" + ")}).`);
+    else if (dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte partial dump or a ${xdf.fullSize}-byte full image, but the loaded file is ${dump.length} bytes.`);
+    say("Note: this page cannot calculate or correct this ECU's checksums, so an edited file must have them corrected with another tool before it is written.");
+  } else if (xdf.legacy) {
     if (xdf.binSize && dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte image but the loaded file is ${dump.length} bytes. Addresses will not line up.`);
     say("Note: this is an older-DME definition. No real dump from this ECU was available to test it, so byte order and scaling are as written in the file. Trust the 'Definition fit' line below, not the file name.");
   } else if (xdf.base512 != null) {
@@ -1018,6 +1031,8 @@ async function catFetch(e) {
   p.binSize = e.binSize || p.binSize; p.mask = e.mask; p.app = e.app; p.checked = !!e.checked;
   if (e.base512 != null) p.base512 = e.base512;
   if (e.fitTypical != null) p.fitTypical = e.fitTypical;
+  if (e.noChecksum) p.noChecksum = true;
+  if (e.full) { p.seg = e.full.seg; p.fullSize = e.full.size; }
   return p;
 }
 async function catInit() {
@@ -1041,7 +1056,7 @@ $("xdfBuiltinLoad").onclick = async () => {
 };
 $("xdfFind").onclick = async () => {
   if (!dump || !catalog.length) { say("Inspect a dump first (and the built-in list must be available)."); return; }
-  const cands = catalog.filter(e => e.binSize === dump.length || (e.base512 != null && dump.length === 0x80000));
+  const cands = catalog.filter(e => e.binSize === dump.length || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
@@ -1049,6 +1064,7 @@ $("xdfFind").onclick = async () => {
     for (const e of cands) {
       const p = await catFetch(e);
       if (p.base512 != null) p.base = dump.length === 0x80000 ? p.base512 : 0;
+      if (p.seg) p.segOn = dump.length === p.fullSize;
       xdf = p; work = dump;
       const { tot, good } = fitCount();
       res.push({ e, tot, good, pct: tot ? 100 * good / tot : -1 });
