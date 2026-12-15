@@ -1,0 +1,220 @@
+[
+ {
+  "file": "BMW_506_CHIP_965__public.xdf.gz",
+  "name": "BMW_506_CHIP_965__public",
+  "binSize": 65536,
+  "mask": "S60US/B30",
+  "app": "'95 M3 (506 DME, 965 software)"
+ },
+ {
+  "file": "M50_S50_DME413_silverLbl.xdf.gz",
+  "name": "M50_S50_DME413_silverLbl",
+  "binSize": 65536,
+  "mask": "M50/S50",
+  "app": "M50/S50 DME 413 silver label, EWSII chip 715"
+ },
+ {
+  "file": "BMW_ecu403_soft950.xdf.gz",
+  "name": "BMW_ecu403_soft950",
+  "binSize": 32768,
+  "mask": "M50/B25",
+  "app": "'92-'95 3 and 5 series (403 DME)"
+ },
+ {
+  "file": "MS430056_64kb_Final_Eng.xdf.gz",
+  "name": "MS430056_64kb_Final_Eng",
+  "binSize": 65536,
+  "mask": "E46/E39/Z3 M54",
+  "app": "MS43 software 430056 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
+  "base512": 458752,
+  "version": "430056",
+  "checked": false
+ },
+ {
+  "file": "M3-MSS50_1_5WK9.xdf.gz",
+  "name": "M3-MSS50_1_5WK9",
+  "binSize": 32768,
+  "mask": "M3",
+  "app": "2001 M3 MSS50.1, 32 KB files (Galletto 1260 flash tool)"
+ },
+ {
+  "file": "BMW_M3_506_soft965.xdf.gz",
+  "name": "BMW_M3_506_soft965",
+  "binSize": 65536,
+  "mask": "E36/M3",
+  "app": "'95 M3 (506 DME, 965 software) S60us/B30"
+ },
+ {
+  "file": "MS430055_64kb_Final_Eng.xdf.gz",
+  "name": "MS430055_64kb_Final_Eng",
+  "binSize": 65536,
+  "mask": "E46/E39/Z3 M54",
+  "app": "MS43 software 430055 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
+  "base512": 458752,
+  "version": "430055",
+  "checked": false
+ },
+ {
+  "file": "BMW_ecu402_soft599.xdf.gz",
+  "name": "BMW_ecu402_soft599",
+  "binSize": 32768,
+  "mask": "M50/B25",
+  "app": "'91-'93 525i/325i Motronic M3.1 silver sticker (402 DME, software 599)"
+ },
+ {
+  "file": "BMW_M20B25_ecu173_sw705.xdf.gz",
+  "name": "BMW_M20B25_ecu173_sw705",
+  "binSize": 32768,
+  "mask": "M20/B25",
+  "app": "'88-'90 325i (173 DME), software 705, Motronic 1.3"
+ },
+ {
+  "file": "BMWdme282Chip626.xdf.gz",
+  "name": "BMWdme282Chip626",
+  "binSize": 32768,
+  "mask": "E36/M42/B18",
+  "app": "'95 318i E36 M42, 626 chip (282 DME)"
+ },
+ {
+  "file": "BMW87_E30_153dme.xdf.gz",
+  "name": "BMW87_E30_153dme",
+  "binSize": 32768,
+  "mask": "M20/E30",
+  "app": "'87 325i M20 (153 DME)"
+ },
+ {
+  "file": "745i_singleCHIP_64K.xdf.gz",
+  "name": "745i_singleCHIP_64K",
+  "binSize": 65536,
+  "mask": "-",
+  "app": "'85 745i turbo, single 64 KB chip (013 DME); TunerPro V5+ only"
+ },
+ {
+  "file": "MS430037_64kb_Final_Eng.xdf.gz",
+  "name": "MS430037_64kb_Final_Eng",
+  "binSize": 65536,
+  "mask": "E46/E39/Z3 M54",
+  "app": "MS43 software 430037 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
+  "base512": 458752,
+  "version": "430037",
+  "checked": false
+ },
+ {
+  "file": "BMW_850i_ecu352_soft566.xdf.gz",
+  "name": "BMW_850i_ecu352_soft566",
+  "binSize": 32768,
+  "mask": "M70/B50",
+  "app": "'91 850i (352 DME)"
+ },
+ {
+  "file": "BMW_059_DME_M30_4KChip.xdf.gz",
+  "name": "BMW_059_DME_M30_4KChip",
+  "binSize": 4096,
+  "mask": "M30/B34",
+  "app": "'86 M30 (059 DME), 4 KB chip"
+ },
+ {
+  "file": "MS430066_64kb_Final_Eng.xdf.gz",
+  "name": "MS430066_64kb_Final_Eng",
+  "binSize": 65536,
+  "mask": "E46/E39/Z3 M54",
+  "app": "MS43 software 430066 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
+  "base512": 458752,
+  "version": "430066",
+  "checked": false
+ },
+ {
+  "file": "E36_EuroM3_dme075.xdf.gz",
+  "name": "E36_EuroM3_dme075",
+  "binSize": 65536,
+  "mask": "M3/E36",
+  "app": "'95 M3 Euro (075 DME)"
+ },
+ {
+  "file": "MS430069_64kb_Final_Eng.xdf.gz",
+  "name": "MS430069_64kb_Final_Eng",
+  "binSize": 65536,
+  "mask": "E46/E39/Z3 M54",
+  "app": "MS43 software 430069 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
+  "base512": 458752,
+  "version": "430069",
+  "checked": true
+ },
+ {
+  "file": "BMW_990_318i_soft070.xdf.gz",
+  "name": "BMW_990_318i_soft070",
+  "binSize": 32768,
+  "mask": "E36",
+  "app": "'92-'93 E36 318i M42, 070 software (990 DME)"
+ },
+ {
+  "file": "750iL_156.xdf.gz",
+  "name": "750iL_156",
+  "binSize": 32768,
+  "mask": "M70/B50",
+  "app": "'88-'90 E32 750iL (156 DME)"
+ },
+ {
+  "file": "BMW_dme_404.xdf.gz",
+  "name": "BMW_dme_404",
+  "binSize": 65536,
+  "mask": "M60/B30",
+  "app": "'92-'95 540i (404 DME)"
+ },
+ {
+  "file": "BMW173Chip.xdf.gz",
+  "name": "BMW173Chip",
+  "binSize": 32768,
+  "mask": "M20/B25",
+  "app": "'91 325i M20 (173 DME)"
+ },
+ {
+  "file": "BMW_175_318i_soft378.xdf.gz",
+  "name": "BMW_175_318i_soft378",
+  "binSize": 32768,
+  "mask": "E30",
+  "app": "'90-'91 E30 318i M42 (175 DME)"
+ },
+ {
+  "file": "BMW_413_red_label_chip623.xdf.gz",
+  "name": "BMW_413_red_label_chip623",
+  "binSize": 65536,
+  "mask": "M50tu/B25",
+  "app": "'92-'95 M50tu/B25 red sticker, 623 chip (413 DME)"
+ },
+ {
+  "file": "BMW173HakenTTBiggerMapsV11.xdf.gz",
+  "name": "BMW173HakenTTBiggerMapsV11",
+  "binSize": 32768,
+  "mask": "E30/M20",
+  "app": "'87-'91 E30 M20 (173 DME), bigger-maps version (needs a custom bin)"
+ },
+ {
+  "file": "BMW_E30_081.xdf.gz",
+  "name": "BMW_E30_081",
+  "binSize": 16384,
+  "mask": "E30/M20",
+  "app": "'84-'87 325i (081 DME)"
+ },
+ {
+  "file": "BMW_S14_E30_M3_dme071.xdf.gz",
+  "name": "BMW_S14_E30_M3_dme071",
+  "binSize": 32768,
+  "mask": "M3",
+  "app": "'88-'91 E30 M3, S14 (071 DME)"
+ },
+ {
+  "file": "BMW_027_DME_E30_4K.xdf.gz",
+  "name": "BMW_027_DME_E30_4K",
+  "binSize": 4096,
+  "mask": "E30",
+  "app": "'84-'86 E30 (027 DME), 4 KB chip"
+ },
+ {
+  "file": "BMW_dme405_soft951.xdf.gz",
+  "name": "BMW_dme405_soft951",
+  "binSize": 32768,
+  "mask": "E34/M50",
+  "app": "'91-'93 525i E34/M50, 951 software (405 DME)"
+ }
+]

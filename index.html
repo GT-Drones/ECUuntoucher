@@ -132,13 +132,16 @@
 
     <fieldset>
       <legend>Map viewer (TunerPro XDF)</legend>
-      <div><label>Definition file:</label><input type="file" id="xdfFile" accept=".xdf"><button id="xdfLoad">Load</button></div>
+      <div><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
+        <button id="xdfBuiltinLoad">Load</button><button id="xdfFind">Find best match</button></div>
+      <p class="note" id="xdfBuiltinNote"></p>
+      <div style="margin-top:4px"><label>Or your file:</label><input type="file" id="xdfFile" accept=".xdf"><button id="xdfLoad">Load</button></div>
       <div style="margin-top:4px"><label>Category:</label><select id="xdfCat"></select></div>
       <div style="margin-top:4px"><label>Search:</label><input type="text" id="xdfSearch" placeholder="part of a name, e.g. ignition"></div>
       <select id="xdfList" size="8" style="max-width:none;width:100%;margin-top:6px"></select>
       <div id="mapGrid"></div>
       <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
-      <p class="note">Inspect a dump first. Use the 512K definition with a 512 KB dump and the 32K one with a 32 KB calibration-only file. Edits are made on a copy and your original is never changed. Saving corrects the MS42 calibration checksum for you. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
+      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). Older-DME definitions (M1.x, M3.x, MSS50) were not tested against real dumps and this page cannot calculate their checksums. Edits are made on a copy and your original is never changed. Saving corrects the MS42 calibration checksum for you. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
 
     <fieldset>
@@ -527,7 +530,7 @@ function detectVersion(d) {
 }
 const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
 function reportVersion(v) {
-  if (v.calOnly) { say(`32 KB calibration-only file. Software ID: ${v.calVer || "unknown"}`); return; }
+  if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
   if (!v.ident) { say("Software: no Siemens ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump."); return; }
   say("Ident string (0x3F80): " + v.ident);
   say(`ECU family: ${v.family || "unknown"}    Calibration software ID: ${v.calVer || "unknown"}`);
@@ -653,7 +656,15 @@ const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
 function preWriteCheck(orig, out) {
   const stop = [], warn = [], v = detectVersion(out);
   if (out.length !== orig.length) stop.push("the file size changed");
-  if (v.family === "MS42" && out.length === MS42.size) {
+  if (xdf && xdf.legacy && v.family !== "MS42") {
+    if (out.every(x => x === 0xFF) || out.every(x => x === 0x00)) stop.push("the file is entirely blank (all 0xFF or all 0x00)");
+    if (xdf.binSize && out.length !== xdf.binSize) warn.push(`this definition is for a ${xdf.binSize}-byte image but the file is ${out.length} bytes`);
+    const hit = [];
+    for (const [a, b] of changedRanges(orig, out)) for (const c of (xdf.checksums || [])) if (a <= c.end && b >= c.start) hit.push(`${c.title || "checksum"} (${hx(c.start)}-${hx(c.end)}, stored at ${hx(c.store)})`);
+    if (hit.length) warn.push("your edits fall inside a checksum range: " + [...new Set(hit)].join("; ") + ". This page cannot calculate that checksum, so you must correct it with your flashing tool or TunerPro, otherwise the ECU may refuse to run");
+    else warn.push("this page does not know how this DME's checksum works, so it could not check or correct one; confirm your tool does that");
+    warn.push("this is an older-DME definition. Nothing here has been tested against a real dump from this ECU, and the byte order and scaling are taken from the definition as written; check the 'Definition fit' line and compare values with a known-good file before flashing");
+  } else if (v.family === "MS42" && out.length === MS42.size) {
     for (const [name, a, b] of MS42.sections) {
       if (name === "Unused space") continue;
       const was = orig.slice(a, b + 1).every(x => x === 0xFF), now = out.slice(a, b + 1).every(x => x === 0xFF);
@@ -737,11 +748,19 @@ function compileMath(eq) {
   } catch (e) { return null; }
 }
 function mathOf(el) { const m = kid(el, "MATH"); return compileMath(m ? m.getAttribute("equation") : null); }
+// 0.50 definitions have no EMBEDDEDDATA: the cells sit at <address> with <indexsizebits> (default 8) bits each.
+function embOf(el) {
+  const e = kid(el, "EMBEDDEDDATA"); if (e) return e;
+  const a = ktext(el, "address"); if (a === null) return null;
+  const sz = ktext(el, "indexsizebits"), at = { mmedaddress: a, mmedelementsizebits: sz || "8" };
+  return { getAttribute: n => (n in at ? at[n] : null) };
+}
 function elemSpec(emb, base, defLsb) {
   const flags = num(emb.getAttribute("mmedtypeflags")) || 0, a = emb.getAttribute("mmedaddress");
   return { addr: a ? num(a) + base : null, bits: num(emb.getAttribute("mmedelementsizebits")) || 8,
            signed: !!(flags & 1), lsb: (flags & 2) ? true : defLsb, isFloat: !!(flags & 4),
-           rows: num(emb.getAttribute("mmedrowcount")), cols: num(emb.getAttribute("mmedcolcount")) };
+           rows: num(emb.getAttribute("mmedrowcount")), cols: num(emb.getAttribute("mmedcolcount")),
+           stride: num(emb.getAttribute("mmedmajorstridebits")) || 0, colMajor: emb.getAttribute("popbycol") === "1" };
 }
 function readRaw(d, addr, bits, signed, lsb) {
   const n = bits / 8;
@@ -760,17 +779,19 @@ function fmtAxis(v) { if (typeof v === "string") return v; return Number.isFinit
 function axisValues(ax, count, d, base, defLsb) {
   const emb = ax ? kid(ax, "EMBEDDEDDATA") : null, out = [];
   if (emb && emb.getAttribute("mmedaddress")) {
-    const sp = elemSpec(emb, base, defLsb), m = mathOf(ax);
+    const sp = elemSpec(emb, base, defLsb), m = mathOf(ax), step = (sp.stride ? sp.stride : sp.bits) / 8;   // bytes between elements; negative runs downwards
     for (let i = 0; i < count; i++) {
-      const raw = readRaw(d, sp.addr + i * sp.bits / 8, sp.bits, sp.signed, sp.lsb);
+      const raw = readRaw(d, sp.addr + i * step, sp.bits, sp.signed, sp.lsb);
       out.push(m ? m.f(raw) : raw);
     }
-    return out;
+    if (out.every(Number.isFinite)) return out;
+    out.length = 0;   // an address outside the image (some old definitions): fall back to the typed labels
   }
   const labels = ax ? kids(ax, "LABEL") : [];
   for (let i = 0; i < count; i++) {
     const l = labels.find(n => num(n.getAttribute("index")) === i);
-    out.push(l ? parseFloat(l.getAttribute("value")) : i + 1);
+    const t = l ? l.getAttribute("value") : null;
+    out.push(t === null ? i + 1 : (t.trim() !== "" && Number.isFinite(Number(t)) ? Number(t) : t));
   }
   return out;
 }
@@ -782,7 +803,7 @@ function limitsOf(holder) {
 function buildModel(item, d) {
   const el = item.el, title = item.title;
   if (item.kind === "const") {
-    const emb = kid(el, "EMBEDDEDDATA"); if (!emb) return null;
+    const emb = embOf(el); if (!emb) return null;
     const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(el);
     if (sp.addr === null || sp.isFloat || !m) return null;
     return { title, lim: limitsOf(el), kind: "const", units: ktext(el, "units"), desc: ktext(el, "description"), dp: num(ktext(el, "decimalpl")),
@@ -791,7 +812,7 @@ function buildModel(item, d) {
   const axes = {};
   for (const a of kids(el, "XDFAXIS")) axes[a.getAttribute("id")] = a;
   if (!axes.z) return null;
-  const emb = kid(axes.z, "EMBEDDEDDATA"); if (!emb) return null;
+  const emb = embOf(axes.z); if (!emb) return null;
   const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(axes.z);
   if (sp.addr === null || sp.isFloat || !m) return null;
   const xn = axes.x ? num(ktext(axes.x, "indexcount")) : NaN, yn = axes.y ? num(ktext(axes.y, "indexcount")) : NaN;
@@ -799,10 +820,10 @@ function buildModel(item, d) {
   if (rows * cols > 4096) return null;
   const zlim = limitsOf(axes.z);
   return { title, lim: zlim, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
-           sp, math: m, rows, cols, xs: axisValues(axes.x, cols, d, xdf.base, xdf.lsb), ys: axisValues(axes.y, rows, d, xdf.base, xdf.lsb),
+           sp, math: m, rows, cols, colMajor: sp.colMajor, xs: axisValues(axes.x, cols, d, xdf.base, xdf.lsb), ys: axisValues(axes.y, rows, d, xdf.base, xdf.lsb),
            xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
 }
-function cellAddr(m, r, c) { return m.sp.addr + (r * m.cols + c) * m.sp.bits / 8; }
+function cellAddr(m, r, c) { return m.sp.addr + (m.colMajor ? c * m.rows + r : r * m.cols + c) * m.sp.bits / 8; }
 function cellValue(m, r, c) { const raw = readRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.signed, m.sp.lsb); return { raw, v: m.math.f(raw) }; }
 function fmtCell(m, v) { const dp = Number.isFinite(m.dp) ? Math.max(0, Math.min(6, m.dp)) : 2; return Number.isFinite(v) ? v.toFixed(dp) : "n/a"; }
 
@@ -845,12 +866,19 @@ function ensureWork() {
 function xdfWarn(fileName) {
   if (!dump || !xdf) return;
   const v = detectVersion(dump);
-  if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
-  if (dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
+  if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS43 definitions describe the calibration region only
+  if (xdf.legacy) {
+    if (xdf.binSize && dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte image but the loaded file is ${dump.length} bytes. Addresses will not line up.`);
+    say("Note: this is an older-DME definition. No real dump from this ECU was available to test it, so byte order and scaling are as written in the file. Trust the 'Definition fit' line below, not the file name.");
+  } else if (xdf.base512 != null) {
+    if (dump.length === 0x80000) say(`MS43 definition applied at base ${hx(xdf.base)} (the calibration region of a 512 KB dump).${xdf.checked ? "" : " This software version has not been checked against a real dump here."}`);
+    else if (dump.length !== 0x10000) say("Warning: this MS43 definition expects a 512 KB dump or the 64 KB calibration slice.");
+  } else if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
+  if (!xdf.legacy && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
   if (ensureWork()) xdfFit();
-  if (v.calVer && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
+  if (!xdf.legacy && xdf.base512 == null && v.calVer && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
 }
-function xdfFit() {
+function fitCount() {
   let tot = 0, good = 0;
   for (const it of xdf.items) {
     const m = buildModel(it, work);
@@ -860,14 +888,18 @@ function xdfFit() {
     for (let r = 0; r < m.rows && ok; r++) for (let c = 0; c < m.cols; c++) { const v = cellValue(m, r, c).v; if (!(v >= m.lim.mn - 1e-6 && v <= m.lim.mx + 1e-6)) { ok = false; break; } }
     if (ok) good++;
   }
-  if (!tot) return;
+  return { tot, good };
+}
+function xdfFit() {
+  const { tot, good } = fitCount();
+  if (!tot) { say("Definition fit: this definition has no value limits to test against, so it can't be sanity-checked."); return; }
   const pct = 100 * good / tot;
   say(`Definition fit: ${good} of ${tot} items sit inside their own limits (${pct.toFixed(1)}%; matching stock files score about 99%).`);
   if (pct < 97) say("Warning: this definition does not match this dump well. It may be for a different software version or ECU, or the dump may be heavily edited. Do not trust the values shown until you have checked them.");
 }
 function mapSelect(i) {
   if (!xdf || !ensureWork()) return;
-  if (!xdfWarned) { xdfWarn(xdf.fileName); xdfWarned = true; }
+  if (xdf.warnedFor !== dump) { xdfWarn(xdf.fileName); xdf.warnedFor = dump; }
   const m = buildModel(xdf.items[i], work);
   if (!m) { say("Can't decode " + xdf.items[i].title + " (unsupported layout)."); return; }
   cur = m; renderMap();
@@ -885,12 +917,63 @@ function xdfRefresh() {
   $("xdfList").innerHTML = hits.map(i => `<option value="${i}">${esc(xdf.items[i].title)}${xdf.items[i].kind === "const" ? " (constant)" : ""}</option>`).join("");
   status(hits.length >= 300 ? "Showing the first 300 matches; narrow the search." : `${hits.length} matches`);
 }
+// Old TunerPro "XDF 1.11" text definitions are rewritten as 1.50-style XML so one decoder handles everything.
+function legacyToXml(text) {
+  const X = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const secs = []; let curS = null;
+  for (const line of text.split(/\r?\n/)) {
+    const mm = /^%%([A-Z]+)%%\s*$/.exec(line);
+    if (mm) { curS = mm[1] === "END" ? null : { type: mm[1], f: {} }; if (curS) secs.push(curS); continue; }
+    const kv = /^\s+(\d{6})\s+(\w+)\s*=(.*)$/.exec(line);
+    if (kv && curS) { let v = kv[3].trim(); if (/^".*"$/.test(v)) v = v.slice(1, -1); curS.f[kv[2]] = v; }
+  }
+  const sec = secs.find(q => q.type === "HEADER"), hd = sec ? sec.f : {};
+  const eq = e => { const t = (e || "X").split(",TH|")[0].trim(); return t === "" ? "X" : t; };
+  const n = (v, d) => { const k = num(v); return Number.isFinite(k) ? k : d; };
+  let o = `<XDFFORMAT version="1.11-text"><XDFHEADER><deftitle>${X(hd.DefTitle || "")}</deftitle><BASEOFFSET offset="${n(hd.BaseOffset, 0)}" subtract="0"/><DEFAULTS lsbfirst="0"/></XDFHEADER>`;
+  const checks = [];
+  const emb = (addr, bits, flags, extra) => `<EMBEDDEDDATA mmedaddress="${addr}" mmedelementsizebits="${bits}" mmedtypeflags="${flags & 3}"${extra || ""}/>`;
+  for (const q of secs) {
+    const f = q.f;
+    if (q.type === "CHECKSUM") { checks.push({ title: f.Title, start: n(f.DataStart, 0), end: n(f.DataEnd, 0), store: n(f.StoreAddr, 0), method: n(f.CalcMethod, 0) }); continue; }
+    const title = f.Title || "(unnamed)", cat = n(f.Cat0ID, 0);
+    if (q.type === "CONSTANT") {
+      o += `<XDFCONSTANT><title>${X(title)}</title><description>${X(f.Desc || "")}</description><units>${X(f.Units || "")}</units>`
+        + (cat ? `<CATEGORYMEM index="0" category="${cat}"/>` : "") + emb(n(f.Address, 0), n(f.SizeInBits, 8), n(f.Flags, 0)) + `<MATH equation="${X(eq(f.Equation))}"/></XDFCONSTANT>`;
+      continue;
+    }
+    if (q.type !== "TABLE") continue;
+    const addr = n(f.Address, 0);
+    if (addr === 0 && title.charAt(0) === "-") continue;                          // separator rows in the table list
+    const bits = n(f.SizeInBits, 8), fl = n(f.Flags, 0), rows = n(f.Rows, 1), cols = n(f.Cols, 1);
+    const axis = (id, count, labels, unit, aeq, A, S, W) => {
+      let r = `<XDFAXIS id="${id}"><indexcount>${count}</indexcount><units>${X(unit || "")}</units>`;
+      if (f[A] !== undefined && n(f[A], 0) > 0) {
+        const step = n(f[S], 0), w = n(f[W], 0) ? n(f[W], 0) * 8 : (step ? Math.abs(step) * 8 : 8);
+        r += emb(n(f[A], 0), w, fl, ` mmedmajorstridebits="${step * 8}"`);
+      }
+      if (labels) labels.split(",").forEach((t, i) => { t = t.trim(); if (t !== "(null)" && t !== "") r += `<LABEL index="${i}" value="${X(t)}"/>`; });
+      return r + `<MATH equation="${X(eq(aeq))}"/></XDFAXIS>`;
+    };
+    o += `<XDFTABLE><title>${X(title)}</title><description>${X(f.Desc || "")}</description>` + (cat ? `<CATEGORYMEM index="0" category="${cat}"/>` : "")
+      + axis("x", cols, f.XLabels, f.XUnits, f.XEq, "XAddress", "XAddrStep", "XDataSize")
+      + axis("y", rows, f.YLabels, f.YUnits, f.YEq, "YAddress", "YAddrStep", "YDataSize")
+      + `<XDFAXIS id="z">` + emb(addr, bits, fl, ` mmedrowcount="${rows}" mmedcolcount="${cols}"` + (n(f.PopByCol, 0) ? ` popbycol="1"` : ""))
+      + `<units>${X(f.ZUnits || "")}</units><decimalpl>${n(f.DecimalPl, 2)}</decimalpl><min>${n(f.RangeLow, 0)}</min><max>${n(f.RangeHigh, 255)}</max><MATH equation="${X(eq(f.ZEq))}"/></XDFAXIS></XDFTABLE>`;
+  }
+  return { xml: o + "</XDFFORMAT>", checks, binSize: n(hd.BinSize, null) };
+}
 function xdfParse(text, fileName) {
+  let legacy = false, checks = [], binSize = null;
+  if (/^\s*XDF\s*\r?\n\s*1\./.test(text)) { const L = legacyToXml(text); text = L.xml; legacy = true; checks = L.checks; binSize = L.binSize; }
   const doc = new DOMParser().parseFromString(text, "text/xml");
   const root = doc.documentElement;
   if (!root || root.nodeName !== "XDFFORMAT") return null;
+  if (root.getAttribute("version") !== "1.50") legacy = true;
   const hdr = kid(root, "XDFHEADER"), bo = hdr ? kid(hdr, "BASEOFFSET") : null, df = hdr ? kid(hdr, "DEFAULTS") : null;
-  const base = bo ? (num(bo.getAttribute("offset")) || 0) * (bo.getAttribute("subtract") === "1" ? -1 : 1) : 0;
+  let base = bo ? (num(bo.getAttribute("offset")) || 0) * (bo.getAttribute("subtract") === "1" ? -1 : 1) : 0;
+  if (!bo && hdr) base = num(ktext(hdr, "baseoffset")) || 0;
+  if (legacy && binSize === null && hdr) { const rg = kid(hdr, "REGION"); if (rg) binSize = num(rg.getAttribute("size")) || null; }
   const lsb = df ? df.getAttribute("lsbfirst") !== "0" : true;
   const catNames = {};
   if (hdr) for (const c of kids(hdr, "CATEGORY")) catNames[num(c.getAttribute("index"))] = c.getAttribute("name");
@@ -901,22 +984,83 @@ function xdfParse(text, fileName) {
     items.push({ el, kind: el.nodeName === "XDFTABLE" ? "table" : "const", title: ktext(el, "title") || "(unnamed)", cat: cm ? num(cm.getAttribute("category")) - 1 : -1 });
   }
   items.sort((p, q) => p.title.toLowerCase() < q.title.toLowerCase() ? -1 : p.title.toLowerCase() > q.title.toLowerCase() ? 1 : 0);
-  return { base, lsb, catNames, items, fileName, title: hdr ? ktext(hdr, "deftitle") : "" };
+  if (legacy) for (const it of items) if (it.cat >= 0 && catNames[it.cat] === undefined) catNames[it.cat] = "Group " + (it.cat + 1);
+  return { base, lsb, catNames, items, fileName, title: hdr ? ktext(hdr, "deftitle") : "", legacy, checksums: checks, binSize };
 }
 $("xdfLoad").onclick = async () => {
   const f = $("xdfFile").files[0];
   if (!f) { say("Pick a .xdf definition file."); return; }
   const parsed = xdfParse(await f.text(), f.name);
   if (!parsed) { say("That doesn't look like a TunerPro XDF file."); return; }
+  xdfActivate(parsed, f.name);
+};
+function xdfActivate(parsed, label) {
   xdf = parsed; xdfWarned = false; cur = null; $("mapGrid").innerHTML = "";
   const counts = {};
   for (const it of xdf.items) counts[it.cat] = (counts[it.cat] || 0) + 1;
   const opts = Object.keys(counts).map(k => [k, xdf.catNames[k] || "Uncategorised"]).sort((p, q) => p[1].localeCompare(q[1]));
   $("xdfCat").innerHTML = `<option value="">All categories (${xdf.items.length})</option>` + opts.map(([k, n]) => `<option value="${k}">${esc(n)} (${counts[k]})</option>`).join("");
-  say(`Loaded ${f.name}: ${xdf.items.length} tables and constants, base offset ${hx(xdf.base)}.`);
+  say(`Loaded ${label}: ${xdf.items.length} tables and constants, base offset ${hx(xdf.base)}${xdf.legacy ? " (older definition format)" : ""}.`);
+  if (xdf.legacy && xdf.checksums.length) say(`  The definition lists ${xdf.checksums.length} checksum range(s); this page can display them but cannot calculate them.`);
   xdfRefresh();
-  if (dump) { xdfWarn(f.name); xdfWarned = true; }
+  if (dump) { xdfWarn(label); xdf.warnedFor = dump; }
+}
+let catalog = [];
+async function catGunzip(buf) {
+  const ds = new DecompressionStream("gzip");
+  return await new Response(new Blob([buf]).stream().pipeThrough(ds)).text();
+}
+async function catFetch(e) {
+  const r = await fetch("xdf/" + encodeURIComponent(e.file));
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const p = xdfParse(await catGunzip(await r.arrayBuffer()), e.name + ".xdf");
+  if (!p) throw new Error("not a valid XDF");
+  p.binSize = e.binSize || p.binSize; p.mask = e.mask; p.app = e.app; p.checked = !!e.checked;
+  if (e.base512 != null) p.base512 = e.base512;
+  return p;
+}
+async function catInit() {
+  const sel = $("xdfBuiltin");
+  try {
+    const r = await fetch("xdf/index.json"); if (!r.ok) throw new Error("HTTP " + r.status);
+    catalog = await r.json();
+    if (typeof DecompressionStream === "undefined") throw new Error("this browser can't unpack the definitions");
+    catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
+    sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
+    $("xdfBuiltinNote").textContent = catalog.length + " built-in definitions. Only the MS43 430069 one has been checked against real dumps; the rest are as supplied and untested here.";
+  } catch (err) {
+    sel.innerHTML = '<option value="">(not available)</option>';
+    $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
+  }
+}
+$("xdfBuiltinLoad").onclick = async () => {
+  const e = catalog[+$("xdfBuiltin").value]; if (!e) { say("No built-in definition selected."); return; }
+  try { xdfActivate(await catFetch(e), e.name + ".xdf"); } catch (err) { say("Couldn't load " + e.name + ": " + err.message); }
 };
+$("xdfFind").onclick = async () => {
+  if (!dump || !catalog.length) { say("Inspect a dump first (and the built-in list must be available)."); return; }
+  const cands = catalog.filter(e => e.binSize === dump.length || (e.base512 != null && dump.length === 0x80000));
+  if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
+  say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
+  const saveX = xdf, saveW = work, res = [];
+  try {
+    for (const e of cands) {
+      const p = await catFetch(e);
+      if (p.base512 != null) p.base = dump.length === 0x80000 ? p.base512 : 0;
+      xdf = p; work = dump;
+      const { tot, good } = fitCount();
+      res.push({ e, tot, good, pct: tot ? 100 * good / tot : -1 });
+    }
+  } catch (err) { say("Stopped: " + err.message); } finally { xdf = saveX; work = saveW; }
+  res.sort((a, b) => b.pct - a.pct);
+  for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} items in range)  ${r.e.mask}`);
+  if (res.length && res[0].pct >= 0) {
+    const t = res[0], second = res[1] ? res[1].pct : -1;
+    say(t.pct >= 97 && t.pct - second >= 2 ? `Best match: ${t.e.name}. Pick it in the list and press Load.` : "No clear winner. Several definitions fit about equally, or none fit well; don't rely on any of them without a second check.");
+    const idx = catalog.indexOf(t.e); if (idx >= 0) $("xdfBuiltin").value = String(idx);
+  }
+};
+catInit();
 $("xdfSearch").oninput = xdfRefresh;
 $("xdfCat").onchange = xdfRefresh;
 $("xdfList").onchange = () => mapSelect(+$("xdfList").value);
