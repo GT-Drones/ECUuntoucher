@@ -37,6 +37,13 @@
             box-shadow:inset 1px 1px 0 #aca899; padding:2px 8px; color:#000; }
   .note { color:#555; margin:5px 0 0; }
   div > label + input[type=file] { margin-bottom:3px; }
+  #mapGrid { overflow-x:auto; margin-top:8px; }
+  #mapGrid table { border-collapse:collapse; }
+  #mapGrid th, #mapGrid td { border:1px solid #aca899; padding:1px 3px; font:11px "Lucida Console", "Courier New", monospace; background:#fff; }
+  #mapGrid th { background:#ece9d8; font-weight:normal; }
+  #mapGrid input { width:6.5em; border:0; padding:1px 2px; font:11px "Lucida Console", "Courier New", monospace; background:transparent; }
+  #mapGrid input[readonly] { color:#555; }
+  .mapinfo { margin:6px 0 0; }
 </style>
 </head>
 <body>
@@ -62,6 +69,16 @@
     </fieldset>
 
     <fieldset>
+      <legend>Live data (commands documented on ms4x.net Logger.S and in the DS2 Arduino library)</legend>
+      <button id="lvId" disabled>Read ECU id</button>
+      <button id="lvGen" disabled>Read general values</button>
+      <button id="lvStart" disabled>Start battery log</button>
+      <button id="lvStop">Stop</button>
+      <button id="lvCsv">Save CSV</button>
+      <p class="note">Only the ECU id and the "general values" request are documented. Of the values in the reply, only battery voltage has a documented position per ECU, so that is all this decodes. Fault codes and flashing are not built in because I couldn't find their commands in any source I could verify; the command sender below can send them if you have the bytes.</p>
+    </fieldset>
+
+    <fieldset>
       <legend>DS2 command sender</legend>
       <div><label>Address (hex):</label><input type="text" id="cAddr" value="12" style="max-width:80px"></div>
       <div style="margin-top:4px"><label>Data (hex):</label><input type="text" id="cData" value="00" placeholder="e.g. 00"></div>
@@ -79,7 +96,7 @@
     </fieldset>
 
     <fieldset>
-      <legend>Dump inspector and hex viewer (MS42 512 KB layout)</legend>
+      <legend>Dump inspector and hex viewer</legend>
       <div><label>Dump file:</label><input type="file" id="inspFile">
         <button id="inspBtn">Inspect</button></div>
       <div style="margin-top:4px"><label>Checksums:</label>
@@ -90,13 +107,24 @@
         <button id="secSave">Save</button></div>
       <div style="margin-top:8px">
         <input type="text" id="gotoAddr" placeholder="address (hex)" style="max-width:140px">
-        <button id="gotoBtn">Go</button><button id="pgPrev">Prev</button><button id="pgNext">Next</button></div>
+        <button id="gotoBtn">Go</button><button id="pgPrev">Prev</button><button id="pgNext">Next</button><button id="jmpIdent">Ident string</button><button id="jmpBoot">Boot data</button></div>
       <div>
         <select id="findMode" style="max-width:90px"><option value="text">Text</option><option value="hex">Hex</option></select>
         <input type="text" id="findVal" placeholder="search (e.g. VIN)" style="max-width:200px">
         <button id="findBtn">Find</button></div>
       <p class="note" id="hexPos"></p>
       <div id="hexView"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Map viewer (TunerPro XDF)</legend>
+      <div><label>Definition file:</label><input type="file" id="xdfFile" accept=".xdf"><button id="xdfLoad">Load</button></div>
+      <div style="margin-top:4px"><label>Category:</label><select id="xdfCat"></select></div>
+      <div style="margin-top:4px"><label>Search:</label><input type="text" id="xdfSearch" placeholder="part of a name, e.g. ignition"></div>
+      <select id="xdfList" size="8" style="max-width:none;width:100%;margin-top:6px"></select>
+      <div id="mapGrid"></div>
+      <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
+      <p class="note">Inspect a dump first. Use the 512K definition with a 512 KB dump and the 32K one with a 32 KB calibration-only file. Edits are made on a copy and your original is never changed. Saving corrects the MS42 calibration checksum for you. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
 
     <fieldset>
@@ -133,17 +161,18 @@ $("connect").onclick = async () => {
     port = await navigator.serial.requestPort();
     await port.open({ baudRate: 9600, dataBits: 8, parity: "even", stopBits: 1 });
     $("connect").disabled = true;
-    $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = false;
+    $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = false;
     say("Cable connected (9600 8E1).");
     status("Connected");
   } catch (e) { say("ERROR: " + e.message); }
 };
 
 $("disconnect").onclick = async () => {
+  await liveStop();
   try { await port.close(); } catch (e) {}
   port = null;
   $("connect").disabled = false;
-  $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = true;
+  $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = true;
   status("Disconnected");
 };
 
@@ -249,6 +278,7 @@ $("diffBtn").onclick = async () => {
   const x = new Uint8Array(await a.arrayBuffer());
   const y = new Uint8Array(await b.arrayBuffer());
   say(`Compare: ${a.name} vs ${b.name}`);
+  const diffFam = detectVersion(x).family;
   if (x.length !== y.length) say(`Size differs: ${x.length} vs ${y.length}`);
   const n = Math.min(x.length, y.length);
   let start = -1, blocks = 0;
@@ -257,7 +287,7 @@ $("diffBtn").onclick = async () => {
     if (d && start < 0) start = i;
     else if (!d && start >= 0) {
       const h = v => "0x" + v.toString(16).toUpperCase().padStart(6, "0");
-      say(`  ${h(start)} - ${h(i - 1)}  (${i - start} bytes)${x.length === 0x80000 ? "  [" + sectionOf(start) + "]" : ""}`);
+      say(`  ${h(start)} - ${h(i - 1)}  (${i - start} bytes)${diffFam === "MS42" ? "  [" + sectionOf(start) + "]" : ""}`);
       blocks++; start = -1;
       if (blocks >= 500) { say("  ...more than 500 blocks, stopping."); break; }
     }
@@ -311,11 +341,16 @@ $("inspBtn").onclick = async () => {
   dumpName = f.name; viewAddr = 0;
   say(`Inspecting ${f.name} (${dump.length} bytes)`);
   say("SHA-256: " + await sha256(f));
+  reportVersion(detectVersion(dump));
+  work = null;
   if (dump.length !== MS42.size) {
     say("Size is not 512 KB (0x80000), so the section layout doesn't apply. The hex viewer still works.");
     renderHex(); return;
   }
-  if ($("profile").value !== "ms42") say("Note: this is the MS42 layout; it is not verified for the selected ECU.");
+  if (detectVersion(dump).family !== "MS42") {
+    say("Not an MS42 file, so the MS42 section layout is skipped. The hex viewer still works.");
+    renderHex(); return;
+  }
   say("Sections:");
   for (const [name, a, b] of MS42.sections) {
     const blank = dump.slice(a, b + 1).every(v => v === 0xFF);
@@ -395,14 +430,17 @@ const CRC_TAB = (() => {
 })();
 const CS_BLOCKS = [
   { name: "Boot", at: 0x3C24, init: 0x2D2D, ranges: [[0x0, 0x3C23]],
-    note: "checked against the stock reference only (boot code is identical in every stock file)" },
+    note: "confirmed on MS42 and on 18 MS43 stock files, which use the same start value" },
   { name: "Calibration", at: 0x4FEE0, init: 0x3643, ranges: [[0x48000, 0x4F843]],
     note: "algorithm confirmed on 16 different stock calibrations" },
   { name: "Program", at: 0x50306, init: 0x3030,
     ranges: [[0x500A4, 0x50305], [0x50342, 0x52EFD], [0x60000, 0x60C43], [0x70000, 0x7EC65],
              [0x11000, 0x1FFFD], [0x20000, 0x2FFFD], [0x30000, 0x3FFFF]],
-    note: "checked against the stock reference only (program code is identical in every stock file)" }
+    note: "one data point only, since program code is identical in every stock file; its start value 0x3030 is the ASCII pair \"00\", like the other two start values" }
 ];
+const CS_BOOT_MS43 = { name: "Boot", at: 0x3C24, init: 0x2D2D, ranges: [[0x0, 0x308D]],
+  note: "confirmed on 18 MS43 stock files, with the same start value as MS42" };
+function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? [CS_BOOT_MS43] : []; }
 function csEntry(d, at) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const cnt = v.getUint16(at + 2, true), ranges = [];
@@ -422,17 +460,21 @@ const h16 = v => "0x" + v.toString(16).toUpperCase().padStart(4, "0");
 
 $("csVerify").onclick = () => {
   if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
-  say("Checksum check (MS42 software 0110C6 layout):");
-  for (const blk of CS_BLOCKS) {
-    if (!csLayoutOk(dump, blk)) { say(`  ${blk.name}: block table differs from 0110C6, so this tool can't check it.`); continue; }
+  const v = detectVersion(dump), blocks = csBlocksFor(dump);
+  if (!blocks.length) { say("Unrecognised ECU family, so there is nothing this tool can check."); return; }
+  say(`Checksum check (${v.family}, software ${v.calVer}):`);
+  for (const blk of blocks) {
+    if (!csLayoutOk(dump, blk)) { say(`  ${blk.name}: block table differs from the known layout, so this tool can't check it.`); continue; }
     const stored = csEntry(dump, blk.at).stored, calc = csCompute(dump, blk);
     say(`  ${blk.name}: stored ${h16(stored)}, calculated ${h16(calc)}  ${stored === calc ? "OK" : "MISMATCH"}  (${blk.note})`);
   }
+  if (v.family === "MS43") say("  MS43: only the boot checksum is known. The program and calibration tables were not identified.");
 };
 
 $("csFix").onclick = () => {
   if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
   const blk = CS_BLOCKS.find(b => b.name === "Calibration");
+  if (detectVersion(dump).family !== "MS42") { say("Calibration correction is only available for MS42 files."); return; }
   if (!csLayoutOk(dump, blk)) { say("Calibration block table differs from 0110C6. Not correcting it."); return; }
   const fixed = dump.slice();
   const calc = csCompute(fixed, blk), was = csEntry(fixed, blk.at).stored;
@@ -444,6 +486,315 @@ $("csFix").onclick = () => {
   link.href = URL.createObjectURL(blob);
   link.download = dumpName.replace(/\.[^.]*$/, "") + "_calfixed.bin";
   link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+// ---------- Software version detection ----------
+function asciiAt(d, a, n) { let t = ""; for (let i = a; i < a + n && i < d.length; i++) t += d[i] >= 32 && d[i] < 127 ? String.fromCharCode(d[i]) : ""; return t; }
+function detectVersion(d) {
+  const r = { family: null, ident: null, calVer: null, calOnly: false };
+  if (d.length === 0x8000) { r.calOnly = true; r.calVer = asciiAt(d, 8, 6); return r; }
+  if (d.length !== 0x80000) return r;
+  const ident = asciiAt(d, 0x3F80, 64);
+  if (ident.slice(0, 4) !== "5WK9") return r;
+  r.ident = ident;
+  const fam = asciiAt(d, 0x3F94, 4);
+  if (/^MS4\d$/.test(fam)) r.family = fam;
+  const calStart = r.family === "MS42" ? 0x48000 : r.family === "MS43" ? 0x70000 : null;
+  if (calStart !== null) r.calVer = asciiAt(d, calStart + 8, 6);
+  return r;
+}
+const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
+function reportVersion(v) {
+  if (v.calOnly) { say(`32 KB calibration-only file. Software ID: ${v.calVer || "unknown"}`); return; }
+  if (!v.ident) { say("Software: no Siemens ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump."); return; }
+  say("Ident string (0x3F80): " + v.ident);
+  say(`ECU family: ${v.family || "unknown"}    Calibration software ID: ${v.calVer || "unknown"}`);
+  const known = v.family && KNOWN_VERSIONS[v.family] && KNOWN_VERSIONS[v.family].includes(v.calVer);
+  say(known ? "This software version is one this page has been checked against."
+            : "Warning: this software version has not been checked. Section layout, checksum tables and definition files may differ.");
+}
+$("jmpIdent").onclick = () => { if (!dump) { say("Inspect a file first."); return; } viewAddr = 0x3F80; renderHex(); };
+$("jmpBoot").onclick = () => {
+  if (!dump) { say("Inspect a file first."); return; }
+  viewAddr = 0x3C20; renderHex();
+  say("Showing 0x3C20: the boot checksum table and nearby data. The ISN/VIN location isn't documented anywhere I could verify, so these bytes are shown raw and not decoded.");
+};
+
+// ---------- Live data (documented DS2 commands) ----------
+const LIVE_BAT_OFFSET = { "1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20, "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22 };
+const BAT_MUL = 0.1015625;   // ms4x.net Logger.S; the Arduino DS2 library uses 0.1
+function ds2Parse(r) {
+  if (r.length < 4) return { ok: false, why: "reply too short" };
+  if (r[1] !== r.length) return { ok: false, why: `length byte ${r[1]} but ${r.length} bytes received` };
+  if (r.reduce((a, b) => a ^ b, 0) !== 0) return { ok: false, why: "checksum failed" };
+  return { ok: r[2] === 0xA0, ack: r[2], why: "ack 0x" + r[2].toString(16), payload: r.slice(3, r.length - 1) };
+}
+let liveEcu = null, liveRun = false, livePromise = null, liveSamples = [];
+async function liveReadId() {
+  const rep = await ds2Transact(ds2Frame(0x12, [0x00]));
+  const p = ds2Parse(rep);
+  if (!p.ok) { say(`ECU id: no valid positive reply (${p.why}). RX: ${hex(rep)}`); return null; }
+  liveEcu = asciiAt(Uint8Array.from(p.payload), 0, 7);
+  say("ECU id (BMW part number): " + liveEcu);
+  return liveEcu;
+}
+function batteryFrom(payload) {
+  const known = Object.prototype.hasOwnProperty.call(LIVE_BAT_OFFSET, liveEcu);
+  const off = known ? LIVE_BAT_OFFSET[liveEcu] : 16;
+  if (off >= payload.length) return null;
+  return { v: payload[off] * BAT_MUL, off, known };
+}
+async function liveReadGeneral() {
+  const rep = await ds2Transact(ds2Frame(0x12, [0x0B, 0x03]));
+  const p = ds2Parse(rep);
+  if (!p.ok) { say(`General values: no valid positive reply (${p.why}). RX: ${hex(rep)}`); return null; }
+  return p;
+}
+$("lvId").onclick = async () => { try { await liveReadId(); } catch (e) { say("ERROR: " + e.message); } };
+$("lvGen").onclick = async () => {
+  try {
+    if (liveEcu === null && !(await liveReadId())) return;
+    const p = await liveReadGeneral(); if (!p) return;
+    say("General values payload: " + hex(p.payload));
+    const b = batteryFrom(p.payload);
+    if (b) say(`Battery voltage: ${b.v.toFixed(2)} V  (payload byte ${b.off}${b.known ? "" : ", a default position that is not confirmed for this ECU"})`);
+    else say("Payload too short to contain the battery voltage position.");
+  } catch (e) { say("ERROR: " + e.message); }
+};
+async function liveLoop() {
+  while (liveRun) {
+    try {
+      const p = await liveReadGeneral();
+      if (p) { const b = batteryFrom(p.payload); if (b) { liveSamples.push([Date.now(), b.v]); status(`Battery ${b.v.toFixed(2)} V (${liveSamples.length} samples)`); } }
+    } catch (e) { say("ERROR: " + e.message); break; }
+    await sleep(150);
+  }
+  liveRun = false;
+}
+$("lvStart").onclick = async () => {
+  if (liveRun) return;
+  try { if (liveEcu === null && !(await liveReadId())) return; } catch (e) { say("ERROR: " + e.message); return; }
+  liveSamples = []; liveRun = true;
+  $("lvGen").disabled = $("lvId").disabled = $("lvStart").disabled = true;
+  say("Battery log started.");
+  livePromise = liveLoop();
+};
+async function liveStop() {
+  const was = liveRun; liveRun = false;
+  if (livePromise) { await livePromise; livePromise = null; }
+  if (port) $("lvGen").disabled = $("lvId").disabled = $("lvStart").disabled = false;
+  if (was) say(`Battery log stopped: ${liveSamples.length} samples.`);
+}
+$("lvStop").onclick = () => liveStop();
+$("lvCsv").onclick = () => {
+  if (!liveSamples.length) { say("No samples logged yet."); return; }
+  const t0 = liveSamples[0][0];
+  const csv = "seconds,battery_V\n" + liveSamples.map(([t, v]) => ((t - t0) / 1000).toFixed(3) + "," + v.toFixed(3)).join("\n") + "\n";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  link.download = "battery-log.csv"; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+// ---------- XDF map viewer ----------
+let xdf = null, work = null, workSrc = null, cur = null, xdfWarned = false;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = t => (t === null || t === undefined || t === "") ? NaN : (/^0x/i.test(t) ? parseInt(t, 16) : Number(t));
+function kids(el, tag) { const o = []; for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 1 && (!tag || n.nodeName === tag)) o.push(n); return o; }
+function kid(el, tag) { return kids(el, tag)[0] || null; }
+function ktext(el, tag) { const k = kid(el, tag); return k ? k.textContent : null; }
+
+function compileMath(eq) {
+  if (eq === null || !/^[0-9eE.+\-*/()\sXx]*$/.test(eq)) return null;
+  try {
+    const f = new Function("X", "return (" + eq.replace(/x/g, "X") + ");");
+    const f0 = f(0), f1 = f(1), f2 = f(2);
+    if (![f0, f1, f2].every(Number.isFinite)) return null;
+    const a = f1 - f0;
+    return { f, a, b: f0, linear: Math.abs(a) > 1e-12 && Math.abs((f2 - f1) - a) < 1e-9 * Math.max(1, Math.abs(a)) };
+  } catch (e) { return null; }
+}
+function mathOf(el) { const m = kid(el, "MATH"); return compileMath(m ? m.getAttribute("equation") : null); }
+function elemSpec(emb, base, defLsb) {
+  const flags = num(emb.getAttribute("mmedtypeflags")) || 0, a = emb.getAttribute("mmedaddress");
+  return { addr: a ? num(a) + base : null, bits: num(emb.getAttribute("mmedelementsizebits")) || 8,
+           signed: !!(flags & 1), lsb: (flags & 2) ? true : defLsb, isFloat: !!(flags & 4),
+           rows: num(emb.getAttribute("mmedrowcount")), cols: num(emb.getAttribute("mmedcolcount")) };
+}
+function readRaw(d, addr, bits, signed, lsb) {
+  const n = bits / 8;
+  if (!(n === 1 || n === 2 || n === 4) || addr < 0 || addr + n > d.length) return NaN;
+  let v = 0;
+  for (let i = 0; i < n; i++) v += d[addr + (lsb ? i : n - 1 - i)] * Math.pow(2, 8 * i);
+  if (signed && v >= Math.pow(2, bits - 1)) v -= Math.pow(2, bits);
+  return v;
+}
+function writeRaw(d, addr, bits, lsb, raw) {
+  const n = bits / 8; let v = raw < 0 ? raw + Math.pow(2, bits) : raw;
+  for (let i = 0; i < n; i++) { d[addr + (lsb ? i : n - 1 - i)] = v % 256; v = Math.floor(v / 256); }
+}
+function fmtAxis(v) { if (typeof v === "string") return v; return Number.isFinite(v) ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : "?"; }
+
+function axisValues(ax, count, d, base, defLsb) {
+  const emb = ax ? kid(ax, "EMBEDDEDDATA") : null, out = [];
+  if (emb && emb.getAttribute("mmedaddress")) {
+    const sp = elemSpec(emb, base, defLsb), m = mathOf(ax);
+    for (let i = 0; i < count; i++) {
+      const raw = readRaw(d, sp.addr + i * sp.bits / 8, sp.bits, sp.signed, sp.lsb);
+      out.push(m ? m.f(raw) : raw);
+    }
+    return out;
+  }
+  const labels = ax ? kids(ax, "LABEL") : [];
+  for (let i = 0; i < count; i++) {
+    const l = labels.find(n => num(n.getAttribute("index")) === i);
+    out.push(l ? parseFloat(l.getAttribute("value")) : i + 1);
+  }
+  return out;
+}
+
+function buildModel(item, d) {
+  const el = item.el, title = item.title;
+  if (item.kind === "const") {
+    const emb = kid(el, "EMBEDDEDDATA"); if (!emb) return null;
+    const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(el);
+    if (sp.addr === null || sp.isFloat || !m) return null;
+    return { title, kind: "const", units: ktext(el, "units"), desc: ktext(el, "description"), dp: num(ktext(el, "decimalpl")),
+             sp, math: m, rows: 1, cols: 1, xs: [""], ys: [""], editable: m.linear };
+  }
+  const axes = {};
+  for (const a of kids(el, "XDFAXIS")) axes[a.getAttribute("id")] = a;
+  if (!axes.z) return null;
+  const emb = kid(axes.z, "EMBEDDEDDATA"); if (!emb) return null;
+  const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(axes.z);
+  if (sp.addr === null || sp.isFloat || !m) return null;
+  const xn = axes.x ? num(ktext(axes.x, "indexcount")) : NaN, yn = axes.y ? num(ktext(axes.y, "indexcount")) : NaN;
+  const rows = sp.rows || yn || 1, cols = sp.cols || xn || 1;
+  if (rows * cols > 4096) return null;
+  return { title, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
+           sp, math: m, rows, cols, xs: axisValues(axes.x, cols, d, xdf.base, xdf.lsb), ys: axisValues(axes.y, rows, d, xdf.base, xdf.lsb),
+           xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
+}
+function cellAddr(m, r, c) { return m.sp.addr + (r * m.cols + c) * m.sp.bits / 8; }
+function cellValue(m, r, c) { const raw = readRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.signed, m.sp.lsb); return { raw, v: m.math.f(raw) }; }
+function fmtCell(m, v) { const dp = Number.isFinite(m.dp) ? Math.max(0, Math.min(6, m.dp)) : 2; return Number.isFinite(v) ? v.toFixed(dp) : "n/a"; }
+
+function renderMap() {
+  const m = cur; if (!m) return;
+  const lo = m.sp.addr, hi = cellAddr(m, m.rows - 1, m.cols - 1) + m.sp.bits / 8 - 1;
+  let h = `<p class="mapinfo"><b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}<br>${esc((m.desc || "").replace(/\s+/g, " "))}<br>`
+        + `Address ${hx(lo)} - ${hx(hi)}, ${m.sp.bits}-bit ${m.sp.signed ? "signed" : "unsigned"}, ${m.rows} x ${m.cols}.`
+        + (m.editable ? "" : " Read-only (the scaling isn't a straight line, so edits can't be converted back safely).") + "</p>";
+  h += "<table><tr><th></th>" + m.xs.map(x => `<th>${esc(fmtAxis(x))}</th>`).join("") + "</tr>";
+  for (let r = 0; r < m.rows; r++) {
+    h += `<tr><th>${esc(fmtAxis(m.ys[r]))}</th>`;
+    for (let c = 0; c < m.cols; c++) {
+      const { raw, v } = cellValue(m, r, c);
+      h += `<td><input type="text" data-r="${r}" data-c="${c}" value="${esc(fmtCell(m, v))}" title="raw ${raw} at ${hx(cellAddr(m, r, c))}"${m.editable ? "" : " readonly"}></td>`;
+    }
+    h += "</tr>";
+  }
+  $("mapGrid").innerHTML = h + "</table>";
+}
+function mapSetCell(r, c, text) {
+  const m = cur;
+  if (!m || !m.editable) return false;
+  const v = parseFloat(text);
+  if (!Number.isFinite(v)) { say("Not a number: " + text); renderMap(); return false; }
+  const lo = m.sp.signed ? -Math.pow(2, m.sp.bits - 1) : 0, hi = m.sp.signed ? Math.pow(2, m.sp.bits - 1) - 1 : Math.pow(2, m.sp.bits) - 1;
+  const want = Math.round((v - m.math.b) / m.math.a), raw = Math.min(hi, Math.max(lo, want));
+  const before = cellValue(m, r, c).v;
+  writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, raw);
+  say(`Edited ${m.title} [row ${r + 1}, col ${c + 1}]: ${fmtCell(m, before)} -> ${fmtCell(m, cellValue(m, r, c).v)}` + (raw !== want ? "  (clamped to the field's range)" : ""));
+  renderMap();
+  return true;
+}
+function ensureWork() {
+  if (!dump) { say("Inspect a dump first; the map viewer reads from it."); return false; }
+  if (!work || workSrc !== dump) { work = dump.slice(); workSrc = dump; }
+  return true;
+}
+function xdfWarn(fileName) {
+  if (!dump || !xdf) return;
+  const v = detectVersion(dump);
+  if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
+  if (dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
+  if (v.calVer && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
+}
+function mapSelect(i) {
+  if (!xdf || !ensureWork()) return;
+  if (!xdfWarned) { xdfWarn(xdf.fileName); xdfWarned = true; }
+  const m = buildModel(xdf.items[i], work);
+  if (!m) { say("Can't decode " + xdf.items[i].title + " (unsupported layout)."); return; }
+  cur = m; renderMap();
+}
+function xdfRefresh() {
+  if (!xdf) return;
+  const q = $("xdfSearch").value.trim().toLowerCase(), cat = $("xdfCat").value;
+  const hits = [];
+  for (let i = 0; i < xdf.items.length && hits.length < 300; i++) {
+    const it = xdf.items[i];
+    if (cat !== "" && String(it.cat) !== cat) continue;
+    if (q && it.title.toLowerCase().indexOf(q) < 0) continue;
+    hits.push(i);
+  }
+  $("xdfList").innerHTML = hits.map(i => `<option value="${i}">${esc(xdf.items[i].title)}${xdf.items[i].kind === "const" ? " (constant)" : ""}</option>`).join("");
+  status(hits.length >= 300 ? "Showing the first 300 matches; narrow the search." : `${hits.length} matches`);
+}
+function xdfParse(text, fileName) {
+  const doc = new DOMParser().parseFromString(text, "text/xml");
+  const root = doc.documentElement;
+  if (!root || root.nodeName !== "XDFFORMAT") return null;
+  const hdr = kid(root, "XDFHEADER"), bo = hdr ? kid(hdr, "BASEOFFSET") : null, df = hdr ? kid(hdr, "DEFAULTS") : null;
+  const base = bo ? (num(bo.getAttribute("offset")) || 0) * (bo.getAttribute("subtract") === "1" ? -1 : 1) : 0;
+  const lsb = df ? df.getAttribute("lsbfirst") !== "0" : true;
+  const catNames = {};
+  if (hdr) for (const c of kids(hdr, "CATEGORY")) catNames[num(c.getAttribute("index"))] = c.getAttribute("name");
+  const items = [];
+  for (const el of kids(root)) {
+    if (el.nodeName !== "XDFTABLE" && el.nodeName !== "XDFCONSTANT") continue;
+    const cm = kid(el, "CATEGORYMEM");
+    items.push({ el, kind: el.nodeName === "XDFTABLE" ? "table" : "const", title: ktext(el, "title") || "(unnamed)", cat: cm ? num(cm.getAttribute("category")) - 1 : -1 });
+  }
+  items.sort((p, q) => p.title.toLowerCase() < q.title.toLowerCase() ? -1 : p.title.toLowerCase() > q.title.toLowerCase() ? 1 : 0);
+  return { base, lsb, catNames, items, fileName, title: hdr ? ktext(hdr, "deftitle") : "" };
+}
+$("xdfLoad").onclick = async () => {
+  const f = $("xdfFile").files[0];
+  if (!f) { say("Pick a .xdf definition file."); return; }
+  const parsed = xdfParse(await f.text(), f.name);
+  if (!parsed) { say("That doesn't look like a TunerPro XDF file."); return; }
+  xdf = parsed; xdfWarned = false; cur = null; $("mapGrid").innerHTML = "";
+  const counts = {};
+  for (const it of xdf.items) counts[it.cat] = (counts[it.cat] || 0) + 1;
+  const opts = Object.keys(counts).map(k => [k, xdf.catNames[k] || "Uncategorised"]).sort((p, q) => p[1].localeCompare(q[1]));
+  $("xdfCat").innerHTML = `<option value="">All categories (${xdf.items.length})</option>` + opts.map(([k, n]) => `<option value="${k}">${esc(n)} (${counts[k]})</option>`).join("");
+  say(`Loaded ${f.name}: ${xdf.items.length} tables and constants, base offset ${hx(xdf.base)}.`);
+  xdfRefresh();
+  if (dump) { xdfWarn(f.name); xdfWarned = true; }
+};
+$("xdfSearch").oninput = xdfRefresh;
+$("xdfCat").onchange = xdfRefresh;
+$("xdfList").onchange = () => mapSelect(+$("xdfList").value);
+$("mapGrid").onchange = e => { const t = e.target; if (t && t.getAttribute && t.getAttribute("data-r") !== null) mapSetCell(+t.getAttribute("data-r"), +t.getAttribute("data-c"), t.value); };
+$("mapReset").onclick = () => { if (dump) { work = dump.slice(); workSrc = dump; say("Edits discarded."); renderMap(); } };
+$("mapSave").onclick = () => {
+  if (!work || !workSrc) { say("Nothing to save yet."); return; }
+  let changed = 0; for (let i = 0; i < work.length; i++) if (work[i] !== workSrc[i]) changed++;
+  if (!changed) { say("No edits to save."); return; }
+  const out = work.slice();
+  if (detectVersion(out).family === "MS42") {
+    const blk = CS_BLOCKS.find(b => b.name === "Calibration");
+    if (csLayoutOk(out, blk)) {
+      const was = csEntry(out, blk.at).stored, calc = csCompute(out, blk);
+      out[blk.at] = calc & 0xFF; out[blk.at + 1] = calc >>> 8;
+      say(`Calibration checksum ${h16(was)} -> ${h16(calc)}. Boot and program checksums are unaffected by calibration edits.`);
+    } else say("Calibration block table differs from the known layout; the checksum was NOT corrected.");
+  } else say("Not an MS42 512 KB file; the checksum was NOT corrected.");
+  say(`Saving ${changed} edited byte(s) plus the checksum.`);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+  link.download = dumpName.replace(/\.[^.]*$/, "") + "_edited.bin"; link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 </script>
