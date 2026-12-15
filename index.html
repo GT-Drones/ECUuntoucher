@@ -5,42 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BMW ECU Tool</title>
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --text:#1c1f24; --muted:#6b7280; --line:#e2e5ea;
-          --accent:#2563eb; --accent-h:#1d4ed8; --log:#0f1419; --logtext:#d6dde6; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0f1216; --card:#181c22; --text:#e6e9ee; --muted:#8b93a1; --line:#2a2f38;
-            --accent:#3b82f6; --accent-h:#60a5fa; --log:#0b0e12; --logtext:#cfd6e0; }
-  }
+  :root { color-scheme: light; }
   * { box-sizing:border-box; }
-  body { background:var(--bg); color:var(--text); margin:0; padding:24px 16px;
-         font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .win { max-width:680px; margin:0 auto; }
-  .title { font-size:20px; font-weight:600; margin:0 0 16px; letter-spacing:-0.01em; }
-  .body { display:flex; flex-direction:column; gap:12px; }
-  fieldset { background:var(--card); border:1px solid var(--line); border-radius:10px;
-             margin:0; padding:14px 16px; min-width:0; }
-  legend { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase;
-           letter-spacing:.05em; padding:0 6px; }
-  label { display:inline-block; min-width:100px; color:var(--muted); }
-  select, input[type=text] { font:inherit; color:var(--text); background:var(--bg);
-           border:1px solid var(--line); border-radius:6px; padding:6px 8px; width:100%; max-width:320px; }
-  input[type=file] { font:inherit; color:var(--muted); max-width:100%; }
-  button { font:inherit; font-weight:500; color:#fff; background:var(--accent); border:0;
-           border-radius:6px; padding:7px 14px; margin:4px 6px 4px 0; cursor:pointer;
-           transition:background .15s; }
-  button:hover:not(:disabled) { background:var(--accent-h); }
-  button:disabled { background:var(--line); color:var(--muted); cursor:default; }
-  #log { background:var(--log); color:var(--logtext); border-radius:10px; height:240px;
-         overflow:auto; padding:12px 14px; white-space:pre-wrap;
-         font:12.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  #status { color:var(--muted); font-size:12px; padding:0 4px; }
-  .note { color:var(--muted); font-size:12px; margin:6px 0 0; }
-  div > label + input[type=file] { margin-bottom:4px; }
-  textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line);
-             border-radius:6px; padding:6px 8px; width:100%; resize:vertical; }
-  #hexView { background:var(--log); color:var(--logtext); border-radius:10px; margin-top:6px;
-             padding:10px 12px; overflow-x:auto; white-space:pre; min-height:40px;
-             font:12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  body { background:#ece9d8; color:#000; margin:0; padding:14px;
+         font:12px/1.45 Tahoma, "Segoe UI", Verdana, sans-serif; }
+  .win { max-width:700px; margin:0 auto; }
+  .title { font-size:15px; font-weight:bold; margin:0 0 10px; padding-bottom:6px;
+           border-bottom:1px solid #aca899; color:#000; }
+  .body { display:flex; flex-direction:column; gap:10px; }
+  fieldset { background:transparent; border:1px solid #d0d0bf; border-radius:4px;
+             margin:0; padding:8px 10px 10px; min-width:0; }
+  legend { color:#0046d5; padding:0 4px; }
+  label { display:inline-block; min-width:96px; }
+  select, input[type=text], textarea { font:12px Tahoma, "Segoe UI", sans-serif; color:#000;
+           background:#fff; border:1px solid #7f9db9; padding:3px 4px; width:100%; max-width:300px; }
+  textarea { max-width:none; resize:vertical; }
+  input[type=file] { font:12px Tahoma, "Segoe UI", sans-serif; max-width:100%; }
+  button { font:12px Tahoma, "Segoe UI", sans-serif; color:#000; cursor:pointer;
+           background:linear-gradient(#fff, #ece9d8 85%, #d6d0c0);
+           border:1px solid #003c74; border-radius:3px; padding:3px 12px; margin:3px 5px 3px 0; }
+  button:hover:not(:disabled) { border-color:#e68b2c; box-shadow:inset 0 0 0 1px #fff0cf; }
+  button:active:not(:disabled) { background:linear-gradient(#d6d0c0, #ece9d8); }
+  button:focus-visible { outline:1px dotted #000; outline-offset:-4px; }
+  button:disabled { color:#a1a192; border-color:#c9c7ba; background:#f4f3ee; cursor:default; }
+  #log { background:#fff; border:1px solid #7f9db9; height:240px; overflow:auto; padding:5px 6px;
+         white-space:pre-wrap; font:12px/1.4 "Lucida Console", "Courier New", monospace; }
+  #hexView { background:#fff; border:1px solid #7f9db9; margin-top:6px; padding:5px 6px;
+             overflow-x:auto; white-space:pre; min-height:30px;
+             font:11px/1.4 "Lucida Console", "Courier New", monospace; }
+  #status { border:1px solid #aca899; border-top-color:#fff; border-left-color:#fff;
+            box-shadow:inset 1px 1px 0 #aca899; padding:2px 8px; color:#000; }
+  .note { color:#555; margin:5px 0 0; }
+  div > label + input[type=file] { margin-bottom:3px; }
 </style>
 </head>
 <body>
@@ -86,6 +82,9 @@
       <legend>Dump inspector and hex viewer (MS42 512 KB layout)</legend>
       <div><label>Dump file:</label><input type="file" id="inspFile">
         <button id="inspBtn">Inspect</button></div>
+      <div style="margin-top:4px"><label>Checksums:</label>
+        <button id="csVerify">Verify checksums</button>
+        <button id="csFix">Fix calibration checksum</button></div>
       <div style="margin-top:4px"><label>Save section:</label>
         <select id="secSel" style="max-width:200px"></select>
         <button id="secSave">Save</button></div>
@@ -385,6 +384,68 @@ if (savedProfile && [...$("profile").options].some(o => o.value === savedProfile
 $("notes").value = recall("notes:" + $("profile").value) || "";
 $("profile").onchange = () => { store("profile", $("profile").value); $("notes").value = recall("notes:" + $("profile").value) || ""; };
 $("notes").oninput = () => store("notes:" + $("profile").value, $("notes").value);
+// ---------- MS42 checksums (software 0110C6 layout) ----------
+// CRC-16, polynomial 0x8005, reflected input and output, no final XOR.
+// Each block has a table entry in the file: [crc LE16][count LE16][start LE32, end LE32] x count.
+// Worked out from the 16 stock 0110C6 files in the ms4x-net/ms42 repo.
+const CRC_TAB = (() => {
+  const t = new Uint16Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xA001 : c >>> 1; t[i] = c; }
+  return t;
+})();
+const CS_BLOCKS = [
+  { name: "Boot", at: 0x3C24, init: 0x2D2D, ranges: [[0x0, 0x3C23]],
+    note: "checked against the stock reference only (boot code is identical in every stock file)" },
+  { name: "Calibration", at: 0x4FEE0, init: 0x3643, ranges: [[0x48000, 0x4F843]],
+    note: "algorithm confirmed on 16 different stock calibrations" },
+  { name: "Program", at: 0x50306, init: 0x3030,
+    ranges: [[0x500A4, 0x50305], [0x50342, 0x52EFD], [0x60000, 0x60C43], [0x70000, 0x7EC65],
+             [0x11000, 0x1FFFD], [0x20000, 0x2FFFD], [0x30000, 0x3FFFF]],
+    note: "checked against the stock reference only (program code is identical in every stock file)" }
+];
+function csEntry(d, at) {
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  const cnt = v.getUint16(at + 2, true), ranges = [];
+  for (let i = 0; i < cnt && i < 16; i++) ranges.push([v.getUint32(at + 4 + 8 * i, true), v.getUint32(at + 8 + 8 * i, true)]);
+  return { stored: v.getUint16(at, true), ranges };
+}
+function csLayoutOk(d, blk) {
+  const e = csEntry(d, blk.at);
+  return e.ranges.length === blk.ranges.length && e.ranges.every((r, i) => r[0] === blk.ranges[i][0] && r[1] === blk.ranges[i][1]);
+}
+function csCompute(d, blk) {
+  let c = blk.init;
+  for (const [a, b] of blk.ranges) for (let i = a; i <= b; i++) c = (c >>> 8) ^ CRC_TAB[(c ^ d[i]) & 0xFF];
+  return c & 0xFFFF;
+}
+const h16 = v => "0x" + v.toString(16).toUpperCase().padStart(4, "0");
+
+$("csVerify").onclick = () => {
+  if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
+  say("Checksum check (MS42 software 0110C6 layout):");
+  for (const blk of CS_BLOCKS) {
+    if (!csLayoutOk(dump, blk)) { say(`  ${blk.name}: block table differs from 0110C6, so this tool can't check it.`); continue; }
+    const stored = csEntry(dump, blk.at).stored, calc = csCompute(dump, blk);
+    say(`  ${blk.name}: stored ${h16(stored)}, calculated ${h16(calc)}  ${stored === calc ? "OK" : "MISMATCH"}  (${blk.note})`);
+  }
+};
+
+$("csFix").onclick = () => {
+  if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
+  const blk = CS_BLOCKS.find(b => b.name === "Calibration");
+  if (!csLayoutOk(dump, blk)) { say("Calibration block table differs from 0110C6. Not correcting it."); return; }
+  const fixed = dump.slice();
+  const calc = csCompute(fixed, blk), was = csEntry(fixed, blk.at).stored;
+  fixed[blk.at] = calc & 0xFF; fixed[blk.at + 1] = calc >>> 8;
+  if (calc === was) say("Calibration checksum was already correct. Saving an unchanged copy.");
+  else say(`Calibration checksum ${h16(was)} -> ${h16(calc)}. Boot and program checksums were not touched.`);
+  const blob = new Blob([fixed], { type: "application/octet-stream" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = dumpName.replace(/\.[^.]*$/, "") + "_calfixed.bin";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
 </script>
 </body>
 </html>
