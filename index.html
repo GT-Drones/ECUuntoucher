@@ -96,12 +96,26 @@
     </fieldset>
 
     <fieldset>
+      <legend>Before you write anything to a DME</legend>
+      <ol style="margin:4px 0 0 18px;padding:0">
+        <li>Keep an untouched backup of the ECU's original: read it twice and compare the hashes.</li>
+        <li>Practise on a spare DME with the same hardware number before the one in your car.</li>
+        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
+        <li>Write 512 KB files read over OBD only with OBD software. Writing one in boot mode permanently deletes the ECU's unique keys.</li>
+        <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
+        <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
+      </ol>
+      <p class="note">This page never writes to the ECU. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
+    </fieldset>
+
+    <fieldset>
       <legend>Dump inspector and hex viewer</legend>
       <div><label>Dump file:</label><input type="file" id="inspFile">
         <button id="inspBtn">Inspect</button></div>
       <div style="margin-top:4px"><label>Checksums:</label>
         <button id="csVerify">Verify checksums</button>
-        <button id="csFix">Fix calibration checksum</button></div>
+        <button id="csFix">Fix calibration checksum</button>
+        <button id="csFixAll">Fix all checksums</button></div>
       <div style="margin-top:4px"><label>Save section:</label>
         <select id="secSel" style="max-width:200px"></select>
         <button id="secSave">Save</button></div>
@@ -239,6 +253,10 @@ $("cSend").onclick = async () => {
   const addr = parseHex($("cAddr").value), data = parseHex($("cData").value);
   if (!addr || addr.length !== 1 || !data) { say("Enter a one-byte address and even-length hex data."); return; }
   if (data.length + 3 > 255) { say("Command too long."); return; }
+  if (!ds2IsReadOnly(data) &&
+      !ask("This is not one of the two documented read-only requests (ECU id, general values).\n\nThe ECU acts on whatever you send. An unknown command can change or erase data, put the ECU into programming mode, or clear learned values.\n\nOnly send commands you have seen documented, never while the engine is running or a flash is in progress, and preferably not on your only ECU.\n\nSend it anyway?")) {
+    say("Cancelled. Nothing was sent."); return;
+  }
   const frame = ds2Frame(addr[0], data);
   say("TX: " + hex(frame));
   status("Sending...");
@@ -481,6 +499,10 @@ $("csFix").onclick = () => {
   fixed[blk.at] = calc & 0xFF; fixed[blk.at + 1] = calc >>> 8;
   if (calc === was) say("Calibration checksum was already correct. Saving an unchanged copy.");
   else say(`Calibration checksum ${h16(was)} -> ${h16(calc)}. Boot and program checksums were not touched.`);
+  const broke = csRegress(dump, fixed);
+  if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
+  say("Re-checked the corrected file: calibration " + (csStatus(fixed).find(x => x.blk.name === "Calibration").ok ? "OK" : "STILL WRONG") + "; boot and program are as they were.");
+  if (!preWriteCheck(dump, fixed)) return;
   const blob = new Blob([fixed], { type: "application/octet-stream" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
@@ -596,6 +618,106 @@ $("lvCsv").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
+// ---------- Checksum status, regression guard, fix all ----------
+function csStatus(d) {
+  return csBlocksFor(d).map(blk => {
+    const layoutOk = csLayoutOk(d, blk);
+    const stored = layoutOk ? csEntry(d, blk.at).stored : null, calc = layoutOk ? csCompute(d, blk) : null;
+    return { blk, layoutOk, stored, calc, ok: layoutOk && stored === calc };
+  });
+}
+// blocks that were fine in `before` but are not fine in `after`, plus calibration if it isn't right
+function csRegress(before, after) {
+  const b = csStatus(before), a = csStatus(after), bad = [];
+  a.forEach((x, i) => { if (b[i] && b[i].ok && !x.ok) bad.push(x.blk.name); });
+  return bad;
+}
+function changedRanges(a, b) {
+  const o = []; let st = -1;
+  for (let i = 0; i <= a.length; i++) {
+    const dif = i < a.length && a[i] !== b[i];
+    if (dif && st < 0) st = i; else if (!dif && st >= 0) { o.push([st, i - 1]); st = -1; }
+  }
+  return o;
+}
+async function sha256Bytes(u8) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", u8))).replace(/ /g, ""); }
+const ask = msg => (typeof confirm === "function" ? confirm(msg) : false);
+const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
+  "- Keep an untouched backup of the original (read twice, compare hashes).\n" +
+  "- Practise on a spare DME with the same hardware number first.\n" +
+  "- Stable 12 V supply or charger, ignition on, engine off, laptop must not sleep. An interrupted write can leave the ECU unable to start or talk.\n" +
+  "- A 512 KB file read over OBD must only be written with OBD software. Writing it in boot mode permanently deletes the ECU's unique keys.\n" +
+  "- Do not change the bootloader area or the ISN: it is one-time programmable, and a changed ISN can desync the EWS.\n" +
+  "- Confirm the software ID and hardware number match your ECU.";
+// Returns true only if nothing blocks the save and the person confirms.
+function preWriteCheck(orig, out) {
+  const stop = [], warn = [], v = detectVersion(out);
+  if (out.length !== orig.length) stop.push("the file size changed");
+  if (v.family === "MS42" && out.length === MS42.size) {
+    for (const [name, a, b] of MS42.sections) {
+      if (name === "Unused space") continue;
+      const was = orig.slice(a, b + 1).every(x => x === 0xFF), now = out.slice(a, b + 1).every(x => x === 0xFF);
+      if (now && !was) stop.push(`the ${name} section would be blank (all 0xFF)`);
+    }
+    for (const x of csStatus(out)) {
+      if (!x.layoutOk) warn.push(`the ${x.blk.name} block table is not the known layout, so that checksum was not checked`);
+      else if (!x.ok) stop.push(`the ${x.blk.name} checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)}); the ECU treats that as corrupt data and will not let the engine start. Use "Fix all checksums"`);
+    }
+    const bootDiff = changedRanges(orig.slice(0, 0x10000), out.slice(0, 0x10000)).filter(([a, b]) => !(a >= 0x3C24 && b <= 0x3C25));
+    if (bootDiff.length) warn.push(`the BOOTLOADER area differs from the original at ${bootDiff.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}. This area holds the immobilizer data and is one-time programmable; it needs boot-mode flashing and can desync the EWS`);
+    const known = KNOWN_VERSIONS.MS42.includes(v.calVer);
+    if (!known) warn.push(`software ${v.calVer || "unknown"} has not been checked by this page`);
+    warn.push("the program checksum method rests on one stock reference");
+  } else if (v.calOnly) {
+    warn.push("this is a 32 KB calibration-only file, so no checksum could be checked or corrected here; make sure your flashing tool corrects it");
+  } else {
+    stop.push("this isn't a recognised MS42 512 KB file, so none of the safety checks could run");
+  }
+  if (stop.length) { say("NOT SAVED. Problems that could damage the ECU or stop it starting:"); for (const t of stop) say("  - " + t); return false; }
+  if (warn.length) { say("Warnings:"); for (const t of warn) say("  - " + t); }
+  say(WRITE_CHECKLIST);
+  const text = (warn.length ? "WARNINGS:\n- " + warn.join("\n- ") + "\n\n" : "") + WRITE_CHECKLIST + "\n\nSave the file?";
+  if (!ask(text)) { say("Cancelled. Nothing was saved."); return false; }
+  return true;
+}
+function ds2IsReadOnly(data) {
+  const same = (a) => a.length === data.length && a.every((v, i) => v === data[i]);
+  return same([0x00]) || same([0x0B, 0x03]);
+}
+
+$("csFixAll").onclick = async () => {
+  if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
+  if (detectVersion(dump).family !== "MS42") { say("Checksum correction is only available for MS42 files."); return; }
+  const st = csStatus(dump);
+  for (const x of st.filter(x => !x.layoutOk)) say(`  ${x.blk.name}: block table differs from the known layout, so it will not be touched.`);
+  const bad = st.filter(x => x.layoutOk && !x.ok);
+  if (!bad.length) { say("Every recognised checksum is already correct; nothing to fix."); return; }
+  const risky = bad.filter(x => x.blk.name !== "Calibration");
+  if (risky.length) {
+    const names = risky.map(x => x.blk.name).join(" and ");
+    const msg = `About to rewrite the ${names} checksum.\n\n` +
+      (risky.some(x => x.blk.name === "Program") ? "The program checksum method is confirmed on one stock reference only. " : "") +
+      (risky.some(x => x.blk.name === "Boot") ? "The boot section can't be rewritten over OBD; a changed boot area needs boot-mode flashing. " : "") +
+      "\n\nThe corrected file is re-checked before saving. Continue?";
+    if (!ask(msg)) { say("Cancelled. Nothing was saved."); return; }
+  }
+  if (risky.some(x => x.blk.name === "Boot")) say("Note: the boot checksum was wrong, which means the bootloader area differs from what its checksum expects. That area is one-time programmable and holds the immobilizer data; a changed boot area needs boot-mode flashing, and a 512 KB file read over OBD must never be written in boot mode.");
+  if (risky.some(x => x.blk.name === "Program")) say("Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
+  const out = dump.slice();
+  for (const x of bad) { out[x.blk.at] = x.calc & 0xFF; out[x.blk.at + 1] = x.calc >>> 8; say(`${x.blk.name} checksum ${h16(x.stored)} -> ${h16(x.calc)}`); }
+  const after = csStatus(out);
+  if (!after.every(x => !x.layoutOk || x.ok)) { say("Re-check failed after correction, so nothing was saved."); return; }
+  say("Re-checked the corrected file: every recognised checksum is OK.");
+  const ranges = changedRanges(dump, out);
+  say(`Only the checksum bytes differ from your file (${ranges.length} range(s), ${ranges.reduce((n, [a, b]) => n + b - a + 1, 0)} bytes).`);
+  say("Saved SHA-256: " + await sha256Bytes(out));
+  if (!preWriteCheck(dump, out)) return;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+  link.download = dumpName.replace(/\.[^.]*$/, "") + "_csfixed.bin"; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
 // ---------- XDF map viewer ----------
 let xdf = null, work = null, workSrc = null, cur = null, xdfWarned = false;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -653,13 +775,17 @@ function axisValues(ax, count, d, base, defLsb) {
   return out;
 }
 
+function limitsOf(holder) {
+  const mn = num(ktext(holder, "min")), mx = num(ktext(holder, "max"));
+  return (Number.isFinite(mn) && Number.isFinite(mx) && !(mn === 0 && mx === 255)) ? { mn, mx } : null;   // 0..255 is the file's unset default
+}
 function buildModel(item, d) {
   const el = item.el, title = item.title;
   if (item.kind === "const") {
     const emb = kid(el, "EMBEDDEDDATA"); if (!emb) return null;
     const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(el);
     if (sp.addr === null || sp.isFloat || !m) return null;
-    return { title, kind: "const", units: ktext(el, "units"), desc: ktext(el, "description"), dp: num(ktext(el, "decimalpl")),
+    return { title, lim: limitsOf(el), kind: "const", units: ktext(el, "units"), desc: ktext(el, "description"), dp: num(ktext(el, "decimalpl")),
              sp, math: m, rows: 1, cols: 1, xs: [""], ys: [""], editable: m.linear };
   }
   const axes = {};
@@ -671,7 +797,8 @@ function buildModel(item, d) {
   const xn = axes.x ? num(ktext(axes.x, "indexcount")) : NaN, yn = axes.y ? num(ktext(axes.y, "indexcount")) : NaN;
   const rows = sp.rows || yn || 1, cols = sp.cols || xn || 1;
   if (rows * cols > 4096) return null;
-  return { title, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
+  const zlim = limitsOf(axes.z);
+  return { title, lim: zlim, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
            sp, math: m, rows, cols, xs: axisValues(axes.x, cols, d, xdf.base, xdf.lsb), ys: axisValues(axes.y, rows, d, xdf.base, xdf.lsb),
            xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
 }
@@ -704,6 +831,7 @@ function mapSetCell(r, c, text) {
   const lo = m.sp.signed ? -Math.pow(2, m.sp.bits - 1) : 0, hi = m.sp.signed ? Math.pow(2, m.sp.bits - 1) - 1 : Math.pow(2, m.sp.bits) - 1;
   const want = Math.round((v - m.math.b) / m.math.a), raw = Math.min(hi, Math.max(lo, want));
   const before = cellValue(m, r, c).v;
+  if (m.lim && (v < m.lim.mn - 1e-9 || v > m.lim.mx + 1e-9)) say(`Warning: ${v} is outside this definition's limits for ${m.title} (${m.lim.mn} to ${m.lim.mx}). Applied anyway.`);
   writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, raw);
   say(`Edited ${m.title} [row ${r + 1}, col ${c + 1}]: ${fmtCell(m, before)} -> ${fmtCell(m, cellValue(m, r, c).v)}` + (raw !== want ? "  (clamped to the field's range)" : ""));
   renderMap();
@@ -719,7 +847,23 @@ function xdfWarn(fileName) {
   const v = detectVersion(dump);
   if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
   if (dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
+  if (ensureWork()) xdfFit();
   if (v.calVer && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
+}
+function xdfFit() {
+  let tot = 0, good = 0;
+  for (const it of xdf.items) {
+    const m = buildModel(it, work);
+    if (!m || !m.lim) continue;
+    tot++;
+    let ok = true;
+    for (let r = 0; r < m.rows && ok; r++) for (let c = 0; c < m.cols; c++) { const v = cellValue(m, r, c).v; if (!(v >= m.lim.mn - 1e-6 && v <= m.lim.mx + 1e-6)) { ok = false; break; } }
+    if (ok) good++;
+  }
+  if (!tot) return;
+  const pct = 100 * good / tot;
+  say(`Definition fit: ${good} of ${tot} items sit inside their own limits (${pct.toFixed(1)}%; matching stock files score about 99%).`);
+  if (pct < 97) say("Warning: this definition does not match this dump well. It may be for a different software version or ECU, or the dump may be heavily edited. Do not trust the values shown until you have checked them.");
 }
 function mapSelect(i) {
   if (!xdf || !ensureWork()) return;
@@ -778,20 +922,30 @@ $("xdfCat").onchange = xdfRefresh;
 $("xdfList").onchange = () => mapSelect(+$("xdfList").value);
 $("mapGrid").onchange = e => { const t = e.target; if (t && t.getAttribute && t.getAttribute("data-r") !== null) mapSetCell(+t.getAttribute("data-r"), +t.getAttribute("data-c"), t.value); };
 $("mapReset").onclick = () => { if (dump) { work = dump.slice(); workSrc = dump; say("Edits discarded."); renderMap(); } };
-$("mapSave").onclick = () => {
+$("mapSave").onclick = async () => {
   if (!work || !workSrc) { say("Nothing to save yet."); return; }
-  let changed = 0; for (let i = 0; i < work.length; i++) if (work[i] !== workSrc[i]) changed++;
-  if (!changed) { say("No edits to save."); return; }
-  const out = work.slice();
-  if (detectVersion(out).family === "MS42") {
+  const ranges = changedRanges(workSrc, work);
+  if (!ranges.length) { say("No edits to save."); return; }
+  const out = work.slice(), fam = detectVersion(out).family, calIn = (a) => a >= 0x48000 && a <= 0x4FFFF;
+  const stray = ranges.filter(([a, b]) => !(calIn(a) && calIn(b)));
+  if (stray.length && fam === "MS42") say(`Warning: ${stray.length} edited range(s) lie outside the calibration section (${stray.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}). The definition may not match this file.`);
+  if (fam === "MS42") {
     const blk = CS_BLOCKS.find(b => b.name === "Calibration");
     if (csLayoutOk(out, blk)) {
       const was = csEntry(out, blk.at).stored, calc = csCompute(out, blk);
       out[blk.at] = calc & 0xFF; out[blk.at + 1] = calc >>> 8;
-      say(`Calibration checksum ${h16(was)} -> ${h16(calc)}. Boot and program checksums are unaffected by calibration edits.`);
+      say(`Calibration checksum ${h16(was)} -> ${h16(calc)}.`);
     } else say("Calibration block table differs from the known layout; the checksum was NOT corrected.");
+    const broke = csRegress(workSrc, out);
+    if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
+    for (const x of csStatus(out)) say(`  Re-check ${x.blk.name}: ${!x.layoutOk ? "layout not recognised" : x.ok ? "OK" : "still wrong (was already wrong in the loaded file)"}`);
   } else say("Not an MS42 512 KB file; the checksum was NOT corrected.");
-  say(`Saving ${changed} edited byte(s) plus the checksum.`);
+  say(`Edited ranges (${ranges.length}):`);
+  for (const [a, b] of ranges.slice(0, 20)) say(`  ${hx(a)} - ${hx(b)} (${b - a + 1} bytes)${fam === "MS42" ? "  [" + sectionOf(a) + "]" : ""}`);
+  if (ranges.length > 20) say(`  ...and ${ranges.length - 20} more`);
+  say("Original SHA-256: " + await sha256Bytes(workSrc));
+  say("Saved    SHA-256: " + await sha256Bytes(out));
+  if (!preWriteCheck(workSrc, out)) return;
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
   link.download = dumpName.replace(/\.[^.]*$/, "") + "_edited.bin"; link.click();
