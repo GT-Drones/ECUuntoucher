@@ -7,7 +7,7 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 ## Files
 
 - `index.html` - the page.
-- `xdf/` - 29 built-in map definitions (gzip) and `index.json`. Keep this folder beside `index.html`.
+- `xdf/` - 44 built-in map definitions (gzip) and `index.json`. Keep this folder beside `index.html`.
 - `ecutool.py` / `ecutool_gui.py` - the older command-line and desktop versions. They are behind the page and do not have the map viewer or the safety checks.
 
 ## Hosting on GitHub Pages
@@ -37,6 +37,7 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 |---|---|
 | MS42 `0110C6`: detection, boot / calibration / program checksums, map definition | Checked against 16 stock files |
 | MS43 `430069`: detection, boot checksum, `MS430069` definition at offset 0x70000 | Checked against 18 stock files (98.4% fit) |
+| S54 (MSS54 / MSS54HP / CSL): 14 `hwNNNN` definitions, big-endian decoding | Checked against the published partial dumps from `saildot4k/MSS54-XDFs`: 11 of 14 have a dump with the same hardware number. About 88% of limited items sit inside their own limits (the definitions' limits are loose, so the page uses 88% as the normal score for them); byte order is clear-cut (88% big-endian vs 39% reversed) |
 | DS2 ident and general-values requests | Taken from published documentation, not tested on a car here |
 
 ## What is missing or unverified
@@ -44,8 +45,15 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 **Older DMEs (M1.x, M3.x, MSS50, E30/E34/E36/E32/E31 definitions)**
 - No real dump from any of these was available, so byte order and scaling are as written in the definition files and have not been tested.
 - Their checksums cannot be calculated. If an edit falls inside a checksum range listed in the definition, saving warns you and names the range; correct it with your flashing tool.
-- 69 of the 820 older-DME tables and constants are not decodable and are shown as unsupported. Most are air/fuel-ratio tables with non-linear scaling such as `1881.6/X`. This is deliberate: editing them could write wrong values.
-- Older definitions have no named categories, so they appear as "Group N".
+- 72 of the 841 older-DME tables and constants are not decodable and are shown as unsupported. Most are air/fuel-ratio tables with non-linear scaling such as `1881.6/X`. This is deliberate: editing them could write wrong values.
+- Some older definitions carry no category names, so those appear as "Group N".
+
+**S54 (MSS54 family)**
+- Definitions cover the 32 KB (MSS54) and 64 KB (MSS54HP and CSL) partial dumps only, not full flash images.
+- `hw1301` and `hw1401` have no matching published dump, so they are untested. `hw1901` was only tested against a neighbouring hardware version.
+- Hardware variants of the same ECU have maps in the same places, so "Find best match" often ties. Pick by the hardware number on your DME.
+- No S54 checksum is implemented. Saving an edited S54 file shows the older-DME warnings and the page cannot correct anything.
+- About 97 items per definition are not decoded (32-bit and other unsupported layouts).
 
 **MS43**
 - Only software `430069` was tested. The `430037`, `430055`, `430056` and `430066` definitions load, but they scored 85-91% on a 430069 dump (as expected for a different version) and have not been tested on their own dumps.
@@ -60,7 +68,6 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 - Fault code read and clear, and the DS2 commands for live logging beyond the documented ones.
 - ISN and VIN locations (the page shows raw bytes only; the EWS category lists just the two immobilizer settings in the definition).
 - Pogo-pin / EEPROM chip reading hardware support.
-- `BMW_DME_179` and the S54 definition were not supplied.
 
 ## Safety notes
 

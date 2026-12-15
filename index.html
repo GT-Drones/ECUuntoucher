@@ -876,7 +876,7 @@ function xdfWarn(fileName) {
   } else if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
   if (!xdf.legacy && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
   if (ensureWork()) xdfFit();
-  if (!xdf.legacy && xdf.base512 == null && v.calVer && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
+  if (!xdf.legacy && xdf.base512 == null && /^[0-9A-Z]{6}$/.test(v.calVer || "") && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
 }
 function fitCount() {
   let tot = 0, good = 0;
@@ -893,9 +893,9 @@ function fitCount() {
 function xdfFit() {
   const { tot, good } = fitCount();
   if (!tot) { say("Definition fit: this definition has no value limits to test against, so it can't be sanity-checked."); return; }
-  const pct = 100 * good / tot;
-  say(`Definition fit: ${good} of ${tot} items sit inside their own limits (${pct.toFixed(1)}%; matching stock files score about 99%).`);
-  if (pct < 97) say("Warning: this definition does not match this dump well. It may be for a different software version or ECU, or the dump may be heavily edited. Do not trust the values shown until you have checked them.");
+  const pct = 100 * good / tot, typ = xdf.fitTypical != null ? xdf.fitTypical : 100;
+  say(`Definition fit: ${good} of ${tot} items sit inside their own limits (${pct.toFixed(1)}%; matching stock files score about ${xdf.fitTypical != null ? xdf.fitTypical + "% for this definition, because some of its limits are loose" : "99%"}).`);
+  if (pct < typ - 3) say("Warning: this definition does not match this dump well. It may be for a different software version or ECU, or the dump may be heavily edited. Do not trust the values shown until you have checked them.");
 }
 function mapSelect(i) {
   if (!xdf || !ensureWork()) return;
@@ -930,7 +930,7 @@ function legacyToXml(text) {
   const sec = secs.find(q => q.type === "HEADER"), hd = sec ? sec.f : {};
   const eq = e => { const t = (e || "X").split(",TH|")[0].trim(); return t === "" ? "X" : t; };
   const n = (v, d) => { const k = num(v); return Number.isFinite(k) ? k : d; };
-  let o = `<XDFFORMAT version="1.11-text"><XDFHEADER><deftitle>${X(hd.DefTitle || "")}</deftitle><BASEOFFSET offset="${n(hd.BaseOffset, 0)}" subtract="0"/><DEFAULTS lsbfirst="0"/></XDFHEADER>`;
+  let o = `<XDFFORMAT version="1.11-text"><XDFHEADER><deftitle>${X(hd.DefTitle || "")}</deftitle><BASEOFFSET offset="${n(hd.BaseOffset, 0)}" subtract="0"/><DEFAULTS lsbfirst="0"/>${Object.keys(hd).filter(k => /^Category\d+$/.test(k)).map(k => `<CATEGORY index="${k.slice(8)}" name="${X(hd[k])}"/>`).join("")}</XDFHEADER>`;
   const checks = [];
   const emb = (addr, bits, flags, extra) => `<EMBEDDEDDATA mmedaddress="${addr}" mmedelementsizebits="${bits}" mmedtypeflags="${flags & 3}"${extra || ""}/>`;
   for (const q of secs) {
@@ -969,11 +969,11 @@ function xdfParse(text, fileName) {
   const doc = new DOMParser().parseFromString(text, "text/xml");
   const root = doc.documentElement;
   if (!root || root.nodeName !== "XDFFORMAT") return null;
-  if (root.getAttribute("version") !== "1.50") legacy = true;
+  if (!(parseFloat(root.getAttribute("version")) >= 1.5)) legacy = true;   // 1.50 and newer carry embedded addresses; older ones are treated as untested
   const hdr = kid(root, "XDFHEADER"), bo = hdr ? kid(hdr, "BASEOFFSET") : null, df = hdr ? kid(hdr, "DEFAULTS") : null;
   let base = bo ? (num(bo.getAttribute("offset")) || 0) * (bo.getAttribute("subtract") === "1" ? -1 : 1) : 0;
   if (!bo && hdr) base = num(ktext(hdr, "baseoffset")) || 0;
-  if (legacy && binSize === null && hdr) { const rg = kid(hdr, "REGION"); if (rg) binSize = num(rg.getAttribute("size")) || null; }
+  if (binSize === null && hdr) { const rg = kid(hdr, "REGION"); if (rg) binSize = num(rg.getAttribute("size")) || null; }
   const lsb = df ? df.getAttribute("lsbfirst") !== "0" : true;
   const catNames = {};
   if (hdr) for (const c of kids(hdr, "CATEGORY")) catNames[num(c.getAttribute("index"))] = c.getAttribute("name");
@@ -1017,6 +1017,7 @@ async function catFetch(e) {
   if (!p) throw new Error("not a valid XDF");
   p.binSize = e.binSize || p.binSize; p.mask = e.mask; p.app = e.app; p.checked = !!e.checked;
   if (e.base512 != null) p.base512 = e.base512;
+  if (e.fitTypical != null) p.fitTypical = e.fitTypical;
   return p;
 }
 async function catInit() {
@@ -1027,7 +1028,8 @@ async function catInit() {
     if (typeof DecompressionStream === "undefined") throw new Error("this browser can't unpack the definitions");
     catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
     sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
-    $("xdfBuiltinNote").textContent = catalog.length + " built-in definitions. Only the MS43 430069 one has been checked against real dumps; the rest are as supplied and untested here.";
+    const nChk = catalog.filter(e => e.checked).length;
+    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the MS43 430069 one and the S54 ones whose hardware matches a published dump); the older-DME ones are as supplied and untested here.`;
   } catch (err) {
     sel.innerHTML = '<option value="">(not available)</option>';
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
@@ -1056,7 +1058,7 @@ $("xdfFind").onclick = async () => {
   for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} items in range)  ${r.e.mask}`);
   if (res.length && res[0].pct >= 0) {
     const t = res[0], second = res[1] ? res[1].pct : -1;
-    say(t.pct >= 97 && t.pct - second >= 2 ? `Best match: ${t.e.name}. Pick it in the list and press Load.` : "No clear winner. Several definitions fit about equally, or none fit well; don't rely on any of them without a second check.");
+    say(t.pct >= (t.e.fitTypical != null ? t.e.fitTypical : 100) - 3 && t.pct - second >= 2 ? `Best match: ${t.e.name}. Pick it in the list and press Load.` : "No clear winner. Several definitions fit about equally (normal for hardware variants of the same ECU, whose maps sit in the same places), or none fit well. Match the hardware number printed on your DME instead and don't rely on the fit alone.");
     const idx = catalog.indexOf(t.e); if (idx >= 0) $("xdfBuiltin").value = String(idx);
   }
 };

@@ -1,5 +1,44 @@
 [
  {
+  "file": "hw2701_V4_Complete.xdf.gz",
+  "name": "hw2701_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 S54 (MSS54HP)",
+  "app": "MSS54 hardware 2701 (definition HW 211323002701J469), 64 KB partial dump",
+  "version": "2701",
+  "fitTypical": 88,
+  "checked": true
+ },
+ {
+  "file": "hw1401_V4_Complete.xdf.gz",
+  "name": "hw1401_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54 (MSS54)",
+  "app": "MSS54 hardware 1401 (definition HW 211322001401JD34), 32 KB partial dump",
+  "version": "1401",
+  "checked": false
+ },
+ {
+  "file": "hw2501_V4_Complete.xdf.gz",
+  "name": "hw2501_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 S54 (MSS54HP)",
+  "app": "MSS54 hardware 2501 (definition HW 211323002501JD39), 64 KB partial dump",
+  "version": "2501",
+  "fitTypical": 88,
+  "checked": true
+ },
+ {
+  "file": "hw1901_V4_Complete.xdf.gz",
+  "name": "hw1901_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 S54 (MSS54HP)",
+  "app": "MSS54 hardware 1901 (definition HW 211323001901J469), 64 KB partial dump",
+  "version": "1901",
+  "fitTypical": 88,
+  "checked": false
+ },
+ {
   "file": "BMW_506_CHIP_965__public.xdf.gz",
   "name": "BMW_506_CHIP_965__public",
   "binSize": 65536,
@@ -55,6 +94,16 @@
   "checked": false
  },
  {
+  "file": "hw2001_V4_Complete.xdf.gz",
+  "name": "hw2001_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 S54 (MSS54HP)",
+  "app": "MSS54 hardware 2001 (definition HW 211323002001J424), 64 KB partial dump",
+  "version": "2001",
+  "fitTypical": 88,
+  "checked": true
+ },
+ {
   "file": "BMW_ecu402_soft599.xdf.gz",
   "name": "BMW_ecu402_soft599",
   "binSize": 32768,
@@ -81,6 +130,16 @@
   "binSize": 32768,
   "mask": "M20/E30",
   "app": "'87 325i M20 (153 DME)"
+ },
+ {
+  "file": "hw2601_V4_Complete.xdf.gz",
+  "name": "hw2601_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54 (MSS54)",
+  "app": "MSS54 hardware 2601 (definition HW 211322002601JD79), 32 KB partial dump",
+  "version": "2601",
+  "fitTypical": 88,
+  "checked": true
  },
  {
   "file": "745i_singleCHIP_64K.xdf.gz",
@@ -124,6 +183,16 @@
   "checked": false
  },
  {
+  "file": "hw2801_V4_Complete.xdf.gz",
+  "name": "hw2801_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54 (MSS54)",
+  "app": "MSS54 hardware 2801 (definition HW 211322002801J469), 32 KB partial dump",
+  "version": "2801",
+  "fitTypical": 88,
+  "checked": true
+ },
+ {
   "file": "E36_EuroM3_dme075.xdf.gz",
   "name": "E36_EuroM3_dme075",
   "binSize": 65536,
@@ -141,6 +210,26 @@
   "checked": true
  },
  {
+  "file": "hw1701_V4_Complete.xdf.gz",
+  "name": "hw1701_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54 (MSS54)",
+  "app": "MSS54 hardware 1701 (definition HW 211322001701J424), 32 KB partial dump",
+  "version": "1701",
+  "fitTypical": 89,
+  "checked": true
+ },
+ {
+  "file": "hw1501_V4_Complete.xdf.gz",
+  "name": "hw1501_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54 (MSS54)",
+  "app": "MSS54 hardware 1501 (definition HW 211322001501J4E9), 32 KB partial dump",
+  "version": "1501",
+  "fitTypical": 90,
+  "checked": true
+ },
+ {
   "file": "BMW_990_318i_soft070.xdf.gz",
   "name": "BMW_990_318i_soft070",
   "binSize": 32768,
@@ -153,6 +242,35 @@
   "binSize": 32768,
   "mask": "M70/B50",
   "app": "'88-'90 E32 750iL (156 DME)"
+ },
+ {
+  "file": "hw1801_V4_Complete.xdf.gz",
+  "name": "hw1801_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 S54 (MSS54HP)",
+  "app": "MSS54 hardware 1801 (definition HW 211323001801JD34), 64 KB partial dump",
+  "version": "1801",
+  "fitTypical": 85,
+  "checked": true
+ },
+ {
+  "file": "hw0401_V4_Complete.xdf.gz",
+  "name": "hw0401_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 CSL S54 (MSS54HP CSL)",
+  "app": "MSS54 hardware 0401 (definition HW 211325000401PD11), 64 KB partial dump",
+  "version": "0401",
+  "fitTypical": 88,
+  "checked": true
+ },
+ {
+  "file": "hw1301_V4_Complete.xdf.gz",
+  "name": "hw1301_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54",
+  "app": "MSS54 hardware 1301 (definition HW 211321001301D40B), 32 KB partial dump",
+  "version": "1301",
+  "checked": false
  },
  {
   "file": "BMW_dme_404.xdf.gz",
@@ -181,6 +299,16 @@
   "binSize": 65536,
   "mask": "M50tu/B25",
   "app": "'92-'95 M50tu/B25 red sticker, 623 chip (413 DME)"
+ },
+ {
+  "file": "hw0301_V4_Complete.xdf.gz",
+  "name": "hw0301_V4_Complete",
+  "binSize": 65536,
+  "mask": "E46 M3 CSL S54 (MSS54HP CSL)",
+  "app": "MSS54 hardware 0301 (definition HW 211325000301PD71), 64 KB partial dump",
+  "version": "0301",
+  "fitTypical": 87,
+  "checked": true
  },
  {
   "file": "BMW173HakenTTBiggerMapsV11.xdf.gz",
@@ -216,5 +344,22 @@
   "binSize": 32768,
   "mask": "E34/M50",
   "app": "'91-'93 525i E34/M50, 951 software (405 DME)"
+ },
+ {
+  "file": "BMW_DME_179.xdf.gz",
+  "name": "BMW_DME_179",
+  "binSize": 32768,
+  "mask": "M30/B35",
+  "app": "'88-'92 745i M30 B35, E24 635csi (179 DME); file header says E34 M20, so confirm your DME number"
+ },
+ {
+  "file": "hw2101_V4_Complete.xdf.gz",
+  "name": "hw2101_V4_Complete",
+  "binSize": 32768,
+  "mask": "E46 M3 / Z3 M S54 (MSS54)",
+  "app": "MSS54 hardware 2101 (definition HW 211322002101JD34), 32 KB partial dump",
+  "version": "2101",
+  "fitTypical": 89,
+  "checked": true
  }
 ]
