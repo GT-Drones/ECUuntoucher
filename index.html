@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMW ECU Tool</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1c1f24; --muted:#6b7280; --line:#e2e5ea;
+          --accent:#2563eb; --accent-h:#1d4ed8; --log:#0f1419; --logtext:#d6dde6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1216; --card:#181c22; --text:#e6e9ee; --muted:#8b93a1; --line:#2a2f38;
+            --accent:#3b82f6; --accent-h:#60a5fa; --log:#0b0e12; --logtext:#cfd6e0; }
+  }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); margin:0; padding:24px 16px;
+         font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .win { max-width:680px; margin:0 auto; }
+  .title { font-size:20px; font-weight:600; margin:0 0 16px; letter-spacing:-0.01em; }
+  .body { display:flex; flex-direction:column; gap:12px; }
+  fieldset { background:var(--card); border:1px solid var(--line); border-radius:10px;
+             margin:0; padding:14px 16px; min-width:0; }
+  legend { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase;
+           letter-spacing:.05em; padding:0 6px; }
+  label { display:inline-block; min-width:100px; color:var(--muted); }
+  select, input[type=text] { font:inherit; color:var(--text); background:var(--bg);
+           border:1px solid var(--line); border-radius:6px; padding:6px 8px; width:100%; max-width:320px; }
+  input[type=file] { font:inherit; color:var(--muted); max-width:100%; }
+  button { font:inherit; font-weight:500; color:#fff; background:var(--accent); border:0;
+           border-radius:6px; padding:7px 14px; margin:4px 6px 4px 0; cursor:pointer;
+           transition:background .15s; }
+  button:hover:not(:disabled) { background:var(--accent-h); }
+  button:disabled { background:var(--line); color:var(--muted); cursor:default; }
+  #log { background:var(--log); color:var(--logtext); border-radius:10px; height:240px;
+         overflow:auto; padding:12px 14px; white-space:pre-wrap;
+         font:12.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  #status { color:var(--muted); font-size:12px; padding:0 4px; }
+  .note { color:var(--muted); font-size:12px; margin:6px 0 0; }
+  div > label + input[type=file] { margin-bottom:4px; }
+  textarea { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line);
+             border-radius:6px; padding:6px 8px; width:100%; resize:vertical; }
+  #hexView { background:var(--log); color:var(--logtext); border-radius:10px; margin-top:6px;
+             padding:10px 12px; overflow-x:auto; white-space:pre; min-height:40px;
+             font:12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<div class="win">
+  <h1 class="title">BMW ECU Tool</h1>
+  <div class="body">
+
+    <fieldset>
+      <legend>ECU Type</legend>
+      <select id="profile">
+        <option value="ms42">MS42 - E46 M52TU (328i)</option>
+        <option value="ms41">MS41 - E36 M52 6-cyl</option>
+        <option value="m17">M1.7 - E36 4-cyl</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>K-line ident (desktop Chrome / Edge)</legend>
+      <button id="connect">Connect Cable</button>
+      <button id="ident" disabled>Read Ident</button>
+      <button id="disconnect" disabled>Disconnect</button>
+      <p class="note">Needs an FTDI K-line cable and an HTTPS page (GitHub Pages is fine).</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>DS2 command sender</legend>
+      <div><label>Address (hex):</label><input type="text" id="cAddr" value="12" style="max-width:80px"></div>
+      <div style="margin-top:4px"><label>Data (hex):</label><input type="text" id="cData" value="00" placeholder="e.g. 00"></div>
+      <button id="cSend" disabled>Send</button>
+      <p class="note">Length and checksum are added for you. Stick to read-only commands you've seen documented; the ECU will act on whatever you send.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Dump files (processed locally, nothing uploaded)</legend>
+      <div><label>Verify reads:</label><input type="file" id="hashFiles" multiple>
+        <button id="hashBtn">Compare Hashes</button></div>
+      <div style="margin-top:4px"><label>File A:</label><input type="file" id="fa"></div>
+      <div><label>File B:</label><input type="file" id="fb">
+        <button id="diffBtn">Diff</button></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Dump inspector and hex viewer (MS42 512 KB layout)</legend>
+      <div><label>Dump file:</label><input type="file" id="inspFile">
+        <button id="inspBtn">Inspect</button></div>
+      <div style="margin-top:4px"><label>Save section:</label>
+        <select id="secSel" style="max-width:200px"></select>
+        <button id="secSave">Save</button></div>
+      <div style="margin-top:8px">
+        <input type="text" id="gotoAddr" placeholder="address (hex)" style="max-width:140px">
+        <button id="gotoBtn">Go</button><button id="pgPrev">Prev</button><button id="pgNext">Next</button></div>
+      <div>
+        <select id="findMode" style="max-width:90px"><option value="text">Text</option><option value="hex">Hex</option></select>
+        <input type="text" id="findVal" placeholder="search (e.g. VIN)" style="max-width:200px">
+        <button id="findBtn">Find</button></div>
+      <p class="note" id="hexPos"></p>
+      <div id="hexView"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Notes for this ECU type (saved in this browser)</legend>
+      <textarea id="notes" rows="3" placeholder="Part numbers, chip markings, software version..."></textarea>
+    </fieldset>
+
+    <div id="log"></div>
+    <div><button id="logSave">Save log</button><button id="logClear">Clear log</button></div>
+    <div id="status">Ready</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const PROFILES = {
+  ms42: { proto: "ds2", addr: 0x12 },
+  ms41: { proto: "ds2", addr: 0x12 },
+  m17:  { proto: null,  addr: null }   // protocol unconfirmed
+};
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, "0")).join(" ");
+
+function say(msg) { $("log").textContent += msg + "\n"; $("log").scrollTop = 1e9; }
+function status(msg) { $("status").textContent = msg; }
+
+let port = null;
+
+// ---------- K-line ----------
+$("connect").onclick = async () => {
+  if (!("serial" in navigator)) { say("Web Serial is not supported here. Use desktop Chrome or Edge."); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600, dataBits: 8, parity: "even", stopBits: 1 });
+    $("connect").disabled = true;
+    $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = false;
+    say("Cable connected (9600 8E1).");
+    status("Connected");
+  } catch (e) { say("ERROR: " + e.message); }
+};
+
+$("disconnect").onclick = async () => {
+  try { await port.close(); } catch (e) {}
+  port = null;
+  $("connect").disabled = false;
+  $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = true;
+  status("Disconnected");
+};
+
+function ds2Frame(addr, data) {
+  const body = [addr, data.length + 3, ...data];
+  const chk = body.reduce((a, b) => a ^ b, 0);
+  return new Uint8Array([...body, chk]);
+}
+
+$("ident").onclick = async () => {
+  const p = PROFILES[$("profile").value];
+  if (p.proto !== "ds2") { say("Protocol not confirmed for this ECU yet."); return; }
+  const req = ds2Frame(p.addr, [0x00]);
+  const writer = port.writable.getWriter();
+  const reader = port.readable.getReader();
+  try {
+    status("Reading...");
+    await writer.write(req);
+    let buf = [];
+    const deadline = Date.now() + 1500;
+    while (Date.now() < deadline) {
+      const t = sleep(300).then(() => "timeout");
+      const r = await Promise.race([reader.read(), t]);
+      if (r === "timeout") { if (buf.length > req.length) break; continue; }
+      if (r.done) break;
+      buf.push(...r.value);
+    }
+    const reply = buf.slice(req.length);       // discard K-line echo
+    if (!reply.length) { say("No reply. Check wiring, ignition, and address."); }
+    else {
+      say("Ident: " + hex(reply));
+      say("ASCII: " + reply.map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : ".").join(""));
+    }
+    status("Done");
+  } catch (e) { say("ERROR: " + e.message); status("Failed"); }
+  finally { writer.releaseLock(); reader.releaseLock(); }
+};
+
+// ---------- Raw DS2 sender ----------
+async function ds2Transact(frame) {
+  const writer = port.writable.getWriter();
+  const reader = port.readable.getReader();
+  try {
+    await writer.write(frame);
+    let buf = [];
+    const deadline = Date.now() + 1500;
+    while (Date.now() < deadline) {
+      const r = await Promise.race([reader.read(), sleep(300).then(() => "timeout")]);
+      if (r === "timeout") { if (buf.length > frame.length) break; continue; }
+      if (r.done) break;
+      buf.push(...r.value);
+    }
+    return buf.slice(frame.length);   // discard K-line echo
+  } finally { writer.releaseLock(); reader.releaseLock(); }
+}
+
+function parseHex(str) {
+  const clean = str.replace(/[^0-9a-fA-F]/g, "");
+  if (!clean.length || clean.length % 2) return null;
+  return clean.match(/../g).map(h => parseInt(h, 16));
+}
+
+$("cSend").onclick = async () => {
+  const addr = parseHex($("cAddr").value), data = parseHex($("cData").value);
+  if (!addr || addr.length !== 1 || !data) { say("Enter a one-byte address and even-length hex data."); return; }
+  if (data.length + 3 > 255) { say("Command too long."); return; }
+  const frame = ds2Frame(addr[0], data);
+  say("TX: " + hex(frame));
+  status("Sending...");
+  try {
+    const reply = await ds2Transact(frame);
+    if (!reply.length) { say("No reply."); status("No reply"); return; }
+    say("RX: " + hex(reply));
+    const okLen = reply.length >= 3 && reply[1] === reply.length;
+    const okChk = okLen && reply.reduce((a, b) => a ^ b, 0) === 0;
+    say(okChk ? "Reply checksum OK." : "Reply length/checksum did not validate (may be partial).");
+    status("Done");
+  } catch (e) { say("ERROR: " + e.message); status("Failed"); }
+};
+
+// ---------- Hashing ----------
+async function sha256(file) {
+  const d = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return hex(new Uint8Array(d)).replace(/ /g, "");
+}
+
+$("hashBtn").onclick = async () => {
+  const files = [...$("hashFiles").files];
+  if (files.length < 2) { say("Select two or more dump files to compare."); return; }
+  const hashes = [];
+  for (const f of files) {
+    const h = await sha256(f);
+    hashes.push(h);
+    say(`${f.name} (${f.size} bytes)\n  ${h}`);
+  }
+  say(new Set(hashes).size === 1 ? "OK - all reads identical." : "MISMATCH - reads differ. Check wiring, voltage, MCU interference.");
+};
+
+// ---------- Diff ----------
+$("diffBtn").onclick = async () => {
+  const a = $("fa").files[0], b = $("fb").files[0];
+  if (!a || !b) { say("Pick File A and File B."); return; }
+  const x = new Uint8Array(await a.arrayBuffer());
+  const y = new Uint8Array(await b.arrayBuffer());
+  say(`Compare: ${a.name} vs ${b.name}`);
+  if (x.length !== y.length) say(`Size differs: ${x.length} vs ${y.length}`);
+  const n = Math.min(x.length, y.length);
+  let start = -1, blocks = 0;
+  for (let i = 0; i <= n; i++) {
+    const d = i < n && x[i] !== y[i];
+    if (d && start < 0) start = i;
+    else if (!d && start >= 0) {
+      const h = v => "0x" + v.toString(16).toUpperCase().padStart(6, "0");
+      say(`  ${h(start)} - ${h(i - 1)}  (${i - start} bytes)${x.length === 0x80000 ? "  [" + sectionOf(start) + "]" : ""}`);
+      blocks++; start = -1;
+      if (blocks >= 500) { say("  ...more than 500 blocks, stopping."); break; }
+    }
+  }
+  say(blocks === 0 && x.length === y.length ? "Files identical." : `${blocks} difference block(s).`);
+};
+// ---------- MS42 memory layout (from the ms4x.net MS42 page) ----------
+const MS42 = {
+  size: 0x80000,
+  sections: [
+    ["Bootloader & UIF", 0x00000, 0x0FFFF],
+    ["Program code 1",   0x10000, 0x3FFFF],
+    ["Unused space",     0x40000, 0x47FFF],
+    ["Calibration data", 0x48000, 0x4FFFF],
+    ["Program code 2",   0x50000, 0x7FFFF]
+  ],
+  crcLocations: [["Boot", 0x3C24], ["Program", 0x50306], ["Calibration", 0x4FEE0]]
+};
+const hx = (v) => "0x" + v.toString(16).toUpperCase().padStart(6, "0");
+function sectionOf(a) {
+  const s = MS42.sections.find(([, lo, hi]) => a >= lo && a <= hi);
+  return s ? s[0] : "outside layout";
+}
+
+// ---------- Inspector / hex viewer ----------
+let dump = null, dumpName = "", viewAddr = 0;
+
+MS42.sections.forEach(([name], i) => {
+  const o = document.createElement("option");
+  o.value = i; o.textContent = name;
+  $("secSel").appendChild(o);
+});
+
+function renderHex() {
+  if (!dump) return;
+  const end = Math.min(dump.length, viewAddr + 256), rows = [];
+  for (let a = viewAddr; a < end; a += 16) {
+    const row = dump.slice(a, Math.min(a + 16, end));
+    const h = [...row].map(b => b.toString(16).padStart(2, "0")).join(" ");
+    const t = [...row].map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : ".").join("");
+    rows.push(hx(a) + "  " + h.padEnd(47) + "  " + t);
+  }
+  $("hexView").textContent = rows.join("\n");
+  $("hexPos").textContent = dumpName + "  |  " + hx(viewAddr) + " of " + hx(dump.length - 1);
+}
+
+$("inspBtn").onclick = async () => {
+  const f = $("inspFile").files[0];
+  if (!f) { say("Pick a dump file to inspect."); return; }
+  dump = new Uint8Array(await f.arrayBuffer());
+  dumpName = f.name; viewAddr = 0;
+  say(`Inspecting ${f.name} (${dump.length} bytes)`);
+  say("SHA-256: " + await sha256(f));
+  if (dump.length !== MS42.size) {
+    say("Size is not 512 KB (0x80000), so the section layout doesn't apply. The hex viewer still works.");
+    renderHex(); return;
+  }
+  if ($("profile").value !== "ms42") say("Note: this is the MS42 layout; it is not verified for the selected ECU.");
+  say("Sections:");
+  for (const [name, a, b] of MS42.sections) {
+    const blank = dump.slice(a, b + 1).every(v => v === 0xFF);
+    say(`  ${hx(a)} - ${hx(b)}  ${name}${blank ? "  (all 0xFF)" : ""}`);
+  }
+  say("Stored CRC16 bytes at the documented locations (raw values, not verified):");
+  for (const [name, a] of MS42.crcLocations) say(`  ${name} @ ${hx(a)}: ${hex(dump.slice(a, a + 2))}`);
+  renderHex();
+};
+
+$("secSave").onclick = () => {
+  if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
+  const [name, a, b] = MS42.sections[+$("secSel").value];
+  const blob = new Blob([dump.slice(a, b + 1)], { type: "application/octet-stream" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = dumpName.replace(/\.[^.]*$/, "") + "_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_") + ".bin";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  say(`Saved section: ${name} (${hx(a)} - ${hx(b)})`);
+};
+
+$("gotoBtn").onclick = () => {
+  if (!dump) { say("Inspect a file first."); return; }
+  const v = parseInt($("gotoAddr").value.replace(/^0x/i, ""), 16);
+  if (isNaN(v)) { say("Enter an address in hex."); return; }
+  viewAddr = Math.max(0, Math.min(dump.length - 1, v)); viewAddr -= viewAddr % 16;
+  renderHex();
+};
+$("pgPrev").onclick = () => { if (dump) { viewAddr = Math.max(0, viewAddr - 256); renderHex(); } };
+$("pgNext").onclick = () => { if (dump && viewAddr + 256 < dump.length) { viewAddr += 256; renderHex(); } };
+
+$("findBtn").onclick = () => {
+  if (!dump) { say("Inspect a file first."); return; }
+  const needle = $("findMode").value === "hex"
+    ? parseHex($("findVal").value)
+    : [...$("findVal").value].map(c => c.charCodeAt(0) & 0xFF);
+  if (!needle || !needle.length) { say("Nothing to search for."); return; }
+  const last = dump.length - needle.length;
+  for (let k = 1; k <= last + 1; k++) {
+    const i = (viewAddr + k) % (last + 1);
+    let ok = true;
+    for (let j = 0; j < needle.length; j++) if (dump[i + j] !== needle[j]) { ok = false; break; }
+    if (ok) { viewAddr = i - (i % 16); renderHex(); say("Found at " + hx(i)); return; }
+  }
+  say("Not found.");
+};
+
+// ---------- Log export ----------
+$("logSave").onclick = () => {
+  const blob = new Blob([$("log").textContent], { type: "text/plain" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "ecu-log-" + new Date().toISOString().replace(/[:.]/g, "-") + ".txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+$("logClear").onclick = () => { $("log").textContent = ""; status("Ready"); };
+
+// ---------- Saved settings (per browser) ----------
+function store(k, v) { try { localStorage.setItem("ecutool:" + k, v); } catch (e) {} }
+function recall(k) { try { return localStorage.getItem("ecutool:" + k); } catch (e) { return null; } }
+
+const savedProfile = recall("profile");
+if (savedProfile && [...$("profile").options].some(o => o.value === savedProfile)) $("profile").value = savedProfile;
+$("notes").value = recall("notes:" + $("profile").value) || "";
+$("profile").onchange = () => { store("profile", $("profile").value); $("notes").value = recall("notes:" + $("profile").value) || ""; };
+$("notes").oninput = () => store("notes:" + $("profile").value, $("notes").value);
+</script>
+</body>
+</html>
