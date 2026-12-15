@@ -29,7 +29,7 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
    - Choose a category, search by name, then select a table. Edit values in the grid.
    - **Save edited file** writes a new `_edited.bin`. Your original is never changed. For MS42 the calibration checksum is corrected automatically.
 6. **Before any save** the page runs its safety checks and shows warnings, then the pre-write checklist, and asks you to confirm.
-7. **K-line (Chrome/Edge only).** Connect a K-line cable over Web Serial to read the ident and live data using the documented DS2 commands.
+7. **K-line (Chrome/Edge only).** Connect a K-line cable over Web Serial to read the ident, battery voltage, and (experimental) all live values and fault memory. Clearing fault memory asks you to confirm first.
 8. **Notes and log.** Notes are saved in your browser per ECU type. The log can be copied.
 
 ## What has been verified
@@ -66,7 +66,9 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 
 **Not built, because the details could not be found or verified**
 - OBD flash read and write. Use MS4x Flasher.
-- Fault code read and clear, and the DS2 commands for live logging beyond the documented ones.
+- Fault memory read and clear, and the full live-values table are **experimental**: the requests and layouts come from the MS420DS0 / MS430DS0 diagnostic files you supplied, and none of it has been tested on a car. The fault record layout has not been confirmed. Fault location numbers are shown as numbers only, with no text.
+- Live values beyond battery voltage decode only on ECUs whose battery byte is at position 20 (the layout in the MS420DS0 file). Other ECUs, including 7511570 where it is at 22, show the raw payload instead.
+- MS43: its diagnostic file uses a different set of requests for live values, which I haven't added.
 - ISN and VIN locations (the page shows raw bytes only; the EWS category lists just the two immobilizer settings in the definition).
 - Pogo-pin / EEPROM chip reading hardware support.
 

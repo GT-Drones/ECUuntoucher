@@ -72,10 +72,13 @@
       <legend>Live data (commands documented on ms4x.net Logger.S and in the DS2 Arduino library)</legend>
       <button id="lvId" disabled>Read ECU id</button>
       <button id="lvGen" disabled>Read general values</button>
+      <button id="lvAll" disabled>All values (experimental)</button>
       <button id="lvStart" disabled>Start battery log</button>
       <button id="lvStop">Stop</button>
       <button id="lvCsv">Save CSV</button>
-      <p class="note">Only the ECU id and the "general values" request are documented. Of the values in the reply, only battery voltage has a documented position per ECU, so that is all this decodes. Fault codes and flashing are not built in because I couldn't find their commands in any source I could verify; the command sender below can send them if you have the bytes.</p>
+      <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory (experimental)</button>
+        <button id="fsClear" disabled>Clear fault memory</button></div>
+      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Flashing is not built in because I have no verified protocol.</p>
     </fieldset>
 
     <fieldset>
@@ -178,7 +181,7 @@ $("connect").onclick = async () => {
     port = await navigator.serial.requestPort();
     await port.open({ baudRate: 9600, dataBits: 8, parity: "even", stopBits: 1 });
     $("connect").disabled = true;
-    $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = false;
+    $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = false;
     say("Cable connected (9600 8E1).");
     status("Connected");
   } catch (e) { say("ERROR: " + e.message); }
@@ -189,7 +192,7 @@ $("disconnect").onclick = async () => {
   try { await port.close(); } catch (e) {}
   port = null;
   $("connect").disabled = false;
-  $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = true;
+  $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = true;
   status("Disconnected");
 };
 
@@ -576,6 +579,49 @@ async function liveReadGeneral() {
   return p;
 }
 $("lvId").onclick = async () => { try { await liveReadId(); } catch (e) { say("ERROR: " + e.message); } };
+const LIVE_MS42 = [["MOTORDREHZAHL", 0, 2, 1.0, 0.0, "1/min"], ["MOTORTEMPERATUR_MWB", 8, 1, 0.75, -48.0, "°C"], ["OEL_TEMPERATUR_MWB", 9, 1, 0.7961, -48.0, "°C"], ["AN_LUFTTEMPERATUR_MWB", 7, 1, 0.75, -48.0, "°C"], ["KUEHLW_AUSL_TEMPERATUR_MWB", 10, 1, 0.75, -48.0, "°C"], ["UBATT", 20, 1, 0.10196, 0.0, "V"], ["GESCHWINDIGKEIT", 2, 1, 1.0, 0.0, "km/h"], ["DKP_WINKEL", 4, 1, 0.46862, 0.0, ""], ["PWG_WINKEL_OLD", 3, 1, 0.46862, 0.0, ""], ["ZUENDWINKEL", 11, 1, -0.375, 72.0, "°"], ["LAMBDA_INTEGRATOR_1", 21, 2, 1.5259e-05, 0.5, ""], ["LAMBDA_INTEGRATOR_2", 23, 2, 1.5259e-05, 0.5, ""], ["DREHZAHL_E_LUEFTER_VON_AC", 33, 1, 1.0, 0.0, ""], ["EINSPRITZZEIT", 12, 2, 0.004, 0.0, ""], ["LMM_MASSE", 5, 2, 0.25, 0.0, ""], ["LL_INTEGRATOR", 14, 2, 0.001526, 0.0, ""], ["LL_STELLER_TV", 16, 2, 0.001526, 0.0, ""], ["DK_ADAPTION", 32, 1, 0.3922, 0.0, ""], ["LS_VKAT_HEIZUNG_TV_1", 25, 1, 0.3906, 0.0, ""], ["LS_VKAT_HEIZUNG_TV_2", 26, 1, 0.3906, 0.0, ""], ["LS_NKAT_HEIZUNG_TV_1", 27, 1, 0.3906, 0.0, ""], ["LS_NKAT_HEIZUNG_TV_2", 28, 1, 0.3906, 0.0, ""], ["LAST", 29, 2, 0.02119, 0.0, ""], ["K_MW_1", 31, 1, 0.02, 0.0, ""], ["K_MW_4", 32, 1, 0.02, 0.0, ""], ["INT", 21, 2, 0.0015259, -50.0, ""], ["INT_2", 23, 2, 0.0015259, -50.0, ""], ["LMM", 5, 2, 0.25, 0.0, ""], ["LL_LUFTBEDARF", 5, 2, 0.25, 0.0, ""]];   // [name, payload byte, bytes (2 = big-endian 16-bit), factor, offset, unit]; from the MS420DS0 diagnostic job layout
+$("lvAll").onclick = async () => {
+  try {
+    if (liveEcu === null && !(await liveReadId())) return;
+    const p = await liveReadGeneral(); if (!p) return;
+    say("General values payload: " + hex(p.payload));
+    if (LIVE_BAT_OFFSET[liveEcu] !== 20) {
+      say(`This ECU (${liveEcu}) ${Object.prototype.hasOwnProperty.call(LIVE_BAT_OFFSET, liveEcu) ? "has its battery byte at position " + LIVE_BAT_OFFSET[liveEcu] + ", not 20, so its reply layout differs from the one in the MS420DS0 diagnostic file" : "is not one whose reply layout I could confirm"}. The raw payload is shown above; I won't guess where each value sits.`);
+      return;
+    }
+    say("Values, using the MS420DS0 diagnostic job layout (confirmed only by the battery byte matching its documented position; check one value you know, such as coolant temperature on a cold engine):");
+    for (const [name, off, n, f, o, u] of LIVE_MS42) {
+      if (off + n > p.payload.length) continue;
+      const raw = n === 2 ? p.payload[off] * 256 + p.payload[off + 1] : p.payload[off];
+      say(`  ${name.padEnd(34)} ${(raw * f + o).toFixed(2).padStart(10)} ${u}   (raw ${raw}, byte ${off})`);
+    }
+  } catch (e) { say("ERROR: " + e.message); }
+};
+// Fault memory: requests as found in the MS420DS0/MS430DS0 diagnostic jobs (FS_LESEN 12 05 04 00 then 12 05 04 NN; FS_LOESCHEN 12 04 05).
+// The record layout below is read from the job's bytecode but has never been tested against a live ECU.
+$("fsRead").onclick = async () => {
+  try {
+    const first = await ds2Transact(ds2Frame(0x12, [0x04, 0x00]));
+    say("TX: " + hex(ds2Frame(0x12, [0x04, 0x00])) + "\nRX: " + hex(first));
+    const p0 = ds2Parse(first);
+    if (!p0.ok) { say(`No valid positive reply (${p0.why}). Nothing more was sent.`); return; }
+    const pages = Math.min(p0.payload[0] || 0, 16);
+    say(`First reply payload: ${hex(p0.payload)}. Its first byte (${p0.payload[0]}) is read here as the number of pages to fetch; that reading is unconfirmed.`);
+    for (let pg = 1; pg <= pages; pg++) {
+      const rep = await ds2Transact(ds2Frame(0x12, [0x04, pg]));
+      say(`Page ${pg} RX: ${hex(rep)}`);
+      const p = ds2Parse(rep); if (!p.ok) { say(`  page ${pg}: no valid reply (${p.why}); stopping.`); break; }
+      const recs = p.payload.slice(1);
+      for (let i = 0; i + 10 <= recs.length; i += 10) { const r = recs.slice(i, i + 10); say(`  record: ${hex(r)}   fault location number ${r[0]}; bytes 2 and 3 are the frequency and counter per the job`); }
+    }
+    say("Fault location numbers are listed in BMW's diagnostic file for this ECU; look the number up there. Nothing was cleared.");
+  } catch (e) { say("ERROR: " + e.message); }
+};
+$("fsClear").onclick = async () => {
+  if (!ask("Clear the fault memory?\n\nThis sends 12 04 05 (FS_LOESCHEN in the MS42/MS43 diagnostic files) and erases the stored fault codes and their freeze-frame data. Read and write them down first. Do not do this if you are about to hand the car to someone who needs to see the codes.\n\nSend it?")) { say("Cancelled. Nothing was sent."); return; }
+  try { const f = ds2Frame(0x12, [0x04, 0x05]); say("TX: " + hex(f)); const rep = await ds2Transact(f); say("RX: " + hex(rep)); const p = ds2Parse(rep); say(p.ok ? "ECU acknowledged." : `No positive acknowledgement (${p.why}).`); }
+  catch (e) { say("ERROR: " + e.message); }
+};
 $("lvGen").onclick = async () => {
   try {
     if (liveEcu === null && !(await liveReadId())) return;
@@ -600,14 +646,14 @@ $("lvStart").onclick = async () => {
   if (liveRun) return;
   try { if (liveEcu === null && !(await liveReadId())) return; } catch (e) { say("ERROR: " + e.message); return; }
   liveSamples = []; liveRun = true;
-  $("lvGen").disabled = $("lvId").disabled = $("lvStart").disabled = true;
+  $("lvGen").disabled = $("lvId").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = true;
   say("Battery log started.");
   livePromise = liveLoop();
 };
 async function liveStop() {
   const was = liveRun; liveRun = false;
   if (livePromise) { await livePromise; livePromise = null; }
-  if (port) $("lvGen").disabled = $("lvId").disabled = $("lvStart").disabled = false;
+  if (port) $("lvGen").disabled = $("lvId").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = false;
   if (was) say(`Battery log stopped: ${liveSamples.length} samples.`);
 }
 $("lvStop").onclick = () => liveStop();
