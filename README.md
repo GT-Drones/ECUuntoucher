@@ -18,6 +18,7 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 
 ## How to use it
 
+
 1. **Inspect a file.** Choose a `.bin` dump and press Inspect. The page shows its size, the Siemens ident string, the ECU family (MS42 / MS43) and the calibration software ID, and says whether that version has been checked.
 2. **Compare.** Hash and diff two dumps to see exactly which bytes differ.
 3. **Hex viewer.** Jump to the ident string or the boot checksum table.
