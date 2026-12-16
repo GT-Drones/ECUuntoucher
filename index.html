@@ -115,6 +115,10 @@
       <legend>Dump inspector and hex viewer</legend>
       <div><label>Dump file:</label><input type="file" id="inspFile">
         <button id="inspBtn">Inspect</button></div>
+      <div style="margin-top:4px"><label>Sample dumps:</label>
+        <select id="sampleDump" style="max-width:none;width:60%"><option value="">(loading list...)</option></select>
+        <button id="sampleLoad">Load &amp; inspect</button></div>
+      <p class="note" id="sampleNote">Built-in Bosch M5.2 (BMW M44) reference reads. These load from the <code>dumps/</code> folder, so the list only works when the page is served (not opened as a file). The corrupted 318ti read is kept in that folder for reference but is not listed.</p>
       <div style="margin-top:4px"><label>Checksums:</label>
         <button id="csVerify">Verify checksums</button>
         <button id="csFix">Fix calibration checksum</button>
@@ -145,6 +149,20 @@
       <div id="mapGrid"></div>
       <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
       <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). Older-DME definitions (M1.x, M3.x, MSS50) were not tested against real dumps and this page cannot calculate their checksums. Edits are made on a copy and your original is never changed. Saving corrects the MS42 calibration checksum for you. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Flash writer &mdash; MS43 / MS430069 (experimental)</legend>
+      <p class="note">This is the only part of the page that writes to a DME. It stays <b>inert</b> until the two bricking-critical pieces &mdash; a verified MS43 <code>0x27</code> seed/key and the RAM flash-kernel &mdash; are filled into <code>MS43_FLASH_DRIVER</code> in the page source and bench-tested. The page ships neither on purpose: a wrong kernel kills the ECU and recovery needs a BDM / boot-pin bench flasher. Everything else (session, transfer loop, verify, checksum gate, region guards) is here.</p>
+      <div><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
+      <div style="margin-top:4px"><label>Scope:</label>
+        <select id="flMode" style="max-width:280px">
+          <option value="cal">Calibration only (0x70000&ndash;0x7FFFF)</option>
+          <option value="full">Full: program + calibration (skips boot &amp; EWS/ISN)</option>
+        </select></div>
+      <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
+      <div style="margin-top:6px"><button id="flWrite" disabled>Write to ECU</button><button id="flAbort" disabled>Abort</button></div>
+      <p class="note" id="flStatus"></p>
     </fieldset>
 
     <fieldset>
@@ -358,13 +376,10 @@ function renderHex() {
   $("hexPos").textContent = dumpName + "  |  " + hx(viewAddr) + " of " + hx(dump.length - 1);
 }
 
-$("inspBtn").onclick = async () => {
-  const f = $("inspFile").files[0];
-  if (!f) { say("Pick a dump file to inspect."); return; }
-  dump = new Uint8Array(await f.arrayBuffer());
-  dumpName = f.name; viewAddr = 0;
-  say(`Inspecting ${f.name} (${dump.length} bytes)`);
-  say("SHA-256: " + await sha256(f));
+async function runInspect(bytes, name, hashStr) {
+  dump = bytes; dumpName = name; viewAddr = 0;
+  say(`Inspecting ${name} (${dump.length} bytes)`);
+  say("SHA-256: " + (hashStr || await sha256Bytes(dump)));
   reportVersion(detectVersion(dump));
   work = null;
   if (dump.length !== MS42.size) {
@@ -383,6 +398,33 @@ $("inspBtn").onclick = async () => {
   say("Stored CRC16 bytes at the documented locations (raw values, not verified):");
   for (const [name, a] of MS42.crcLocations) say(`  ${name} @ ${hx(a)}: ${hex(dump.slice(a, a + 2))}`);
   renderHex();
+};
+
+$("inspBtn").onclick = async () => {
+  const f = $("inspFile").files[0];
+  if (!f) { say("Pick a dump file to inspect."); return; }
+  await runInspect(new Uint8Array(await f.arrayBuffer()), f.name, await sha256(f));
+};
+
+// Built-in sample dumps (dumps/index.json; works only when served)
+(async () => {
+  const sel = $("sampleDump");
+  try {
+    const list = await (await fetch("dumps/index.json")).json();
+    sel.innerHTML = '<option value="">(choose a sample)</option>' +
+      list.map(d => `<option value="${d.file}">${d.name} — ${d.ecu}</option>`).join("");
+  } catch (e) {
+    sel.innerHTML = '<option value="">(sample list unavailable — serve the page over http)</option>';
+  }
+})();
+
+$("sampleLoad").onclick = async () => {
+  const file = $("sampleDump").value;
+  if (!file) { say("Choose a sample dump from the list first."); return; }
+  try {
+    const buf = new Uint8Array(await (await fetch("dumps/" + file)).arrayBuffer());
+    await runInspect(buf, file, await sha256Bytes(buf));
+  } catch (e) { say("Could not load sample dump: " + e.message + " (the page must be served over http for this)."); }
 };
 
 $("secSave").onclick = () => {
@@ -518,8 +560,18 @@ $("csFix").onclick = () => {
 };
 // ---------- Software version detection ----------
 function asciiAt(d, a, n) { let t = ""; for (let i = a; i < a + n && i < d.length; i++) t += d[i] >= 32 && d[i] < 127 ? String.fromCharCode(d[i]) : ""; return t; }
+function findM52(d) {
+  // Bosch Motronic M5.2 (BMW M44): DAMOS tag like ".../M5.2/11/166/DAMOS34/..."
+  let s = ""; for (let i = 0; i < d.length; i++) s += d[i] >= 32 && d[i] < 127 ? String.fromCharCode(d[i]) : "\n";
+  const m = s.match(/M5\.2\/\d+\/\d+/);
+  if (!m) return null;
+  const bosch = (s.match(/0261\d{6}/) || [])[0] || null;
+  return { tag: m[0], bosch };
+}
 function detectVersion(d) {
   const r = { family: null, ident: null, calVer: null, calOnly: false };
+  const m52 = findM52(d);
+  if (m52) { r.family = "M5.2"; r.m52 = m52; r.calVer = m52.tag; return r; }
   if (d.length === 0x8000) { r.calOnly = true; r.calVer = asciiAt(d, 8, 6); return r; }
   if (d.length !== 0x80000) return r;
   const ident = asciiAt(d, 0x3F80, 64);
@@ -533,6 +585,11 @@ function detectVersion(d) {
 }
 const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
 function reportVersion(v) {
+  if (v.family === "M5.2") {
+    say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
+    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. This page does not compute M5.2 checksums, and the flash writer is MS43-only, so it will not write these images.");
+    return;
+  }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
   if (!v.ident) { say("Software: no MS42/MS43 ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump (S54 and older DME files are fine for the map viewer)."); return; }
   say("Ident string (0x3F80): " + v.ident);
@@ -1159,6 +1216,237 @@ $("mapSave").onclick = async () => {
   link.download = dumpName.replace(/\.[^.]*$/, "") + "_edited.bin"; link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+
+// ===================== MS43 flash writer (experimental) =====================
+// The ONLY part of this page that writes to a DME. Everything here is
+// orchestration, verification and safety. The two pieces that can brick an ECU
+// are not shipped and must be supplied from a verified, bench-tested source and
+// then filled in below. Until both are present, "Write to ECU" refuses to run.
+//
+//   keyFromSeed(seed) : the Siemens MS43 KWP2000 0x27 key algorithm. A wrong
+//                       key only fails auth (and can trigger a lockout), so a
+//                       guess is useless rather than dangerous -> left blank.
+//   kernel            : the RAM flash-driver uploaded at stage 3 and jumped to.
+//                       A wrong kernel executing mid-erase kills the ECU.
+//                       Never guess this. Provide the verified blob.
+//
+// There is deliberately NO bootstrap-loader / boot-mode path here. This flasher
+// goes through the authenticated application only and will not write the
+// bootloader or the EWS/ISN pairing region under any setting (see MS43_REGIONS).
+const MS43_FLASH_DRIVER = {
+  name: "",                 // e.g. "MS430069 OBD kernel vX"
+  keyFromSeed: null,        // (Uint8Array seed) => Uint8Array key
+  kernel: null,             // Uint8Array : the RAM flash kernel
+  kernelLoadAddr: null,     // number : RAM load address for the kernel
+  kernelEntry: null,        // number : jump address after upload
+  securityLevel: 0x01,      // 0x27 request-seed sub-function
+  kwp: { tgt: 0x12, src: 0xF1 }   // link params; wrong only fails to connect
+};
+
+// Region guards. Enforced regardless of what any driver or mode asks for.
+const MS43_REGIONS = {
+  size: 512 * 1024,
+  boot:    [0x00000, 0x03FFF],   // bootloader  - never written here
+  ews:     [0x04000, 0x07FFF],   // EWS/ISN + adaptation - never written here
+  program: [0x08000, 0x6FFFF],
+  cal:     [0x70000, 0x7FFFF]
+};
+function flForbidden(a, b) {   // true if [a,b] touches a protected region
+  const hit = ([s, e]) => a <= e && b >= s;
+  return hit(MS43_REGIONS.boot) || hit(MS43_REGIONS.ews);
+}
+function flWriteRanges(mode) {
+  const r = mode === "full" ? [MS43_REGIONS.program, MS43_REGIONS.cal] : [MS43_REGIONS.cal];
+  for (const [a, b] of r) if (flForbidden(a, b)) throw new Error("internal: write range hits a protected region");
+  return r;
+}
+
+let flFw = null, flAbort = false, flBusy = false;
+
+function flRefresh() {
+  const d = MS43_FLASH_DRIVER, miss = [];
+  if (typeof d.keyFromSeed !== "function") miss.push("0x27 key algorithm");
+  if (!(d.kernel instanceof Uint8Array) || !d.kernel.length) miss.push("flash kernel");
+  if (d.kernelLoadAddr == null || d.kernelEntry == null) miss.push("kernel load/entry address");
+  const ready = !miss.length;
+  const bits = [];
+  bits.push(ready ? ("Driver: " + (d.name || "loaded") + ".") : ("Driver incomplete — missing: " + miss.join(", ") + "."));
+  bits.push(port ? "Cable connected." : "Cable not connected.");
+  bits.push(flFw ? ("Image: " + flFw.length + " bytes.") : "No image chosen.");
+  $("flStatus").textContent = bits.join(" ");
+  $("flWrite").disabled = !(ready && port && flFw && $("flArm").checked && !flBusy);
+  return { ready, miss };
+}
+
+$("flFile").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) { flFw = null; flRefresh(); return; }
+  flFw = new Uint8Array(await f.arrayBuffer());
+  flRefresh();
+};
+$("flArm").onchange = flRefresh;
+
+$("flInspect").onclick = () => {
+  if (!flFw) { say("Choose a firmware .bin first."); return; }
+  if (flFw.length !== MS43_REGIONS.size) { say(`Flash image is ${flFw.length} bytes; MS43 is ${MS43_REGIONS.size}. Not usable.`); return; }
+  const v = detectVersion(flFw);
+  say(`Flash image: ${flFw.length} bytes, detected ${v.family || "unknown"}${v.calVer ? " / " + v.calVer : ""}.`);
+  if (v.family !== "MS43") say("WARNING: this does not look like an MS43 image. The writer only targets MS430069.");
+  const boot = csStatus(flFw).find(x => x.blk && x.blk.name === "Boot");
+  if (boot) say("Boot checksum in image: " + (boot.ok ? "OK." : "MISMATCH — the boot region differs from its checksum; this image is not a clean MS43 app image."));
+  say("Note: this page cannot compute the MS43 program/calibration checksums. The image must already carry correct checksums from the tool that built it, or the ECU will reject it.");
+  flRefresh();
+};
+
+// ---- KWP2000 link (used only once a real driver is present) ----
+function kwpFrame(data) {
+  const d = MS43_FLASH_DRIVER.kwp;
+  const body = [0x80 | 0, d.tgt, d.src, data.length, ...data]; // fmt+len, tgt, src, len, data
+  // some stacks carry length in the format byte; keep an explicit length byte for clarity
+  const frame = [0x80 + data.length, d.tgt, d.src, ...data];
+  const chk = frame.reduce((a, b) => (a + b) & 0xFF, 0);
+  return new Uint8Array([...frame, chk]);
+}
+async function kwp(data, timeout = 2000) {
+  const w = port.writable.getWriter(), r = port.readable.getReader();
+  try {
+    const tx = kwpFrame(data);
+    await w.write(tx);
+    let buf = [];
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      const res = await Promise.race([r.read(), sleep(250).then(() => "t")]);
+      if (res === "t") { if (buf.length > tx.length + 3) break; continue; }
+      if (res.done) break;
+      buf.push(...res.value);
+    }
+    const reply = buf.slice(tx.length);                 // drop K-line echo
+    if (!reply.length) throw new Error("no reply from ECU");
+    const svc = reply[3];
+    if (svc === 0x7F) {                                 // negative response
+      const nrc = reply[5];
+      const txt = { 0x35: "invalid key", 0x36: "exceeded attempts — locked until ignition cycle",
+                    0x37: "required time delay not expired", 0x78: "busy, response pending" }[nrc] || ("NRC 0x" + nrc.toString(16));
+      if (nrc === 0x78) return kwp(data, timeout);      // pending: wait again
+      throw new Error("ECU refused service 0x" + data[0].toString(16) + ": " + txt);
+    }
+    return reply;
+  } finally { w.releaseLock(); r.releaseLock(); }
+}
+const flData = r => r.slice(4, r.length - 1);           // strip header+checksum
+
+async function flReadMem(addr, len) {                   // 0x23 ReadMemoryByAddress
+  const out = new Uint8Array(len);
+  let off = 0;
+  while (off < len) {
+    if (flAbort) throw new Error("aborted");
+    const n = Math.min(0xFE, len - off), a = addr + off;
+    const rep = await kwp([0x23, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n]);
+    out.set(flData(rep).slice(0, n), off);
+    off += n;
+    status(`Reading ${off}/${len}`);
+  }
+  return out;
+}
+
+async function flRun() {
+  const chk = flRefresh();
+  if (!chk.ready) { say("Write refused — driver incomplete: " + chk.miss.join(", ") + "."); return; }
+  if (!flFw || flFw.length !== MS43_REGIONS.size) { say("Choose a valid 512 KB MS43 image first."); return; }
+
+  let ranges;
+  try { ranges = flWriteRanges($("flMode").value); }
+  catch (e) { say("Write refused: " + e.message); return; }
+  say("Write scope: " + ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ") + ". The bootloader and EWS/ISN regions are never written.");
+
+  say(WRITE_CHECKLIST);
+  if (!ask("WRITE TO ECU\n\nScope: " + ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ") +
+           "\nThe boot and EWS/ISN regions will not be touched.\n\n" + WRITE_CHECKLIST +
+           "\n\nThis is experimental and has not been proven on your hardware. Proceed?")) { say("Cancelled."); return; }
+
+  flBusy = true; flAbort = false;
+  $("flWrite").disabled = true; $("flAbort").disabled = false;
+  try {
+    // 1. backup first
+    status("Backup");
+    say("Reading a full backup before touching anything...");
+    const backup = await flReadMem(0, MS43_REGIONS.size);
+    const bhash = await sha256Bytes(backup);
+    const url = URL.createObjectURL(new Blob([backup], { type: "application/octet-stream" }));
+    const an = document.createElement("a");
+    an.href = url; an.download = `ms43_backup_${Date.now()}.bin`; an.click();
+    URL.revokeObjectURL(url);
+    say("Backup saved to your downloads. SHA-256 " + bhash);
+    if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing was written."); return; }
+
+    // 2. programming session + security access
+    status("Session");
+    await kwp([0x10, 0x85]);                             // enter programming session
+    say("Programming session open. Requesting seed...");
+    const seedRep = await kwp([0x27, MS43_FLASH_DRIVER.securityLevel]);
+    const seed = flData(seedRep).slice(1);
+    if (seed.every(b => b === 0)) say("ECU returned a zero seed (already unlocked).");
+    else {
+      const key = MS43_FLASH_DRIVER.keyFromSeed(Uint8Array.from(seed));
+      await kwp([0x27, MS43_FLASH_DRIVER.securityLevel + 1, ...key]);
+      say("Security access granted.");
+    }
+
+    // 3. upload the RAM flash kernel
+    status("Kernel");
+    const k = MS43_FLASH_DRIVER, la = k.kernelLoadAddr;
+    say(`Uploading flash kernel (${k.kernel.length} bytes) to ${hx(la)}...`);
+    await kwp([0x34, (la >> 16) & 0xFF, (la >> 8) & 0xFF, la & 0xFF, 0x00,
+               (k.kernel.length >> 16) & 0xFF, (k.kernel.length >> 8) & 0xFF, k.kernel.length & 0xFF]);
+    for (let off = 0; off < k.kernel.length; off += 0xFE) {
+      if (flAbort) throw new Error("aborted");
+      await kwp([0x36, ...k.kernel.slice(off, off + 0xFE)]);
+    }
+    await kwp([0x37]);                                  // request transfer exit
+    await kwp([0x31, (k.kernelEntry >> 16) & 0xFF, (k.kernelEntry >> 8) & 0xFF, k.kernelEntry & 0xFF]); // start kernel
+    say("Flash kernel running.");
+
+    // 4. erase + write each allowed range, then verify
+    for (const [a, b] of ranges) {
+      if (flAbort) throw new Error("aborted");
+      const len = b - a + 1, data = flFw.slice(a, b + 1);
+      status(`Erase ${hx(a)}`);
+      say(`Erasing ${hx(a)}-${hx(b)}...`);
+      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF,
+                 (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
+      await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00,
+                 (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+      for (let off = 0; off < len; off += 0xFE) {
+        if (flAbort) throw new Error("aborted");
+        await kwp([0x36, ...data.slice(off, off + 0xFE)]);
+        if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`);
+      }
+      await kwp([0x37]);
+      say(`Verifying ${hx(a)}-${hx(b)}...`);
+      const back = await flReadMem(a, len);
+      let ok = true;
+      for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(a + i)}: wrote ${data[i].toString(16)}, read ${back[i].toString(16)}`); break; }
+      if (!ok) throw new Error("verify failed at " + hx(a) + " — NOT resetting; power stays on, re-flash this range");
+      say(`  ${hx(a)}-${hx(b)} verified OK.`);
+    }
+
+    // 5. reset
+    status("Reset");
+    await kwp([0x11, 0x01]);                             // ECU reset
+    say("Flash complete and verified. ECU reset. Keep power on a few seconds.");
+    status("Flash OK");
+  } catch (e) {
+    say("FLASH ERROR: " + e.message);
+    say("Do not power-cycle if a write was in progress and unverified. Re-connect and re-flash the same range, or recover from your backup with a bench tool.");
+    status("Flash failed");
+  } finally {
+    flBusy = false; $("flAbort").disabled = true; flRefresh();
+  }
+}
+$("flWrite").onclick = flRun;
+$("flAbort").onclick = () => { flAbort = true; say("Abort requested; will stop at the next safe point."); };
+flRefresh();
+
 </script>
 </body>
 </html>

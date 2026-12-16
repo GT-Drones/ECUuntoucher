@@ -1,0 +1,30 @@
+[
+ {
+  "file": "EU_m5.2_fullread.bin",
+  "name": "EU M5.2 full read (128 KB)",
+  "size": 131072,
+  "ecu": "Bosch M5.2 / BMW M44",
+  "note": "clean raw full read"
+ },
+ {
+  "file": "USA_z3_1.9L_fullread.bin",
+  "name": "USA Z3 1.9L full read (128 KB)",
+  "size": 131072,
+  "ecu": "Bosch M5.2 / BMW M44",
+  "note": "clean raw full read"
+ },
+ {
+  "file": "EU_318ti_Compact_partial.bin",
+  "name": "EU 318ti Compact partial (16 KB)",
+  "size": 16384,
+  "ecu": "Bosch M5.2 / BMW M44",
+  "note": "clean raw partial (tune region)"
+ },
+ {
+  "file": "Z3_roadster_1.9_hw40_partial.bin",
+  "name": "Z3 roadster 1.9 partial (16 KB, hw40)",
+  "size": 16384,
+  "ecu": "Bosch M5.2 / BMW M44",
+  "note": "1996 Z3, manual CAT-prep; ident reads EU hw40 / 0261203667"
+ }
+]
