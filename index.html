@@ -611,24 +611,62 @@ const CS_BLOCKS = [
              [0x11000, 0x1FFFD], [0x20000, 0x2FFFD], [0x30000, 0x3FFFF]],
     note: "one data point only, since program code is identical in every stock file; its start value 0x3030 is the ASCII pair \"00\", like the other two start values" }
 ];
-const CS_BOOT_MS43 = { name: "Boot", at: 0x3C24, init: 0x2D2D, ranges: [[0x0, 0x308D]],
-  note: "confirmed on 18 MS43 stock files, with the same start value as MS42" };
-function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? [CS_BOOT_MS43] : []; }
+// MS43 (software 430069 and relatives): three CRC16 blocks, each carrying its
+// own range table in the file. Program ranges are stored as ECU addresses
+// (0x8xxxx-0xFxxxx) and map into the 512 KB image with & 0x7FFFF; boot and
+// calibration ranges are already direct file offsets, so the mask is a no-op
+// for them. The three start values were pinned empirically against 13 stock
+// 430069 bins and verified to reproduce the stored CRC of every block on all
+// 13 (Boot 0x2D2D "--", Program 0x3030 "00", Calibration 0x3936 "96").
+const CS_MS43 = [
+  { name: "Boot",        at: 0x3C24, init: 0x2D2D, fileRanges: true, mask: 0x7FFFF,
+    note: "start 0x2D2D (\"--\"); verified on 13 stock 430069 bins, same value as MS42" },
+  { name: "Program",     at: 0x6FDE0, init: 0x3030, fileRanges: true, mask: 0x7FFFF,
+    note: "start 0x3030 (\"00\"); ranges read from the file, verified on 13 stock bins" },
+  { name: "Calibration", at: 0x73FE0, init: 0x3936, fileRanges: true, mask: 0x7FFFF,
+    note: "start 0x3936 (\"96\"); ranges read from the file, verified on 13 stock bins" }
+];
+// Two 32-bit addition checksums over the system-monitoring (_mon) parameters,
+// at program 0x6FDAE and calibration 0x72FFC. They sum a scattered,
+// pointer-referenced parameter set (not a contiguous range), so this page does
+// NOT recompute them: it preserves the stored value and warns if the _mon data
+// changes. The calibration one sits inside the calibration CRC range, so a
+// normal map edit keeps it valid once the CRC16 are redone. Fabricating one
+// risks a no-start, so it is deliberately left to a bench-verified tool.
+const CS_MS43_ADD = [
+  { name: "Program _mon addition",     at: 0x6FDAE },
+  { name: "Calibration _mon addition", at: 0x72FFC }
+];
+const CS_BOOT_MS43 = CS_MS43[0]; // kept for any older references
+function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : []; }
 function csEntry(d, at) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const cnt = v.getUint16(at + 2, true), ranges = [];
   for (let i = 0; i < cnt && i < 16; i++) ranges.push([v.getUint32(at + 4 + 8 * i, true), v.getUint32(at + 8 + 8 * i, true)]);
   return { stored: v.getUint16(at, true), ranges };
 }
+// The byte ranges a block's CRC covers: a fixed list for MS42, or the file's
+// own table (masked into the 512 KB image) for MS43.
+function csRanges(d, blk) {
+  if (!blk.fileRanges) return blk.ranges;
+  const m = blk.mask || 0x7FFFF;
+  return csEntry(d, blk.at).ranges.map(([a, b]) => [a & m, b & m]);
+}
 function csLayoutOk(d, blk) {
+  if (blk.fileRanges) {
+    const r = csRanges(d, blk);
+    return r.length >= 1 && r.length <= 16 && r.every(([a, b]) => a <= b && b < d.length);
+  }
   const e = csEntry(d, blk.at);
   return e.ranges.length === blk.ranges.length && e.ranges.every((r, i) => r[0] === blk.ranges[i][0] && r[1] === blk.ranges[i][1]);
 }
 function csCompute(d, blk) {
   let c = blk.init;
-  for (const [a, b] of blk.ranges) for (let i = a; i <= b; i++) c = (c >>> 8) ^ CRC_TAB[(c ^ d[i]) & 0xFF];
+  for (const [a, b] of csRanges(d, blk)) for (let i = a; i <= b; i++) c = (c >>> 8) ^ CRC_TAB[(c ^ d[i]) & 0xFF];
   return c & 0xFFFF;
 }
+const h32 = v => "0x" + (v >>> 0).toString(16).toUpperCase().padStart(8, "0");
+function csAddStored(d, at) { return new DataView(d.buffer, d.byteOffset, d.byteLength).getUint32(at, true); }
 const h16 = v => "0x" + v.toString(16).toUpperCase().padStart(4, "0");
 
 $("csVerify").onclick = () => {
@@ -641,19 +679,25 @@ $("csVerify").onclick = () => {
     const stored = csEntry(dump, blk.at).stored, calc = csCompute(dump, blk);
     say(`  ${blk.name}: stored ${h16(stored)}, calculated ${h16(calc)}  ${stored === calc ? "OK" : "MISMATCH"}  (${blk.note})`);
   }
-  if (v.family === "MS43") say("  MS43: only the boot checksum is known. The program and calibration tables were not identified.");
+  if (v.family === "MS43") {
+    say("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock bins; ranges are read from each block's own table.");
+    for (const a of CS_MS43_ADD)
+      say(`  ${a.name}: stored ${h32(csAddStored(dump, a.at))} — 32-bit addition over the _mon parameters; this page preserves it and does not recompute it.`);
+  }
 };
 
 $("csFix").onclick = () => {
   if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
-  const blk = CS_BLOCKS.find(b => b.name === "Calibration");
-  if (detectVersion(dump).family !== "MS42") { say("Calibration correction is only available for MS42 files."); return; }
-  if (!csLayoutOk(dump, blk)) { say("Calibration block table differs from 0110C6. Not correcting it."); return; }
+  const fam = detectVersion(dump).family;
+  const blk = csBlocksFor(dump).find(b => b.name === "Calibration");
+  if (!blk) { say("Calibration correction is only available for MS42 and MS43 files."); return; }
+  if (!csLayoutOk(dump, blk)) { say("Calibration block table is not readable, so it was not corrected."); return; }
   const fixed = dump.slice();
   const calc = csCompute(fixed, blk), was = csEntry(fixed, blk.at).stored;
   fixed[blk.at] = calc & 0xFF; fixed[blk.at + 1] = calc >>> 8;
   if (calc === was) say("Calibration checksum was already correct. Saving an unchanged copy.");
   else say(`Calibration checksum ${h16(was)} -> ${h16(calc)}. Boot and program checksums were not touched.`);
+  if (fam === "MS43") say("MS43: the two 32-bit _mon addition checksums are preserved as stored. If you changed any monitoring (_mon) parameter, correct those with a bench-verified tool.");
   const broke = csRegress(dump, fixed);
   if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
   say("Re-checked the corrected file: calibration " + (csStatus(fixed).find(x => x.blk.name === "Calibration").ok ? "OK" : "STILL WRONG") + "; boot and program are as they were.");
@@ -866,7 +910,7 @@ const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
 function preWriteCheck(orig, out) {
   const stop = [], warn = [], v = detectVersion(out);
   if (out.length !== orig.length) stop.push("the file size changed");
-  if (xdf && (xdf.legacy || xdf.noChecksum) && v.family !== "MS42") {
+  if (xdf && (xdf.legacy || xdf.noChecksum) && v.family !== "MS42" && v.family !== "MS43") {
     if (out.every(x => x === 0xFF) || out.every(x => x === 0x00)) stop.push("the file is entirely blank (all 0xFF or all 0x00)");
     const okSz = [xdf.binSize, xdf.fullSize].filter(Boolean);
     if (okSz.length && !okSz.includes(out.length)) warn.push(`this definition is for a ${okSz.join(" or ")}-byte image but the file is ${out.length} bytes`);
@@ -891,6 +935,16 @@ function preWriteCheck(orig, out) {
     const known = KNOWN_VERSIONS.MS42.includes(v.calVer);
     if (!known) warn.push(`software ${v.calVer || "unknown"} has not been checked by this page`);
     warn.push("the program checksum method rests on one stock reference");
+  } else if (v.family === "MS43" && out.length === MS42.size) {
+    for (const x of csStatus(out)) {
+      if (!x.layoutOk) warn.push(`the ${x.blk.name} range table could not be read, so that CRC16 was not checked`);
+      else if (!x.ok) stop.push(`the ${x.blk.name} CRC16 is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)}); the ECU treats that as corrupt data and will not let the engine start. Use "Fix all checksums"`);
+    }
+    const bootDiff = changedRanges(orig.slice(0, 0x10000), out.slice(0, 0x10000)).filter(([a, b]) => !(a >= 0x3C24 && b <= 0x3C25));
+    if (bootDiff.length) warn.push(`the BOOTLOADER area differs from the original at ${bootDiff.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}; it holds immobilizer data, is one-time programmable, needs boot-mode flashing and can desync the EWS`);
+    const monHit = changedRanges(orig, out).some(([a, b]) => CS_MS43_ADD.some(x => a <= x.at + 3 && b >= x.at));
+    warn.push("the two 32-bit _mon addition checksums are preserved as stored, not recomputed here" + (monHit ? "; your edits touch their stored bytes, so correct them with a bench-verified tool" : "; if you changed any monitoring (_mon) parameter, correct them with a bench-verified tool"));
+    warn.push("the MS43 flash path in this build is still inert and must be bench-verified on a spare DME before it is armed");
   } else if (v.calOnly) {
     warn.push("this is a 32 KB calibration-only file, so no checksum could be checked or corrected here; make sure your flashing tool corrects it");
   } else {
@@ -910,7 +964,8 @@ function ds2IsReadOnly(data) {
 
 $("csFixAll").onclick = async () => {
   if (!dump || dump.length !== MS42.size) { say("Inspect a 512 KB dump first."); return; }
-  if (detectVersion(dump).family !== "MS42") { say("Checksum correction is only available for MS42 files."); return; }
+  const fam = detectVersion(dump).family;
+  if (fam !== "MS42" && fam !== "MS43") { say("Checksum correction is only available for MS42 and MS43 files."); return; }
   const st = csStatus(dump);
   for (const x of st.filter(x => !x.layoutOk)) say(`  ${x.blk.name}: block table differs from the known layout, so it will not be touched.`);
   const bad = st.filter(x => x.layoutOk && !x.ok);
@@ -919,18 +974,19 @@ $("csFixAll").onclick = async () => {
   if (risky.length) {
     const names = risky.map(x => x.blk.name).join(" and ");
     const msg = `About to rewrite the ${names} checksum.\n\n` +
-      (risky.some(x => x.blk.name === "Program") ? "The program checksum method is confirmed on one stock reference only. " : "") +
+      (risky.some(x => x.blk.name === "Program") && fam === "MS42" ? "The program checksum method is confirmed on one stock reference only. " : "") +
       (risky.some(x => x.blk.name === "Boot") ? "The boot section can't be rewritten over OBD; a changed boot area needs boot-mode flashing. " : "") +
       "\n\nThe corrected file is re-checked before saving. Continue?";
     if (!ask(msg)) { say("Cancelled. Nothing was saved."); return; }
   }
   if (risky.some(x => x.blk.name === "Boot")) say("Note: the boot checksum was wrong, which means the bootloader area differs from what its checksum expects. That area is one-time programmable and holds the immobilizer data; a changed boot area needs boot-mode flashing, and a 512 KB file read over OBD must never be written in boot mode.");
-  if (risky.some(x => x.blk.name === "Program")) say("Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
+  if (risky.some(x => x.blk.name === "Program")) say(fam === "MS43" ? "Note: the MS43 program checksum start value is verified against 13 stock bins; its range table is read from the file." : "Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
   const out = dump.slice();
   for (const x of bad) { out[x.blk.at] = x.calc & 0xFF; out[x.blk.at + 1] = x.calc >>> 8; say(`${x.blk.name} checksum ${h16(x.stored)} -> ${h16(x.calc)}`); }
   const after = csStatus(out);
   if (!after.every(x => !x.layoutOk || x.ok)) { say("Re-check failed after correction, so nothing was saved."); return; }
   say("Re-checked the corrected file: every recognised checksum is OK.");
+  if (fam === "MS43") say("The two 32-bit _mon addition checksums (program 0x6FDAE, calibration 0x72FFC) are preserved as stored and were not recomputed. If you edited any monitoring (_mon) parameter, correct those with a bench-verified tool before flashing.");
   const ranges = changedRanges(dump, out);
   say(`Only the checksum bytes differ from your file (${ranges.length} range(s), ${ranges.reduce((n, [a, b]) => n + b - a + 1, 0)} bytes).`);
   say("Saved SHA-256: " + await sha256Bytes(out));
@@ -1311,7 +1367,18 @@ $("mapSave").onclick = async () => {
     const broke = csRegress(workSrc, out);
     if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
     for (const x of csStatus(out)) say(`  Re-check ${x.blk.name}: ${!x.layoutOk ? "layout not recognised" : x.ok ? "OK" : "still wrong (was already wrong in the loaded file)"}`);
-  } else say("Not an MS42 512 KB file; the checksum was NOT corrected.");
+  } else if (fam === "MS43") {
+    let any = false;
+    for (const blk of csBlocksFor(out)) {
+      if (!csLayoutOk(out, blk)) { say(`  ${blk.name}: range table not readable; CRC16 NOT corrected.`); continue; }
+      const was = csEntry(out, blk.at).stored, calc = csCompute(out, blk);
+      if (calc !== was) { out[blk.at] = calc & 0xFF; out[blk.at + 1] = calc >>> 8; say(`${blk.name} CRC16 ${h16(was)} -> ${h16(calc)}.`); any = true; }
+    }
+    if (!any) say("All three MS43 CRC16 were already correct.");
+    const broke = csRegress(workSrc, out);
+    if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
+    say("The two 32-bit _mon addition checksums are preserved as stored; if you changed a monitoring (_mon) parameter, correct those with a bench-verified tool.");
+  } else say("Not an MS42/MS43 512 KB file; the checksum was NOT corrected.");
   say(`Edited ranges (${ranges.length}):`);
   for (const [a, b] of ranges.slice(0, 20)) say(`  ${hx(a)} - ${hx(b)} (${b - a + 1} bytes)${fam === "MS42" ? "  [" + sectionOf(a) + "]" : ""}`);
   if (ranges.length > 20) say(`  ...and ${ranges.length - 20} more`);

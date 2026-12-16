@@ -675,5 +675,15 @@
         ]
       ]
     }
+  },
+  {
+    "file": "M17_0261203277_autogen.xdf.gz",
+    "name": "M1.7 0261203277 (auto-generated)",
+    "binSize": 32768,
+    "mask": "E36 M1.7 (Bosch 0261203277)",
+    "app": "STA XDFGenerator auto-detection, 174 maps. Axes are machine-IDed (0x3B rpm / 0x38 temp / 0x40 load) and map names are GUESSED ('vermutlich'); includes the generator's parallel-map and flat-map legend entries. UNVERIFIED - a starting point, not a curated definition.",
+    "version": "0261203277",
+    "checked": false,
+    "noChecksum": true
   }
 ]

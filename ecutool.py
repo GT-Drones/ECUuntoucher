@@ -107,13 +107,30 @@ CS_BLOCKS = [
                 (0x11000, 0x1FFFD), (0x20000, 0x2FFFD), (0x30000, 0x3FFFF)],
      "note": "one data point only (program code is identical in every stock file)"},
 ]
-CS_BOOT_MS43 = {"name": "Boot", "at": 0x3C24, "init": 0x2D2D, "ranges": [(0x0, 0x308D)],
-                "note": "confirmed on 18 MS43 stock files"}
+# MS43 (software 430069 and relatives): three CRC16 blocks, each carrying its
+# own range table in the file. Program ranges are stored as ECU addresses and
+# map into the 512 KB image with & 0x7FFFF; boot and calibration ranges are
+# already direct file offsets (mask is a no-op). The three start values were
+# pinned empirically against 13 stock 430069 bins and verified to reproduce the
+# stored CRC of every block on all 13.
+CS_MS43 = [
+    {"name": "Boot", "at": 0x3C24, "init": 0x2D2D, "file_ranges": True, "mask": 0x7FFFF,
+     "note": "start 0x2D2D, verified on 13 stock 430069 bins"},
+    {"name": "Program", "at": 0x6FDE0, "init": 0x3030, "file_ranges": True, "mask": 0x7FFFF,
+     "note": "start 0x3030, ranges read from file, verified on 13 stock bins"},
+    {"name": "Calibration", "at": 0x73FE0, "init": 0x3936, "file_ranges": True, "mask": 0x7FFFF,
+     "note": "start 0x3936, ranges read from file, verified on 13 stock bins"},
+]
+# Two 32-bit addition checksums over the system-monitoring (_mon) parameters.
+# They sum a scattered, pointer-referenced parameter set (not a contiguous
+# range), so this tool preserves them and never fabricates a value.
+CS_MS43_ADD = [("Program _mon addition", 0x6FDAE), ("Calibration _mon addition", 0x72FFC)]
+CS_BOOT_MS43 = CS_MS43[0]
 
 
 def cs_blocks_for(d):
     f = detect_version(d)["family"]
-    return CS_BLOCKS if f == "MS42" else [CS_BOOT_MS43] if f == "MS43" else []
+    return CS_BLOCKS if f == "MS42" else CS_MS43 if f == "MS43" else []
 
 
 def cs_entry(d, at):
@@ -122,17 +139,31 @@ def cs_entry(d, at):
     return stored, ranges
 
 
+def cs_ranges(d, blk):
+    if not blk.get("file_ranges"):
+        return [tuple(r) for r in blk["ranges"]]
+    m = blk.get("mask", 0x7FFFF)
+    return [(a & m, b & m) for a, b in cs_entry(d, blk["at"])[1]]
+
+
 def cs_layout_ok(d, blk):
+    if blk.get("file_ranges"):
+        r = cs_ranges(d, blk)
+        return 1 <= len(r) <= 16 and all(a <= b and b < len(d) for a, b in r)
     _, ranges = cs_entry(d, blk["at"])
     return [tuple(r) for r in ranges] == [tuple(r) for r in blk["ranges"]]
 
 
 def cs_compute(d, blk):
     c = blk["init"]
-    for a, b in blk["ranges"]:
+    for a, b in cs_ranges(d, blk):
         for i in range(a, b + 1):
             c = (c >> 8) ^ CRC_TAB[(c ^ d[i]) & 0xFF]
     return c & 0xFFFF
+
+
+def cs_add_stored(d, at):
+    return struct.unpack_from("<I", d, at)[0]
 
 
 def cs_status(d):
@@ -165,21 +196,25 @@ def cmd_inspect(a):
         else:
             print(f"  {blk['name']:12} stored 0x{stored:04X} calculated 0x{calc:04X}  {'OK' if ok else 'MISMATCH'}  ({blk['note']})")
     if v["family"] == "MS43":
-        print("  MS43: only the boot checksum is known; program and calibration tables were not identified.")
+        print("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock bins.")
+        for name, at in CS_MS43_ADD:
+            print(f"  {name:28} stored 0x{cs_add_stored(d, at):08X}  (32-bit addition over _mon params; preserved, not recomputed)")
 
 
 def cmd_checksum(a):
     d = bytearray(open(a.file, "rb").read())
     v = detect_version(bytes(d))
-    if v["family"] != "MS42":
-        sys.exit("Checksum correction is only available for MS42 512 KB files.")
+    if v["family"] not in ("MS42", "MS43"):
+        sys.exit("Checksum correction is only available for MS42 and MS43 512 KB files.")
     before = {b["name"]: ok for b, _, _, ok in cs_status(bytes(d))}
     names = ["Calibration"] + (["Boot", "Program"] if a.fix_all else [])
     if a.fix_all and not a.yes:
-        sys.exit("--fix-all rewrites the boot and program checksums too. The program method rests on one stock reference, "
-                 "and a changed boot area needs boot-mode flashing. Re-run with --yes if you understand that.")
+        prog_note = ("" if v["family"] == "MS43" else
+                     "The program method rests on one stock reference, and ")
+        sys.exit("--fix-all rewrites the boot and program checksums too. " + prog_note +
+                 "a changed boot area needs boot-mode flashing. Re-run with --yes if you understand that.")
     changed = []
-    for blk in CS_BLOCKS:
+    for blk in cs_blocks_for(bytes(d)):
         if blk["name"] not in names:
             continue
         if not cs_layout_ok(bytes(d), blk):
@@ -196,6 +231,10 @@ def cmd_checksum(a):
     for blk, stored, calc, ok in cs_status(bytes(d)):
         if before.get(blk["name"]) and not ok:
             sys.exit(f"Refusing to save: the result would fail {blk['name']}, which passed before.")
+    if v["family"] == "MS43":
+        print("The two 32-bit _mon addition checksums (program 0x6FDAE, calibration 0x72FFC) are "
+              "preserved as stored and were NOT recomputed. If you edited any monitoring (_mon) "
+              "parameter, correct those with a bench-verified tool before flashing.")
     if os.path.abspath(a.out) == os.path.abspath(a.file):
         sys.exit("--out must differ from the input; originals are never overwritten.")
     open(a.out, "wb").write(bytes(d))
