@@ -26,5 +26,117 @@
   "size": 16384,
   "ecu": "Bosch M5.2 / BMW M44",
   "note": "1996 Z3, manual CAT-prep; ident reads EU hw40 / 0261203667"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E36Z3_M52TUB20_EU3.bin",
+  "name": "MS42 0110C6 \u2014 E36Z3 M52TUB20 EU3 (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E36Z3_M52TUB28_EU3_LHD.bin",
+  "name": "MS42 0110C6 \u2014 E36Z3 M52TUB28 EU3 LHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E36Z3_M52TUB28_EU3_RHD.bin",
+  "name": "MS42 0110C6 \u2014 E36Z3 M52TUB28 EU3 RHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E38_M52TUB28_EU3.bin",
+  "name": "MS42 0110C6 \u2014 E38 M52TUB28 EU3 (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E39_M52TUB20_EU3.bin",
+  "name": "MS42 0110C6 \u2014 E39 M52TUB20 EU3 (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E39_M52TUB25_EU3_LHD.bin",
+  "name": "MS42 0110C6 \u2014 E39 M52TUB25 EU3 LHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E39_M52TUB25_EU3_RHD.bin",
+  "name": "MS42 0110C6 \u2014 E39 M52TUB25 EU3 RHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E39_M52TUB28_EU3_LHD.bin",
+  "name": "MS42 0110C6 \u2014 E39 M52TUB28 EU3 LHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E39_M52TUB28_EU3_RHD.bin",
+  "name": "MS42 0110C6 \u2014 E39 M52TUB28 EU3 RHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB20_EU2_CATV.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB20 EU2 CATV (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB20_EU3.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB20 EU3 (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB24_THAI_RHD.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB24 THAI RHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB25_EU3_LHD.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB25 EU3 LHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB25_EU3_RHD.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB25 EU3 RHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB28_EU3_LHD.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB28 EU3 LHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS42_0110C6_E46_M52TUB28_EU3_RHD.bin",
+  "name": "MS42 0110C6 \u2014 E46 M52TUB28 EU3 RHD (512 KB)",
+  "size": 524288,
+  "ecu": "Siemens MS42 / 0110C6",
+  "note": "stock factory full read"
  }
 ]

@@ -30,15 +30,21 @@ M42 is already covered in the catalog below (`BMW_175_318i_soft378`, `BMW_990_31
 
 - `index.html` - the page.
 - `xdf/` - 50 built-in map definitions (gzip) and `index.json`. Keep this folder beside `index.html`.
-- `dumps/` - built-in Bosch M5.2 (BMW M44) sample reads and `index.json`, loadable from the inspector's **Sample dumps** picker. Keep this folder beside `index.html`. It also holds one deliberately corrupted read, kept for reference and not listed as loadable.
+- `dumps/` - built-in sample reads and `index.json`, loadable from the inspector's **Sample dumps** picker: the 16-file MS42 `0110C6` stock reference set (E36/Z3/E38/E39/E46, M52TUB20/24/25/28) and four Bosch M5.2 (M44) reads. Keep this folder beside `index.html`. It also holds one deliberately corrupted M5.2 read, kept for reference and not listed as loadable.
 - `tools/romraider_to_xdf_m52.py` - the one-off RomRaider-to-XDF converter used to build the M5.2 definitions. Not part of the page.
 - `ecutool.py` / `ecutool_gui.py` - the older command-line and desktop versions. They are behind the page and do not have the map viewer or the safety checks.
 
-## Hosting on GitHub Pages
+## Running it
 
-1. Put `index.html` and the `xdf/` and `dumps/` folders in a repository.
-2. Settings > Pages > deploy from the main branch.
-3. Open the page address. The built-in definition list and the sample-dump picker only work from a web server, not from a double-clicked file. Loading your own `.xdf` or `.bin` file works either way.
+Serve the folder over a local web server so the built-in definition list and the sample-dump picker can load (they fetch from `xdf/` and `dumps/`, which a double-clicked `file://` page can't do):
+
+```
+python -m http.server 8000      # then open http://localhost:8000
+```
+
+Loading your own `.xdf` or `.bin` by hand works even from a double-clicked file.
+
+The `dumps/` folder holds factory DME reads kept as local test references. They are BMW/Siemens firmware, so this is a local/private build — keep it to your own machine.
 
 ## How to use it
 
