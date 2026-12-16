@@ -2,6 +2,8 @@
 
 A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43 over K-line) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until you supply the MS43 key algorithm and kernel, the EEPROM programmer until you connect a bench programmer running the companion firmware (see the flash-writer and EEPROM-programmer sections below).
 
+**Live page:** https://gt-drones.github.io/ECUuntoucher/ (served from the repo root; if you keep the files inside an `ecu-page/` subfolder it is https://gt-drones.github.io/ECUuntoucher/ecu-page/ instead).
+
 ## Which DME is in which car
 
 | ECU | Cars | Years (approx.) |
@@ -111,7 +113,7 @@ The page is organised into tabs down the left sidebar (Inspect, Compare, Maps, K
 
 ## The Python tool (`ecutool.py`, `ecutool_gui.py`)
 
-The command-line tool and the desktop window now share one code path with the page's checks. Neither ever writes to an ECU.
+The command-line tool and the desktop window now share one code path with the page's checks. Neither writes to an ECU over its diagnostic port; the new `eeprom` command writes an external EEPROM chip through the companion bench programmer (backup + `--yes` + verify), matching the page's EEPROM programmer. Both now carry the full ECU list (MS43, MS42, MS41, S54, M5.2, M1.7).
 
 ```
 python ecutool.py inspect FILE.bin                 detect MS42/MS43, software ID, verify checksums
@@ -125,6 +127,8 @@ python ecutool.py faults --port COM3 [--prg MS420DS0.prg] [--english]   experime
 python ecutool.py fault-text --prg MS420DS0.prg 1 2 7 [--english]      look up fault location numbers offline
 python ecutool.py faults-clear --port COM3 --yes     asks for --yes first
 python ecutool.py readmem --port COM3 --addr 0x48000 --len 64   experimental, read-only
+python ecutool.py eeprom read  --port COM3 --chip 95160 --out eeprom_backup.bin   bench EEPROM read
+python ecutool.py eeprom write --port COM3 --chip 95160 --in new.bin --yes        bench EEPROM write (see warning)
 python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570    DME hardware number -> BMW family, from your own file
 ```
 

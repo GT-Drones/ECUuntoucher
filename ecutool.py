@@ -14,21 +14,35 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py fault-text --prg MS420DS0.prg 1 2 7        look up fault location numbers offline
   python ecutool.py faults-clear --port COM3 --yes
   python ecutool.py readmem --port COM3 --addr 0x48000 --len 64   (experimental)
+  python ecutool.py eeprom read  --port COM3 --chip 95160 --out eeprom_backup.bin
+  python ecutool.py eeprom write --port COM3 --chip 95160 --in new.bin --yes   (bench; see warning)
 
-Requires: pip install pyserial (K-line commands); flashrom (dump only).
+Profiles: MS43, MS42, MS41, S54 (MSS54), M5.2 (Bosch M44), M1.7.
+Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only).
+The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
 MS43 430069 detection/checksums were checked against real stock files; the K-line fault,
 all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
-have NOT been tested on a car. This tool never writes to an ECU.
+have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
+can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
+matching the page's EEPROM programmer.
 """
 import argparse, hashlib, os, stat, struct, subprocess, sys
 
 PROFILES = {
-    "MS42": {"cars": "E46 M52TU (328i)", "proto": "ds2", "addr": 0x12,
+    "MS43": {"cars": "E46/E39 M54, Z3/Z4", "proto": "ds2", "addr": 0x12,
              "programmer": "ch341a_spi", "chip": None, "notes": "C167 MCU"},
-    "MS41": {"cars": "E36 M52 6-cyl", "proto": "ds2", "addr": 0x12,
+    "MS42": {"cars": "E46 328i / E36 M52TU", "proto": "ds2", "addr": 0x12,
              "programmer": "ch341a_spi", "chip": None, "notes": "C167 MCU"},
+    "MS41": {"cars": "E36 M50/M52 6-cyl", "proto": "ds2", "addr": 0x12,
+             "programmer": "ch341a_spi", "chip": None, "notes": "C167 MCU"},
+    "S54":  {"cars": "E46 M3, Z3/Z4 M, CSL (MSS54)", "proto": None, "addr": None,
+             "programmer": "ch341a_spi", "chip": None,
+             "notes": "MSS54 protocol not configured here; bench read/edit"},
+    "M5.2": {"cars": "Bosch M44 4-cyl (318is/ti, Z3 1.9)", "proto": None, "addr": None,
+             "programmer": "ch341a_spi", "chip": None,
+             "notes": "Bosch Motronic, not a C167; bench/chip"},
     "M1.7": {"cars": "E36 4-cyl (Motronic 1.7/3.x)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
              "notes": "Often socketed EPROM; confirm protocol and chip"},
@@ -516,7 +530,113 @@ def cmd_readmem(a):
     print("Experimental: how the ECU's memory addresses map to file offsets has not been verified.")
 
 
-ap = argparse.ArgumentParser(description="BMW DME toolchain (never writes to an ECU)")
+# ---------------------------------------------------------------- EEPROM bench programmer
+# Talks to the companion firmware (firmware/eeprom_programmer/eeprom_programmer.ino) over
+# serial, with the same 4-command protocol as the page's EEPROM programmer. This reads and
+# writes the ECU's EXTERNAL serial EEPROM (EWS/ISN pairing + adaptation), not the tune maps.
+EE_CHIPS = {
+    "95040": {"bus": "spi", "bytes": 0x200,  "page": 16, "addr_bits": 9},
+    "95080": {"bus": "spi", "bytes": 0x400,  "page": 32, "addr_bits": 16},
+    "95160": {"bus": "spi", "bytes": 0x800,  "page": 32, "addr_bits": 16},
+    "95320": {"bus": "spi", "bytes": 0x1000, "page": 32, "addr_bits": 16},
+    "95P08": {"bus": "spi", "bytes": 0x400,  "page": 32, "addr_bits": 16},
+    "24C02": {"bus": "i2c", "bytes": 0x100,  "page": 8,  "addr_bits": 8, "i2c": 0x50},
+    "24C04": {"bus": "i2c", "bytes": 0x200,  "page": 16, "addr_bits": 8, "i2c": 0x50},
+}
+
+EE_WRITE_WARNING = (
+    "This writes the external EEPROM. On MS41/42/43 it holds EWS/ISN pairing and adaptation\n"
+    "data (and on some modules mileage), not the fuel/ignition maps. Only ever write a value\n"
+    "back to the exact ECU and car you read it from. Read a backup of THIS chip first."
+)
+
+def _ee_frame(cmd, payload=b""):
+    body = bytes([cmd, len(payload) & 0xFF, (len(payload) >> 8) & 0xFF]) + payload
+    return bytes([0x02]) + body + bytes([sum(body) & 0xFF])
+
+class EeProg:
+    def __init__(self, port, ser=None):
+        if ser is None:
+            import serial
+            ser = serial.Serial(port, 115200, timeout=2)
+        self.s = ser
+
+    def send(self, cmd, payload=b""):
+        if hasattr(self.s, "reset_input_buffer"):
+            self.s.reset_input_buffer()
+        self.s.write(_ee_frame(cmd, payload))
+        hdr = self.s.read(4)
+        if len(hdr) < 4 or hdr[0] != 0x02:
+            raise IOError("no / malformed reply from programmer")
+        rc, n = hdr[1], hdr[2] | (hdr[3] << 8)
+        data = self.s.read(n)
+        self.s.read(1)                                  # trailing checksum
+        if rc == (cmd | 0xC0):
+            raise IOError("programmer error 0x%02x" % (data[0] if data else 0))
+        if rc != (cmd | 0x80):
+            raise IOError("unexpected reply 0x%02x" % rc)
+        return data
+
+    def config(self, c):
+        if c["bus"] == "spi":
+            ab = c["addr_bits"]
+            p = bytes([0, 0, ab & 0xFF, (ab >> 8) & 0xFF, c["page"] & 0xFF, (c["page"] >> 8) & 0xFF])
+        else:
+            p = bytes([1, c["i2c"], c.get("addr_bits", 8), 0, c["page"] & 0xFF, (c["page"] >> 8) & 0xFF])
+        self.send(0x02, p)
+
+    def read(self, size):
+        out = bytearray()
+        while len(out) < size:
+            off = len(out); n = min(256, size - off)
+            out += self.send(0x03, bytes([off & 0xFF, (off >> 8) & 0xFF, (off >> 16) & 0xFF,
+                                          n & 0xFF, (n >> 8) & 0xFF]))[:n]
+            print("\rRead %d/%d" % (len(out), size), end="", file=sys.stderr)
+        print("", file=sys.stderr)
+        return bytes(out)
+
+    def write(self, data, page):
+        off = 0
+        while off < len(data):
+            chunk = min(page, len(data) - off)
+            self.send(0x04, bytes([off & 0xFF, (off >> 8) & 0xFF, (off >> 16) & 0xFF]) + data[off:off + chunk])
+            off += chunk
+            print("\rWrite %d/%d" % (off, len(data)), end="", file=sys.stderr)
+        print("", file=sys.stderr)
+
+def cmd_eeprom(a):
+    c = EE_CHIPS[a.chip]
+    link = EeProg(a.port)
+    print("Programmer:", link.send(0x01).decode("latin1", "replace").strip())
+    if a.action == "ping":
+        return
+    link.config(c)
+    if a.action == "read":
+        if not a.out:
+            sys.exit("eeprom read needs --out FILE.bin")
+        data = link.read(c["bytes"])
+        open(a.out, "wb").write(data)
+        print("Read %d bytes -> %s" % (len(data), a.out))
+        print("sha256", hashlib.sha256(data).hexdigest())
+        print("Keep this backup - it is your only undo.")
+    else:
+        if not a.infile:
+            sys.exit("eeprom write needs --in FILE.bin")
+        new = open(a.infile, "rb").read()
+        if len(new) != c["bytes"]:
+            sys.exit("Image is %d bytes; %s is %d. Refusing." % (len(new), a.chip, c["bytes"]))
+        print(EE_WRITE_WARNING)
+        if not a.yes:
+            sys.exit("Refusing to write without --yes.")
+        link.write(new, c["page"])
+        back = link.read(c["bytes"])
+        bad = next((i for i in range(len(new)) if back[i] != new[i]), -1)
+        if bad >= 0:
+            sys.exit("VERIFY FAILED at 0x%X - restore your backup." % bad)
+        print("Write verified OK across %d bytes." % len(new))
+
+
+ap = argparse.ArgumentParser(description="BMW DME toolchain (never writes to an ECU over diagnostics; the eeprom command writes an external chip on the bench)")
 sub = ap.add_subparsers(required=True)
 sub.add_parser("profiles").set_defaults(f=cmd_profiles)
 x = sub.add_parser("inspect"); x.add_argument("file"); x.set_defaults(f=cmd_inspect)
@@ -533,6 +653,11 @@ x = sub.add_parser("faults-clear"); x.add_argument("--port", required=True); x.a
 x = sub.add_parser("readmem"); x.add_argument("--port", required=True)
 x.add_argument("--addr", type=lambda v: int(v, 0), required=True); x.add_argument("--len", type=int, required=True)
 x.add_argument("--chunk", type=int, default=32); x.add_argument("--out"); x.set_defaults(f=cmd_readmem)
+x = sub.add_parser("eeprom", help="bench serial-EEPROM read/write via the companion programmer firmware")
+x.add_argument("action", choices=["read", "write", "ping"]); x.add_argument("--port", required=True)
+x.add_argument("--chip", required=True, choices=EE_CHIPS)
+x.add_argument("--out"); x.add_argument("--in", dest="infile"); x.add_argument("--yes", action="store_true")
+x.set_defaults(f=cmd_eeprom)
 
 if __name__ == "__main__":
     args = ap.parse_args()
