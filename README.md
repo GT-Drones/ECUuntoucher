@@ -38,7 +38,7 @@ M42 is already covered in the catalog below (`BMW_175_318i_soft378`, `BMW_990_31
 
 ## How to use it
 
-The page is organised into tabs down the left sidebar (Inspect, Compare, Maps, K-line, Flash, EEPROM, Checklist, Notes). The ECU-type selector and the log/status console stay visible on every tab, and the last-used tab is remembered. The numbered steps below map to those tabs.
+The page is organised into tabs down the left sidebar (Inspect, Compare, Maps, K-line, Flash, EEPROM, Notes). The ECU-type selector, the pre-write checklist and the log/status console stay visible on every tab. Pick your ECU at the top of the sidebar and only the tabs relevant to it are shown — K-line, Flash and EEPROM hide for ECUs they don't apply to — and the Flash tab's driver follows your selection. The numbered steps below map to those tabs.
 
 
 1. **Inspect a file.** Choose a `.bin` dump and press Inspect, or pick one of the built-in **Sample dumps** and press Load & inspect. The page shows its size, the Siemens ident string, the ECU family (MS42 / MS43) and the calibration software ID, and says whether that version has been checked. Bosch M5.2 (BMW M44) reads are recognised too: the page reports their DAMOS tag (e.g. `M5.2/11/166`) and Bosch number, then points you to the M5.2 definitions in the map viewer.

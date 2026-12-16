@@ -55,6 +55,10 @@
   .tab { display:none; flex-direction:column; gap:10px; }
   .tab.show { display:flex; }
   .console { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+  .checklist { border:1px solid #d0b062; background:#fffbe9; border-radius:4px; padding:6px 10px 8px; }
+  .checklist > summary { color:#8a5a00; font-weight:bold; cursor:pointer; }
+  .checklist ol { margin:6px 0 0 18px; padding:0; }
+  .checklist li { margin:2px 0; }
 </style>
 </head>
 <body>
@@ -65,21 +69,36 @@
       <div class="ecuType"><fieldset>
       <legend>ECU Type</legend>
       <select id="profile">
-        <option value="ms42">MS42 - E46 M52TU (328i)</option>
-        <option value="ms41">MS41 - E36 M52 6-cyl</option>
-        <option value="m17">M1.7 - E36 4-cyl</option>
+        <option value="ms43">MS43 - E46/E39 M54, Z3/Z4</option>
+        <option value="ms42">MS42 - E46 328i / E36 M52TU</option>
+        <option value="ms41">MS41 - E36 M50/M52 6-cyl</option>
+        <option value="s54">S54 - E46 M3, Z3/Z4 M, CSL (MSS54)</option>
+        <option value="m5_2">Bosch M5.2 - M44 4-cyl (318is/ti, Z3 1.9)</option>
+        <option value="m17">M1.7 - E36 M42 4-cyl</option>
+        <option value="other">Other / older Motronic</option>
       </select>
     </fieldset></div>
       <button class="tab-btn" data-tab="inspect">Inspect</button>
       <button class="tab-btn" data-tab="compare">Compare</button>
       <button class="tab-btn" data-tab="maps">Maps</button>
-      <button class="tab-btn" data-tab="kline">K-line</button>
-      <button class="tab-btn" data-tab="flash">Flash</button>
-      <button class="tab-btn" data-tab="eeprom">EEPROM</button>
-      <button class="tab-btn" data-tab="checklist">Checklist</button>
+      <button class="tab-btn" data-tab="kline" data-ecu="ms43 ms42 ms41">K-line</button>
+      <button class="tab-btn" data-tab="flash" data-ecu="ms43 ms42 ms41 m5_2">Flash</button>
+      <button class="tab-btn" data-tab="eeprom" data-ecu="ms43 ms42 ms41 m5_2">EEPROM</button>
       <button class="tab-btn" data-tab="notes">Notes</button>
     </nav>
     <div class="content">
+      <details class="checklist" open>
+        <summary>Before you write anything to a DME</summary>
+        <ol style="margin:4px 0 0 18px;padding:0">
+        <li>Keep an untouched backup of the ECU's original: read it twice and compare the hashes.</li>
+        <li>Practise on a spare DME with the same hardware number before the one in your car.</li>
+        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
+        <li>Write 512 KB files read over OBD only with OBD software. Writing one in boot mode permanently deletes the ECU's unique keys.</li>
+        <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
+        <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
+      </ol>
+        <p class="note">This page never writes to the ECU. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
+      </details>
     <section class="tab" id="tab-inspect">
       <fieldset>
       <legend>Dump inspector and hex viewer</legend>
@@ -209,20 +228,6 @@
   <p class="note" id="eeStatus"></p>
 </fieldset>
     </section>
-    <section class="tab" id="tab-checklist">
-      <fieldset>
-      <legend>Before you write anything to a DME</legend>
-      <ol style="margin:4px 0 0 18px;padding:0">
-        <li>Keep an untouched backup of the ECU's original: read it twice and compare the hashes.</li>
-        <li>Practise on a spare DME with the same hardware number before the one in your car.</li>
-        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
-        <li>Write 512 KB files read over OBD only with OBD software. Writing one in boot mode permanently deletes the ECU's unique keys.</li>
-        <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
-        <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
-      </ol>
-      <p class="note">This page never writes to the ECU. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
-    </fieldset>
-    </section>
     <section class="tab" id="tab-notes">
       <fieldset>
       <legend>Notes for this ECU type (saved in this browser)</legend>
@@ -245,10 +250,28 @@
       btns.forEach(function(b){ b.classList.toggle('active', b.dataset.tab===id); });
       try{ localStorage.setItem('ecuTab', id); }catch(e){}
     }
+    function applyEcuScope(){
+      var ecu=document.getElementById('profile').value, vis=[];
+      btns.forEach(function(b){
+        var allow=b.dataset.ecu;
+        var ok=!allow || allow.split(' ').indexOf(ecu)>=0;
+        b.style.display = ok ? '' : 'none';
+        if(ok) vis.push(b.dataset.tab);
+      });
+      var active=document.querySelector('.tab-btn.active');
+      if((!active || active.style.display==='none') && vis.length) show(vis[0]);
+      var fl=document.getElementById('flEcu');
+      if(fl){ var map={ms43:'ms43',ms42:'ms42',ms41:'ms41',m5_2:'m5.2'};
+              if(map[ecu]){ fl.value=map[ecu]; fl.dispatchEvent(new Event('change')); } }
+    }
     btns.forEach(function(b){ b.addEventListener('click', function(){ show(b.dataset.tab); }); });
     var init='inspect';
     try{ var s=localStorage.getItem('ecuTab'); if(s && document.getElementById('tab-'+s)) init=s; }catch(e){}
     show(init);
+    var prof=document.getElementById('profile');
+    if(prof) prof.addEventListener('change', applyEcuScope);
+    applyEcuScope();
+    window.addEventListener('load', applyEcuScope);
   })();
   </script>
 </div>
@@ -256,9 +279,13 @@
 <script>
 "use strict";
 const PROFILES = {
+  ms43: { proto: "ds2", addr: 0x12 },
   ms42: { proto: "ds2", addr: 0x12 },
   ms41: { proto: "ds2", addr: 0x12 },
-  m17:  { proto: null,  addr: null }   // protocol unconfirmed
+  s54:  { proto: null,  addr: null },  // MSS54 protocol not configured here
+  m5_2: { proto: null,  addr: null },  // Bosch M5.2, different protocol
+  m17:  { proto: null,  addr: null },  // protocol unconfirmed
+  other:{ proto: null,  addr: null }
 };
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
