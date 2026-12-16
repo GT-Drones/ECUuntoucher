@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BMW ECU Tool</title>
+<title>BMW DME Toolbox</title>
 <style>
   :root { color-scheme: light; }
   * { box-sizing:border-box; }
@@ -63,7 +63,7 @@
 </head>
 <body>
 <div class="win">
-  <h1 class="title">BMW ECU Tool</h1>
+  <h1 class="title">BMW DME Toolbox</h1>
   <div class="app">
     <nav class="sidebar">
       <div class="ecuType"><fieldset>
@@ -183,7 +183,7 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> &mdash; but MS43's actual DS2 flash procedure is not yet decoded, so the writer's erase/write telegrams are unverified placeholders. (<code>00FLASH.PRG</code> is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply to the DS2 M54.) MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); and none of MS41/MS42/MS43/S54/M5.2 uses a real seed/key &mdash; even S54's <code>SEED_KEY</code> computes on the PC clock, not an ECU challenge (all proven by full SGBD decode). <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> &mdash; and MS43's DS2 flash procedure is now decoded from the <code>11MDS43.prg</code> programming SGBD (erase <code>0x06</code>, write <code>0x07</code>, read <code>0x0A</code>). The telegram field-encoding and checksum are still <b>unverified until bench-tested</b> on a spare DME, so <code>procedure.verified</code> stays false and the writer stays inert. (<code>00FLASH.PRG</code> is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply to the DS2 M54.) MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); and none of MS41/MS42/MS43/S54/M5.2 uses a real seed/key &mdash; even S54's <code>SEED_KEY</code> computes on the PC clock, not an ECU challenge (all proven by full SGBD decode). <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
@@ -1412,13 +1412,13 @@ $("mapSave").onclick = async () => {
 //  --------------------------------------------------------
 //  This generation uploads NO RAM kernel (that is a Tricore/BSL thing).
 //  MS41/MS42/MS43 are DS2, no auth; the ECU's resident bootloader does the
-//  erase/program. So the bricking-critical unknown is the FLASH PROCEDURE:
-//  the exact DS2 erase/write telegrams and addressing. Those live in a DS2
-//  flash SGBD that is NOT YET decoded. The erase/write telegrams below are
-//  unverified placeholders; procedure.verified stays false until MS43's DS2
-//  flash procedure is decoded and proven on a spare/bench DME. (00FLASH.PRG
-//  is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply
-//  to the DS2 M54.)
+//  erase/program. So the bricking-critical piece is the FLASH PROCEDURE:
+//  the exact DS2 erase/write telegrams and addressing. These are now decoded
+//  from the 11MDS43.prg programming SGBD (erase 0x06, write 0x07, read 0x0A;
+//  see findings/08). The telegram field-encoding and checksum below remain
+//  unverified until proven on a spare/bench DME, so procedure.verified stays
+//  false and the writer stays inert. (00FLASH.PRG is the KWP2000 flasher for
+//  the later auth-bearing ECUs; it does not apply to the DS2 M54.)
 //  No ECU in this lineup uses a cryptographic challenge-response: every
 //  SEED_KEY/LOGIN job is engine adaptation, a fixed command or transport
 //  (full SGBD decode). S54's SEED_KEY has mult/xor arithmetic, but it runs
