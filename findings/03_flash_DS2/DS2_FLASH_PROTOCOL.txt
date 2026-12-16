@@ -1,0 +1,22 @@
+DS2 program-flash protocol (decoded from FLASH053.PRG / FLASH_L.PRG)
+===================================================================
+These are DS2 flash SGBDs for DME ECUs at DS2 address 0x12 (the family
+MS43 belongs to). NOT proven to be MS43's exact flash file - see caveats.
+
+DS2 flash command set (telegram = 12 <len> <cmd> ... <checksum>):
+  Erase   FLASH_LOESCHEN        cmd 0x06   12 09 06 <addr4> 02
+  Write   FLASH_SCHREIBEN       cmd 0x07   12 09 07 <addr...>  (preceded by
+                                           K-line param set 06 00 80 25 12 ..)
+  End     FLASH_SCHREIBEN_ENDE  cmd 0x07 02
+  Read    FLASH_LESEN           cmd 0x0D   12 04 0D
+
+Address packing: 32-bit address split to bytes via and/lsr, patched into the
+telegram working buffer (move S0[0..3],B0..B3) before send.
+
+No seed/key / no login in these DS2 flash jobs (consistent with MS43 being open).
+
+CAVEATS (honest state):
+ * Confirmed: this is the DS2 flash protocol for 0x12-addressed DMEs.
+ * NOT confirmed: that FLASH053/FLASH_L is MS43's specific flash definition
+   (source .B2V name not recoverable; address 0x12 shared across DS2 DMEs).
+ * Exact address/length field split and checksum need bench verification.

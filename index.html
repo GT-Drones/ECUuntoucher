@@ -70,6 +70,7 @@
       <legend>ECU Type</legend>
       <select id="profile">
         <option value="ms43">MS43 - E46/E39 M54, Z3/Z4</option>
+        <option value="ms45">MS45 - late M54 / early N52 (PowerPC)</option>
         <option value="ms42">MS42 - E46 328i / E36 M52TU</option>
         <option value="ms41">MS41 - E36 M50/M52 6-cyl</option>
         <option value="s54">S54 - E46 M3, Z3/Z4 M, CSL (MSS54)</option>
@@ -82,8 +83,8 @@
       <button class="tab-btn" data-tab="compare">Compare</button>
       <button class="tab-btn" data-tab="maps">Maps</button>
       <button class="tab-btn" data-tab="kline" data-ecu="ms43 ms42 ms41">K-line</button>
-      <button class="tab-btn" data-tab="flash" data-ecu="ms43 ms42 ms41 m5_2">Flash</button>
-      <button class="tab-btn" data-tab="eeprom" data-ecu="ms43 ms42 ms41 m5_2">EEPROM</button>
+      <button class="tab-btn" data-tab="flash" data-ecu="ms43 ms42 ms41 m5_2 ms45">Flash</button>
+      <button class="tab-btn" data-tab="eeprom" data-ecu="ms43 ms42 ms41 m5_2 ms45">EEPROM</button>
       <button class="tab-btn" data-tab="notes">Notes</button>
     </nav>
     <div class="content">
@@ -182,10 +183,11 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the RAM flash kernel is filled into the <code>ms43</code> driver in <code>FLASH_DRIVERS</code> and bench-tested. MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); of this lineup only S54/MSS54 has real login crypto. <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> &mdash; but MS43's actual DS2 flash procedure is not yet decoded, so the writer's erase/write telegrams are unverified placeholders. (<code>00FLASH.PRG</code> is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply to the DS2 M54.) MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); and none of MS41/MS42/MS43/S54/M5.2 uses a real seed/key &mdash; even S54's <code>SEED_KEY</code> computes on the PC clock, not an ECU challenge (all proven by full SGBD decode). <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
+      <option value="ms45">Siemens MS45 (late M54/N52, PPC) — OBD flash (cal, inert)</option>
       <option value="ms42">Siemens MS42 (M52TU) — bench</option>
       <option value="ms41">Siemens MS41 (M52) — bench</option>
       <option value="m5.2">Bosch M5.2 (M44) — bench/chip</option>
@@ -261,7 +263,7 @@
       var active=document.querySelector('.tab-btn.active');
       if((!active || active.style.display==='none') && vis.length) show(vis[0]);
       var fl=document.getElementById('flEcu');
-      if(fl){ var map={ms43:'ms43',ms42:'ms42',ms41:'ms41',m5_2:'m5.2'};
+      if(fl){ var map={ms43:'ms43',ms42:'ms42',ms41:'ms41',m5_2:'m5.2',ms45:'ms45'};
               if(map[ecu]){ fl.value=map[ecu]; fl.dispatchEvent(new Event('change')); } }
     }
     btns.forEach(function(b){ b.addEventListener('click', function(){ show(b.dataset.tab); }); });
@@ -280,6 +282,7 @@
 "use strict";
 const PROFILES = {
   ms43: { proto: "ds2", addr: 0x12 },
+  ms45: { proto: null,  addr: null },  // KWP2000; K-line ident/live not wired
   ms42: { proto: "ds2", addr: 0x12 },
   ms41: { proto: "ds2", addr: 0x12 },
   s54:  { proto: null,  addr: null },  // MSS54 protocol not configured here
@@ -1338,21 +1341,27 @@ $("mapSave").onclick = async () => {
 //     "bench"    -> the page only prepares + checksum-checks the image;
 //                   writing is done with a BDM / boot-pin / chip tool.
 //
-//  THE BRICKING-CRITICAL PIECE (OBD drivers) IS NOT SHIPPED
+//  THE BRICKING-CRITICAL PIECE (OBD drivers) IS NOT A KERNEL
 //  --------------------------------------------------------
-//     kernel.blob          : the RAM flash driver. A wrong kernel executing
-//                            mid-erase KILLS the ECU (BDM recovery only).
-//                            Supply it from a verified, bench-tested source.
-//  security.keyFromSeed is set only for an ECU that actually challenges: of
-//  this lineup that is S54/MSS54 alone. MS41/MS42/MS43/M5.2 have NO seed/key
-//  (their SEED_KEY jobs are engine adaptation or transport, proven by SGBD
-//  decode), so their security is null and the login step is skipped.
-//  Prove any kernel on a spare/bench DME before trusting it on a car.
+//  This generation uploads NO RAM kernel (that is a Tricore/BSL thing).
+//  MS41/MS42/MS43 are DS2, no auth; the ECU's resident bootloader does the
+//  erase/program. So the bricking-critical unknown is the FLASH PROCEDURE:
+//  the exact DS2 erase/write telegrams and addressing. Those live in a DS2
+//  flash SGBD that is NOT YET decoded. The erase/write telegrams below are
+//  unverified placeholders; procedure.verified stays false until MS43's DS2
+//  flash procedure is decoded and proven on a spare/bench DME. (00FLASH.PRG
+//  is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply
+//  to the DS2 M54.)
+//  No ECU in this lineup uses a cryptographic challenge-response: every
+//  SEED_KEY/LOGIN job is engine adaptation, a fixed command or transport
+//  (full SGBD decode). S54's SEED_KEY has mult/xor arithmetic, but it runs
+//  on the PC clock (time S5), not an ECU seed, so it too is a random-init,
+//  not a key. security is null for all of them.
 // ============================================================================
 
 const FLASH_DRIVERS = {
 
-  // ---- MS43 : Siemens, M54. KWP2000 authenticated OBD flash. ---------------
+  // ---- MS43 : Siemens, M54. DS2 program-flash (open, no auth, no kernel). --
   ms43: {
     name: "Siemens MS43 / MS430069",
     transport: "kwp-obd",
@@ -1366,12 +1375,62 @@ const FLASH_DRIVERS = {
     protect:    ["boot", "ews"],                     // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
     security:   null,   // MS43 SEED_KEY is an engine-adaptation query, not 0x27 security (proven by SGBD decode) — no login needed
-    kernel:     { blob: null, loadAddr: null, entry: null },            // <-- verified RAM kernel
+    // DS2 program-flash command set, AUTHORITATIVE for MS43 from its WinKFP
+    // programming SGBD 11MDS43.prg (the flash SGBDs use MDSxx naming, not
+    // *FLASH* -- the earlier "no MS43 flash SGBD" conclusion was wrong; see
+    // findings/08_MS42_MS43_flash_authoritative.md). Telegram = 12 <len> <cmd>
+    // ... <xor cksum>; address is a caller arg patched in. NO seed/key, NO
+    // login. NB: MS43 READ = 0x0A, which DIFFERS from the M5.2/MS41 family
+    // (0x0D) -- same DS2 family, not an identical command set.
+    ds2Flash: {
+      addr: 0x12,
+      progBaud: [0x91, 0x00, 0x25, 0x80, 0x03],  //  BAUDRATEN_LESEN  12 08 91 00 25 80 03
+      erase:    [0x06],           //  FLASH_LOESCHEN        12 09 06 <addr4> 02
+      write:    [0x07],           //  FLASH_SCHREIBEN       cmd 07, built from the loaded BIN buffer
+      writeEnd: [0x07, 0x02],     //  FLASH_SCHREIBEN_ENDE
+      read:     [0x0A]            //  FLASH_LESEN           12 04 0A   (NOT 0x0D)
+    },
+    procedure:  { verified: false },   // MS43 DS2 flash procedure now AUTHORITATIVE (11MDS43.prg): erase 0x06, write 0x07, read 0x0A, no seed/key. Region map present (regions above). Still false: the exact address/length field encoding + checksum, and the cal checksum, need bench verification on a spare DME; write addresses come from WinKFP flash data (.C0x/.P0x).
     kwp:        { tgt: 0x12, src: 0xF1 },
     // Page cannot compute MS43 program/calibration checksums; the image must
     // already carry correct ones from the tool that built it. Boot cs only.
     canComputeChecksum: false,
     identMustBe: "MS43"
+  },
+
+  // ---- MS45 : Siemens/Conti, late M54 & early N52. PowerPC (MPC5xx),
+  //      KWP2000 OBD flash. Cal region armable; boot is PPC BDM, not here. ----
+  ms45: {
+    name: "Siemens MS45 / MS450069",
+    transport: "kwp-obd",
+    size: 0x100000,                                  // 1 MB (PowerPC MPC5xx)
+    regions: {
+      program: [0x000000, 0x03FFFF],                 // code + boot sector (protected)
+      cal:     [0x040000, 0x05FFFF],                 // CALIBRATION / TUNE -- confirmed
+      maps:    [0x060000, 0x0FFFFF]                   // program/maps + tail (protected)
+    },
+    protect:    ["program", "maps"],                 // only cal is writable here
+    writeModes: { cal: ["cal"] },                    // no full-flash: boot = PPC bootmode (BDM)
+    security:   null,                                // KWP2000 flash is open (flasher uses no login)
+    // KWP2000 flash command set, authoritative from ms450ds0.prg (findings/,
+    // disassembled with best2dis.py). Target FF = functional addressing.
+    //   FLASH_LOESCHEN           82 FF F1 11 01                       (erase)
+    //   FLASH_SCHREIBEN_ADRESSE  89 FF F1 31 02 <addr3> 06 00 00 00
+    //   FLASH_SCHREIBEN          89 FF F1 34 .. + data                (TransferData)
+    //   FLASH_SIGNATUR_PRUEFEN   83 FF F1 31 09 02
+    //   FLASH_BLOCKLAENGE_LESEN  83 FF F1 22 25 06
+    kwpFlash: {
+      tgt: 0xFF, src: 0xF1,
+      erase:     [0x11, 0x01],
+      writeAddr: [0x31, 0x02],
+      write:     [0x34],
+      signature: [0x31, 0x09],
+      blockLen:  [0x22, 0x25, 0x06]
+    },
+    procedure:  { verified: false },   // Region map (cal 0x040000-0x060000) CONFIRMED and the KWP2000 flash telegrams CONFIRMED (ms450ds0.prg). Still false: the page cannot compute MS45's cal checksum/signature, and it needs a read-back verify + bench test before trusting. Cal-only; boot/full-flash is PPC bootmode (BDM), not this writer.
+    kwp:        { tgt: 0xFF, src: 0xF1 },
+    canComputeChecksum: false,
+    identMustBe: "MS45"
   },
 
   // ---- MS42 : Siemens, M52TU. DS2 diag; writes are boot-mode/bench. --------
@@ -1450,9 +1509,7 @@ function flReadiness(drv) {
   }
   const miss = [];
   if (drv.security && typeof drv.security.keyFromSeed !== "function") miss.push("seed/key algorithm");
-  const k = drv.kernel;
-  if (!(k.blob instanceof Uint8Array) || !k.blob.length) miss.push("flash kernel");
-  if (k.loadAddr == null || k.entry == null) miss.push("kernel load/entry address");
+  if (!(drv.procedure && drv.procedure.verified === true)) miss.push("verified flash procedure");
   return { ready: !miss.length, bench: false, miss };
 }
 
@@ -1612,29 +1669,26 @@ async function flRun() {
         say("Security access granted.");
       }
     } else {
-      say("No security access on this ECU (SEED_KEY is adaptation-only) — straight to the kernel.");
+      say("No security access on this ECU (SEED_KEY is adaptation-only).");
     }
 
-    // 3. upload RAM flash kernel + jump
-    status("Kernel");
-    const k = drv.kernel;
-    say(`Uploading flash kernel (${k.blob.length} bytes) to ${hx(k.loadAddr)}...`);
-    await kwp([0x34, (k.loadAddr >> 16) & 0xFF, (k.loadAddr >> 8) & 0xFF, k.loadAddr & 0xFF, 0x00,
-               (k.blob.length >> 16) & 0xFF, (k.blob.length >> 8) & 0xFF, k.blob.length & 0xFF]);
-    for (let off = 0; off < k.blob.length; off += 0xFE) {
-      if (flAbort) throw new Error("aborted");
-      await kwp([0x36, ...k.blob.slice(off, off + 0xFE)]);
-    }
-    await kwp([0x37]);
-    await kwp([0x31, (k.entry >> 16) & 0xFF, (k.entry >> 8) & 0xFF, k.entry & 0xFF]);
-    say("Flash kernel running.");
-
-    // 4. erase + write + verify each allowed range
+    // 3. erase + write + verify. No RAM kernel: the ECU's resident bootloader
+    //    does the work over DS2 (see ms43.ds2Flash above, decoded from the DS2
+    //    flash SGBDs):
+    //      erase  12 09 06 00 AA BB CC PP   (24-bit addr big-endian, param PP)
+    //      write  12 .. 07 <addr..> <data>  (after K-line param set)
+    //      end    12 .. 07 02
+    //      read   12 04 0D
+    //    The telegrams actually sent below are still KWP2000-framed PLACEHOLDERS
+    //    (wrong for DS2) and are NOT rewritten to the DS2 set yet: the exact
+    //    field split + checksum are unverified and FLASH053/FLASH_L is not
+    //    positively MS43's own flash file. To finish: wire ms43.ds2Flash through
+    //    ds2Frame/ds2Transact and prove on a spare DME; then procedure.verified.
     for (const [a, b] of ranges) {
       if (flAbort) throw new Error("aborted");
       const len = b - a + 1, data = flFw.slice(a, b + 1);
       status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)}...`);
-      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
+      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);  // UNVERIFIED placeholder: MS43 DS2 erase telegram undecoded (00FLASH.PRG is KWP2000, not applicable)
       await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
       for (let off = 0; off < len; off += 0xFE) {
         if (flAbort) throw new Error("aborted");
@@ -1650,7 +1704,7 @@ async function flRun() {
       say(`  ${hx(a)}-${hx(b)} verified OK.`);
     }
 
-    // 5. reset
+    // 4. reset
     status("Reset"); await kwp([0x11, 0x01]);
     say("Flash complete and verified. ECU reset. Keep power on a few seconds.");
     status("Flash OK");

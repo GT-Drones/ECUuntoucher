@@ -1,0 +1,2276 @@
+SGBD file : MS420DS0.prg
+Source    : MS420DS0.B2V
+Size      : 666270 bytes
+Jobs/names: 1046
+
+============================================================
+SECURITY / FLASH / EWS / PROG JOBS
+============================================================
+  AIF_ANZAHL_PROG
+  AIF_NICHT_PROGRAMMIERT
+  AIF_PROGG_NR
+  CHECK_FLASH_PROG_SG
+  CHECK_FLASH_PROG_SG_STATUS
+  CO_ABGLEICH_PROGRAMMIEREN
+  CO_ABGLEICH_PROGRAMMIEREN_STATUS
+  ID_EWS_SS
+  LL_ABGLEICH_PROGRAMMIEREN
+  LL_ABGLEICH_PROGRAMMIEREN_STATUS
+  PROGRAMMIEREN
+  PRUEFSTEMPEL_SCHREIBEN
+  SEED_KEY
+  STAT_SEED_KEY
+
+============================================================
+ALL JOB / RESULT / PARAM NAMES
+============================================================
+  A1_0
+  A1_1
+  A2_0
+  A2_1
+  A3_0
+  A3_1
+  A4_0
+  A4_1
+  A5_0
+  A5_1
+  A6_0
+  A6_1
+  A7_0
+  A7_1
+  A8_0
+  A8_1
+  ABFRAGEN
+  ABGAS_VARIANTE_LESEN
+  ABGAS_VARIANTE_WERT
+  ABGESCHALTET
+  ABSCHALTBAR
+  AC_VORHANDEN
+  ADAPT
+  ADAPT_LOESCHEN
+  ADAPT_SELEKTIV_LOESCHEN
+  ADDITIV
+  AIF_AENDERUNGS_INDEX
+  AIF_ANZAHL_PROG
+  AIF_BEHOERDEN_NR
+  AIF_DATUM
+  AIF_FG_NR
+  AIF_KM_STAND
+  AIF_LESEN
+  AIF_NICHT_PROGRAMMIERT
+  AIF_PROGG_NR
+  AIF_SW_NR
+  AIF_WERKSCODE
+  AIF_ZB_NR
+  AKLAPPE_VORHANDEN
+  AKTIV
+  AKTUELL
+  AKTUELLEN
+  AKZEPTIERT
+  ALLE
+  ALLER
+  ANGEBEN
+  ANGESTEUERT
+  ANSTEUERN
+  ANTWORT
+  ANZAHL
+  ANZAHL_MIL
+  ANZAHL_ZYLINDER
+  ARGCOMMENT
+  ARGTYPE
+  ARGUMENT
+  ARTNR
+  ARTTEXT
+  ASC_VORHANDEN
+  AUFGETRETEN
+  AUSBLENDEN
+  AUSGEBEN
+  AUSL
+  AUSLESEN
+  AUSSCHALTEN
+  AUSSER
+  AUSSERHALB
+  AUSWAHLBYTE_1
+  AUSWAHLBYTE_2
+  AUSZULESENDEN
+  AUTHOR
+  BEENDEN
+  BEIM
+  BEREIT
+  BEREITS
+  BETRIEB
+  BETRIEBSBEREIT
+  BETRIEBSWARM
+  BETRIEBSWMATRIX
+  BETRIEBSWTAB
+  BINARY
+  BITS
+  BLOCKIERT
+  BUSY
+  BYTE
+  BYTE1
+  BYTE2
+  BYTE3
+  CHECK_FLASH_PROG_SG
+  CHECK_FLASH_PROG_SG_STATUS
+  CLAMPED
+  COMMENT
+  COMPU_TYPE
+  CONFIG_1FL
+  CONFIG_2FL
+  CONFIG_AC
+  CONFIG_AKLAPPE
+  CONFIG_ASC
+  CONFIG_EGS
+  CONFIG_ELUEFTER
+  CONFIG_KAT
+  CONFIG_KOMBI
+  CONFIG_LDP
+  CONFIG_MFL
+  CONFIG_MIL
+  CONFIG_SLP
+  CONFIG_SSP
+  CO_ABGLEICH_LESEN
+  CO_ABGLEICH_PROGRAMMIEREN
+  CO_ABGLEICH_PROGRAMMIEREN_STATUS
+  CO_ABGLEICH_VERSTELLEN
+  CO_ABGLEICH_VERSTELLEN_WERT
+  DATA_TYPE
+  DEFEKT
+  DEUTSCH
+  DIAGNOSE_ENDE
+  DIAGNOSE_STOP
+  DIGITALER
+  DISA
+  DONE
+  DREI
+  DURCH
+  DURCHGEFUEHRT
+  DURCHGEFUERTE
+  ECUCOMMENT
+  ECU_CONFIG
+  EEPROM1
+  EEPROM2
+  EGS_VORHANDEN
+  EINH
+  EINZELNEN
+  ELEKTRISCHER
+  ELUEFTER_VORHANDEN
+  EMISSIONSVERSCHLECHTERND
+  ENGLISH
+  EPROM1
+  EPROM2
+  ERFOLGREICH
+  ERGEBNIS
+  ERKANNT
+  ERKANNTE
+  ERREICHT
+  ERROR
+  ERROR_ARGUMENT
+  ERROR_ECU_FUNCTION
+  ERROR_ECU_FUNCTION_ANSTEUERBEDINGUNG_NICHT_ERFUELLT
+  ERROR_ECU_FUNCTION_UEBERGABEPARAMETER_UNGUELTIG
+  ERROR_ECU_NACK
+  ERROR_ECU_NUMBER
+  ERROR_ECU_PARAMETER
+  ERROR_ECU_REJECTED
+  ERROR_ECU_UNKNOWN_STATUSBYTE
+  ERROR_FEHLENDES_ARGUMENT_512_1792
+  ERROR_FUNCTION_BETRIEBSWLESEN
+  ERROR_UEBERGABEPARAMETER
+  FACT_A
+  FACT_B
+  FAKT_A
+  FAKT_B
+  FARTMATRIX
+  FARTTEXTE
+  FEHLENDE
+  FEHLERFREI
+  FEHLERHAFT
+  FEHLER_ANWORT_STATUS
+  FETT
+  FLAG
+  FORTMATRIX
+  FORTTEXTE
+  FS_LESEN
+  FS_LESEN_FLAG
+  FS_LOESCHEN
+  FS_QUICK_LESEN
+  FS_SHADOW_LESEN
+  FUER
+  FUMWELTTEXTE
+  F_ANZ_NR
+  F_ART1_NR
+  F_ART1_TEXT
+  F_ART2_NR
+  F_ART2_TEXT
+  F_ART3_NR
+  F_ART3_TEXT
+  F_ART4_NR
+  F_ART4_TEXT
+  F_ART5_NR
+  F_ART5_TEXT
+  F_ART6_NR
+  F_ART6_TEXT
+  F_ART7_NR
+  F_ART7_TEXT
+  F_ART8_NR
+  F_ART8_TEXT
+  F_ART_ANZ
+  F_ART_BYTE
+  F_BETRIEBSTUNDEN_WERT
+  F_BSZ_AKT
+  F_BSZ_ALT
+  F_CODEHEX
+  F_HEX_CODE
+  F_HFK
+  F_LOGISTIK
+  F_LZ
+  F_ORT_NR
+  F_ORT_TEXT
+  F_UW1_EINH
+  F_UW1_NR
+  F_UW1_TEXT
+  F_UW1_WERT
+  F_UW2_EINH
+  F_UW2_NR
+  F_UW2_TEXT
+  F_UW2_WERT
+  F_UW3_EINH
+  F_UW3_NR
+  F_UW3_TEXT
+  F_UW3_WERT
+  F_UW4_EINH
+  F_UW4_NR
+  F_UW4_TEXT
+  F_UW4_WERT
+  F_UW5_EINH
+  F_UW5_NR
+  F_UW5_TEXT
+  F_UW5_WERT
+  F_UW_ANZ
+  F_UW_SATZ
+  F_VORHANDEN
+  GEGEN
+  GEGENUEBER
+  GERING
+  GESCHLOSSEN
+  GESETZT
+  GESPEICHERT
+  GESPEICHERTEN
+  GESTOERT
+  GROSS
+  GROSSES
+  HELP
+  HINTER
+  HOCH
+  IDENT
+  IDENT_AIF
+  ID_AIF_VORHANDEN
+  ID_AI_NR
+  ID_BMW_NR
+  ID_BUS_INDEX
+  ID_COD_INDEX
+  ID_DATUM_JAHR
+  ID_DATUM_KW
+  ID_DIAG_INDEX
+  ID_EML
+  ID_EWS_SS
+  ID_HW_NR
+  ID_LAMBDA_STEREO
+  ID_LIEF_NR
+  ID_LU_MESSUNG
+  ID_MOTOR
+  ID_OBD2
+  ID_PROD_NR
+  ID_SG_HERSTELLER
+  ID_SW_NR
+  IMMER
+  INAKTIV
+  INFO
+  INHALT
+  INIT
+  INITIALISIERUNG
+  INTERNER
+  JOBCOMMENT
+  JOBNAME
+  JOBRESULT
+  JOB_STATUS
+  KAT_VORHANDEN
+  KEIN
+  KLEIN
+  KLEINES
+  KLEMMT
+  KMW1
+  KMW2
+  KMW3
+  KMW4
+  KMW5
+  KMW6
+  KOMBI_VORHANDEN
+  KONTROLBYTE
+  LAGE
+  LAMBDAREG
+  LANGSAM
+  LDP_VORHANDEN
+  LEN_ADR
+  LESEN
+  LESEN_SYSTEMCHECK_LAUFUNRUHE
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL1_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL2_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL3_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL4_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL5_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL6_WERT
+  LESEN_SYSTEMCHECK_SEK_LUFT
+  LESEN_SYSTEMCHECK_SEK_LUFT_BANK_1_WERT
+  LESEN_SYSTEMCHECK_SEK_LUFT_BANK_2_WERT
+  LESEN_SYSTEMCHECK_SEK_LUFT_FLAG
+  LESEN_SYSTEMCHECK_SEK_LUFT_STATUS
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_R_NKAT_BANK1_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_R_NKAT_BANK2_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_R_VKAT_BANK1_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_R_VKAT_BANK2_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_STATUS
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_ULS_MAX_BANK1_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_ULS_MAX_BANK2_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_ULS_MIN_BANK1_WERT
+  LESEN_SYSTEMCHECK_SONDENHEIZUNG_ULS_MIN_BANK2_WERT
+  LESEN_SYSTEMCHECK_TANK_LECK
+  LESEN_SYSTEMCHECK_TANK_LECK_AKTIV_WERT
+  LESEN_SYSTEMCHECK_TANK_LECK_PER_WERT
+  LESEN_SYSTEMCHECK_TANK_LECK_STATUS
+  LESEN_SYSTEMCHECK_TANK_LECK_ZUST_FLAG
+  LESEN_SYSTEMCHECK_TEV_FUNC
+  LESEN_SYSTEMCHECK_TEV_FUNC_DIAG_WERT
+  LESEN_SYSTEMCHECK_TEV_FUNC_STATUS
+  LESEN_SYSTEMCHECK_TEV_FUNC_TATE_WERT
+  LESEN_SYSTEMCHECK_TEV_WERT
+  LETZTEN
+  LINRAM
+  LL_ABGLEICH_LESEN
+  LL_ABGLEICH_PROGRAMMIEREN
+  LL_ABGLEICH_PROGRAMMIEREN_STATUS
+  LL_ABGLEICH_VERSTELLEN
+  LL_ABGLEICH_VERSTELLEN_WERT
+  LNAME
+  LOESCHEN
+  LONG
+  LOSSES
+  M52_420
+  MAGER
+  MAIN
+  MASK
+  MAXIMALE
+  MEAS
+  MECHANISCH
+  MECHANISCHE
+  MECHANISCHER
+  MEHR
+  MIL_VORHANDEN
+  MODE
+  MOMENTAN
+  MUESSEN
+  MULTIPLIKATIV
+  NACH
+  NAME
+  NEIN
+  NICHT
+  NICHTS
+  NIEDRIG
+  NOCH
+  NWPOS
+  NW_ADAP_A
+  NW_ADAP_E
+  OBD_BITS
+  OBERE
+  ODER
+  OEFFNEN
+  OEFFNENDE
+  OEFFNET
+  OFFEN
+  OHNE
+  OKAY
+  ORIGIN
+  ORTTEXT
+  PARITY
+  PASSEN
+  PASSIV
+  PLAUSIBEL
+  POS1
+  POS2
+  POS_ADR
+  PROGRAMMIEREN
+  PRUEFCODE
+  PRUEFCODE_LESEN
+  PRUEFSTEMPEL_LESEN
+  PRUEFSTEMPEL_SCHREIBEN
+  QUELLE
+  RAM1E
+  RAM1I
+  RAM2E
+  RAM2I
+  RANGE
+  REAL
+  REED
+  RESULT
+  RESULTCOMMENT
+  RESULTTYPE
+  REVISION
+  SCHAEDIGEND
+  SCHLIESSEN
+  SCHLIESSENDE
+  SCHLIESST
+  SCHUB
+  SCHWERGAENGIG
+  SEED_KEY
+  SELEKTIV
+  SLP_VORHANDEN
+  SONDE
+  SONST
+  SPEICHER_LIN_LESEN
+  SPEICHER_LIN_LESEN_ADRESSE
+  SPEICHER_LIN_LESEN_ANZAHL_BYTE
+  SPEICHER_LIN_LESEN_WERT
+  SPORADISCHER
+  SPRACHE
+  SSP_VORHANDEN
+  STARTEN
+  START_SYSTEMCHECK_LAUFUNRUHE
+  START_SYSTEMCHECK_SEK_LUFT
+  START_SYSTEMCHECK_SEK_LUFT_STATUS
+  START_SYSTEMCHECK_SONDENHEIZUNG
+  START_SYSTEMCHECK_SONDENHEIZUNG_STATUS
+  START_SYSTEMCHECK_TANK_LECK
+  START_SYSTEMCHECK_TANK_LECK_STATUS
+  START_SYSTEMCHECK_TEV_FUNC
+  START_SYSTEMCHECK_TEV_FUNC_STATUS
+  STATISCHER
+  STATUS
+  STATUS_AC_EIN
+  STATUS_ADD
+  STATUS_ADD_2
+  STATUS_ADD_2_EINH
+  STATUS_ADD_2_WERT
+  STATUS_ADD_EINH
+  STATUS_ADD_WERT
+  STATUS_AN_LUFTTEMPERATUR
+  STATUS_AN_LUFTTEMPERATUR_MWB
+  STATUS_AN_LUFTTEMPERATUR_MWB_WERT
+  STATUS_AN_LUFTTEMPERATUR_WERT
+  STATUS_CHECKSUMME_WERT
+  STATUS_CODIER_CHECKSUMME
+  STATUS_CO_ABGLEICH_WERT
+  STATUS_DICHTHEIT_MESS_VANOS_A
+  STATUS_DICHTHEIT_MESS_VANOS_E
+  STATUS_DIGITAL
+  STATUS_DIGITAL_OBDII
+  STATUS_DKP_WINKEL
+  STATUS_DK_ADAPTION
+  STATUS_DREHZAHL_E_LUEFTER_VON_AC
+  STATUS_EINSPRITZZEIT
+  STATUS_GASPEDAL
+  STATUS_GEBERRAD_ADAPTION
+  STATUS_GEBERRAD_ADAPTION_EINH
+  STATUS_GEBERRAD_ADAPTION_WERT
+  STATUS_GESCHWINDIGKEIT
+  STATUS_INT
+  STATUS_INT_2
+  STATUS_INT_2_EINH
+  STATUS_INT_2_WERT
+  STATUS_INT_EINH
+  STATUS_INT_WERT
+  STATUS_KAT_UB
+  STATUS_KLOPF_ADC1
+  STATUS_KLOPF_ADC2
+  STATUS_KOPPELFEDER_ADAPTION
+  STATUS_KO_EIN
+  STATUS_KR_ADAP
+  STATUS_KTEST_AN_LUFTTEMP
+  STATUS_KTEST_DKP_IST
+  STATUS_KTEST_DREHZAHL
+  STATUS_KTEST_HFM
+  STATUS_KTEST_LL_STELLER
+  STATUS_KTEST_NW_ISTLAGE_AUSLASS
+  STATUS_KTEST_NW_ISTLAGE_EINLASS
+  STATUS_KTEST_NW_REFLAGE_AUSLASS
+  STATUS_KTEST_NW_REFLAGE_EINLASS
+  STATUS_KTEST_NW_SOLLAGE_AUSLASS
+  STATUS_KTEST_NW_SOLLAGE_EINLASS
+  STATUS_KTEST_OEL_TEMP
+  STATUS_KTEST_PWG_IST
+  STATUS_KUEHLW_AUSL_TEMPERATUR
+  STATUS_KUEHLW_AUSL_TEMPERATUR_MWB
+  STATUS_K_MW_1
+  STATUS_K_MW_1_EINH
+  STATUS_K_MW_1_WERT
+  STATUS_K_MW_4
+  STATUS_K_MW_4_EINH
+  STATUS_K_MW_4_WERT
+  STATUS_LAMBDASHZ_UB
+  STATUS_LAMBDAS_UB
+  STATUS_LAMBDA_ADD_1
+  STATUS_LAMBDA_ADD_2
+  STATUS_LAMBDA_INTEGRATOR_1
+  STATUS_LAMBDA_INTEGRATOR_2
+  STATUS_LAMBDA_MUL_1
+  STATUS_LAMBDA_MUL_2
+  STATUS_LAST
+  STATUS_LL_ABGLEICH_WERT
+  STATUS_LL_ABGLEICH_WERT_UMGER
+  STATUS_LL_ADAPTION
+  STATUS_LL_EIN
+  STATUS_LL_FS_ADAPTION
+  STATUS_LL_INTEGRATOR
+  STATUS_LL_KK_ADAPTION
+  STATUS_LL_LUFTBEDARF
+  STATUS_LL_LUFTBEDARF_EINH
+  STATUS_LL_LUFTBEDARF_WERT
+  STATUS_LL_STELLER_TV
+  STATUS_LMM
+  STATUS_LMM_EINH
+  STATUS_LMM_MASSE
+  STATUS_LMM_SPANNUNG
+  STATUS_LMM_WERT
+  STATUS_LS_NKAT_HEIZUNG_STROM_1
+  STATUS_LS_NKAT_HEIZUNG_STROM_2
+  STATUS_LS_NKAT_HEIZUNG_TV_1
+  STATUS_LS_NKAT_HEIZUNG_TV_2
+  STATUS_LS_NKAT_SIGNAL_1
+  STATUS_LS_NKAT_SIGNAL_2
+  STATUS_LS_VKAT_HEIZUNG_STROM_1
+  STATUS_LS_VKAT_HEIZUNG_STROM_2
+  STATUS_LS_VKAT_HEIZUNG_TV_1
+  STATUS_LS_VKAT_HEIZUNG_TV_2
+  STATUS_LS_VKAT_SIGNAL_1
+  STATUS_LS_VKAT_SIGNAL_2
+  STATUS_L_SONDE
+  STATUS_L_SONDE_2
+  STATUS_L_SONDE_2_EINH
+  STATUS_L_SONDE_2_H
+  STATUS_L_SONDE_2_H_EINH
+  STATUS_L_SONDE_2_H_WERT
+  STATUS_L_SONDE_2_WERT
+  STATUS_L_SONDE_EINH
+  STATUS_L_SONDE_H
+  STATUS_L_SONDE_H_EINH
+  STATUS_L_SONDE_H_WERT
+  STATUS_L_SONDE_WERT
+  STATUS_MDK1_POTI_ADAPTION
+  STATUS_MDK2_POTI_ADAPTION
+  STATUS_MDK_POTI_SPANNUNG
+  STATUS_MIL
+  STATUS_MOTORDREHZAHL
+  STATUS_MOTORDREHZAHL_WERT
+  STATUS_MOTORTEMPERATUR
+  STATUS_MOTORTEMPERATUR_MWB
+  STATUS_MOTORTEMPERATUR_MWB_WERT
+  STATUS_MOTORTEMPERATUR_WERT
+  STATUS_MUL
+  STATUS_MUL_2
+  STATUS_MUL_2_EINH
+  STATUS_MUL_2_WERT
+  STATUS_MUL_EINH
+  STATUS_MUL_WERT
+  STATUS_OEL_TEMPERATUR
+  STATUS_OEL_TEMPERATUR_MWB
+  STATUS_PWG1_POTI_ADAPTION
+  STATUS_PWG2_POTI_ADAPTION
+  STATUS_PWG_MDK_WINKEL
+  STATUS_PWG_MDK_WINKEL_LESEN
+  STATUS_PWG_POTI_SPANNUNG
+  STATUS_PWG_WINKEL
+  STATUS_PWG_WINKEL_OLD
+  STATUS_SE_LU_DIA
+  STATUS_SYNC_MODE
+  STATUS_SYNC_MODE_STATUS
+  STATUS_SYNC_MODE_TEXT
+  STATUS_SYSTEMCHECK_LAUFUNRUHE
+  STATUS_TA_LE_DIA
+  STATUS_TEXT
+  STATUS_TL_EIN
+  STATUS_UBATT
+  STATUS_UBATT_WERT
+  STATUS_UB_KAT
+  STATUS_UB_KOMP
+  STATUS_UB_LAMBDAS
+  STATUS_UB_LAMBDASHZ
+  STATUS_UB_SE_LU
+  STATUS_UB_TANK
+  STATUS_UB_TA_LE
+  STATUS_UB_VER_AUS
+  STATUS_VANOS_NW_BESTROMUNGSZEIT_ADAPT
+  STATUS_VANOS_NW_FLANKENADAPTION
+  STATUS_VANOS_NW_HALTE_TV_ADAPT
+  STATUS_VANOS_NW_LAGE_AUSLASS
+  STATUS_VANOS_NW_LAGE_EINLASS
+  STATUS_VANOS_NW_MV_TEMP_MODEL
+  STATUS_VERSTELLZEIT_MESS_VANOS_A
+  STATUS_VERSTELLZEIT_MESS_VANOS_E
+  STATUS_VL_EIN
+  STATUS_ZUENDWINKEL
+  STAT_AC_EIN
+  STAT_ADD_2_EINH
+  STAT_ADD_2_WERT
+  STAT_ADD_EINH
+  STAT_ADD_WERT
+  STAT_AN_LUFTTEMPERATUR_EINH
+  STAT_AN_LUFTTEMPERATUR_MWB_EINH
+  STAT_AN_LUFTTEMPERATUR_MWB_WERT
+  STAT_AN_LUFTTEMPERATUR_WERT
+  STAT_ASC
+  STAT_ASC_EINGRIFF_EIN
+  STAT_AUS
+  STAT_A_KLAPPE_EIN
+  STAT_BESCHL
+  STAT_BLS_EIN
+  STAT_BLTS_EIN
+  STAT_CAN
+  STAT_CAN_EIN
+  STAT_CO_ABGLEICH_WERT
+  STAT_DICHTHEIT_MESS_VANOS_A_DELTA_WERT
+  STAT_DICHTHEIT_MESS_VANOS_A_EINH
+  STAT_DICHTHEIT_MESS_VANOS_A_MAX_WERT
+  STAT_DICHTHEIT_MESS_VANOS_A_MIN_WERT
+  STAT_DICHTHEIT_MESS_VANOS_A_STAT
+  STAT_DICHTHEIT_MESS_VANOS_E_DELTA_WERT
+  STAT_DICHTHEIT_MESS_VANOS_E_EINH
+  STAT_DICHTHEIT_MESS_VANOS_E_MAX_WERT
+  STAT_DICHTHEIT_MESS_VANOS_E_MIN_WERT
+  STAT_DICHTHEIT_MESS_VANOS_E_STAT
+  STAT_DISA
+  STAT_DISA_ANSTEUERUNG_EIN
+  STAT_DKP_WINKEL_EINH
+  STAT_DKP_WINKEL_ROHWERT1
+  STAT_DKP_WINKEL_ROHWERT2
+  STAT_DKP_WINKEL_WERT
+  STAT_DK_ADAPTION_EINH
+  STAT_DK_ADAPTION_WERT
+  STAT_DREHZAHL_E_LUEFTER_VON_AC_EINH
+  STAT_DREHZAHL_E_LUEFTER_VON_AC_WERT
+  STAT_EGS_EINGRIFF_EIN
+  STAT_EINSPRITZZEIT_EINH
+  STAT_EINSPRITZZEIT_WERT
+  STAT_EKP_ANSTEUERUNG_EIN
+  STAT_EML_IL
+  STAT_FAHRSTUFE_EIN
+  STAT_FEHLERLAMPE_EIN
+  STAT_FEHLERLAMPE_EML_EIN
+  STAT_FGR_EIN
+  STAT_FS
+  STAT_GASPEDAL_2_WERT
+  STAT_GASPEDAL_WERT
+  STAT_GE
+  STAT_GEBERRADADAPT_OK_EIN
+  STAT_GEBERRAD_ADAPTION_EINH
+  STAT_GEBERRAD_ADAPTION_WERT
+  STAT_GEB_OK
+  STAT_GESCHWINDIGKEIT_EINH
+  STAT_GESCHWINDIGKEIT_WERT
+  STAT_HAUS
+  STAT_INT_2_EINH
+  STAT_INT_2_WERT
+  STAT_INT_EINH
+  STAT_INT_WERT
+  STAT_KATHEIZEN_EIN
+  STAT_KAT_DIA
+  STAT_KAT_H
+  STAT_KLAPPE
+  STAT_KLOPF_ADC1_EINH
+  STAT_KLOPF_ADC1_WERT
+  STAT_KLOPF_ADC2_EINH
+  STAT_KLOPF_ADC2_WERT
+  STAT_KOPPELFEDER_ADAPTION_EINH
+  STAT_KOPPELFEDER_ADAPTION_WERT
+  STAT_KO_ANSTEUERUNG_EIN
+  STAT_KO_EIN
+  STAT_KR_ADAP_EINH
+  STAT_KR_ADAP_WERT
+  STAT_KTEST_AN_LUFTTEMP_EINH
+  STAT_KTEST_AN_LUFTTEMP_WERT
+  STAT_KTEST_DKP_IST_EINH
+  STAT_KTEST_DKP_IST_WERT
+  STAT_KTEST_DREHZAHL_EINH
+  STAT_KTEST_DREHZAHL_WERT
+  STAT_KTEST_HFM_EINH
+  STAT_KTEST_HFM_WERT
+  STAT_KTEST_LL_STELLER_EINH
+  STAT_KTEST_LL_STELLER_WERT
+  STAT_KTEST_NW_ISTLAGE_AUSLASS_EINH
+  STAT_KTEST_NW_ISTLAGE_AUSLASS_WERT
+  STAT_KTEST_NW_ISTLAGE_EINLASS_EINH
+  STAT_KTEST_NW_ISTLAGE_EINLASS_WERT
+  STAT_KTEST_NW_REFLAGE_AUSLASS_EINH
+  STAT_KTEST_NW_REFLAGE_AUSLASS_WERT
+  STAT_KTEST_NW_REFLAGE_EINLASS_EINH
+  STAT_KTEST_NW_REFLAGE_EINLASS_WERT
+  STAT_KTEST_NW_SOLLAGE_AUSLASS_EINH
+  STAT_KTEST_NW_SOLLAGE_AUSLASS_WERT
+  STAT_KTEST_NW_SOLLAGE_EINLASS_EINH
+  STAT_KTEST_NW_SOLLAGE_EINLASS_WERT
+  STAT_KTEST_OEL_TEMP_EINH
+  STAT_KTEST_OEL_TEMP_WERT
+  STAT_KTEST_PWG_IST_EINH
+  STAT_KTEST_PWG_IST_WERT
+  STAT_KUEHLW_AUSL_TEMPERATUR_EINH
+  STAT_KUEHLW_AUSL_TEMPERATUR_MWB_EINH
+  STAT_KUEHLW_AUSL_TEMPERATUR_MWB_WERT
+  STAT_KUEHLW_AUSL_TEMPERATUR_WERT
+  STAT_KUP_EIN
+  STAT_LAMBDAREG1
+  STAT_LAMBDAREG2
+  STAT_LAMBDAREGELUNG_2_EIN
+  STAT_LAMBDAREGELUNG_EIN
+  STAT_LAMBDASHZ_UB
+  STAT_LAMBDASONDENHEIZUNG_NK_EIN
+  STAT_LAMBDASONDENHEIZUNG_VHP1_EIN
+  STAT_LAMBDASONDENHEIZUNG_VHP2_EIN
+  STAT_LAMBDASONDENHEIZUNG_VK_EIN
+  STAT_LAMBDAS_UB
+  STAT_LAMBDA_ADD_1_EINH
+  STAT_LAMBDA_ADD_1_WERT
+  STAT_LAMBDA_ADD_2_EINH
+  STAT_LAMBDA_ADD_2_WERT
+  STAT_LAMBDA_INTEGRATOR_1_EINH
+  STAT_LAMBDA_INTEGRATOR_1_WERT
+  STAT_LAMBDA_INTEGRATOR_2_EINH
+  STAT_LAMBDA_INTEGRATOR_2_WERT
+  STAT_LAMBDA_MUL_1_EINH
+  STAT_LAMBDA_MUL_1_WERT
+  STAT_LAMBDA_MUL_2_EINH
+  STAT_LAMBDA_MUL_2_WERT
+  STAT_LAST_EINH
+  STAT_LAST_WERT
+  STAT_LDP
+  STAT_LDP_FUNC_EIN
+  STAT_LL
+  STAT_LL_ADAPTION_EINH
+  STAT_LL_ADAPTION_WERT
+  STAT_LL_EIN
+  STAT_LL_FS_ADAPTION_EINH
+  STAT_LL_FS_ADAPTION_WERT
+  STAT_LL_INTEGRATOR_EINH
+  STAT_LL_INTEGRATOR_WERT
+  STAT_LL_KK_ADAPTION_EINH
+  STAT_LL_KK_ADAPTION_WERT
+  STAT_LL_STELLER_TV_EINH
+  STAT_LL_STELLER_TV_WERT
+  STAT_LMM_MASSE_EINH
+  STAT_LMM_MASSE_WERT
+  STAT_LMM_SPANNUNG_EINH
+  STAT_LMM_SPANNUNG_WERT
+  STAT_LSH_NK_B
+  STAT_LSH_VHP1
+  STAT_LSH_VHP2
+  STAT_LSH_VK_B
+  STAT_LS_NKAT_HEIZUNG_CURRENT_1_EINH
+  STAT_LS_NKAT_HEIZUNG_CURRENT_1_WERT
+  STAT_LS_NKAT_HEIZUNG_CURRENT_2_EINH
+  STAT_LS_NKAT_HEIZUNG_CURRENT_2_WERT
+  STAT_LS_NKAT_HEIZUNG_STROM_1_EINH
+  STAT_LS_NKAT_HEIZUNG_STROM_1_WERT
+  STAT_LS_NKAT_HEIZUNG_STROM_2_EINH
+  STAT_LS_NKAT_HEIZUNG_STROM_2_WERT
+  STAT_LS_NKAT_HEIZUNG_TV_1_EINH
+  STAT_LS_NKAT_HEIZUNG_TV_1_WERT
+  STAT_LS_NKAT_HEIZUNG_TV_2_EINH
+  STAT_LS_NKAT_HEIZUNG_TV_2_WERT
+  STAT_LS_NKAT_SIGNAL_1_EINH
+  STAT_LS_NKAT_SIGNAL_1_WERT
+  STAT_LS_NKAT_SIGNAL_2_EINH
+  STAT_LS_NKAT_SIGNAL_2_WERT
+  STAT_LS_VKAT_HEIZUNG_CURRENT_1_EINH
+  STAT_LS_VKAT_HEIZUNG_CURRENT_1_WERT
+  STAT_LS_VKAT_HEIZUNG_CURRENT_2_EINH
+  STAT_LS_VKAT_HEIZUNG_CURRENT_2_WERT
+  STAT_LS_VKAT_HEIZUNG_STROM_1_EINH
+  STAT_LS_VKAT_HEIZUNG_STROM_1_WERT
+  STAT_LS_VKAT_HEIZUNG_STROM_2_EINH
+  STAT_LS_VKAT_HEIZUNG_STROM_2_WERT
+  STAT_LS_VKAT_HEIZUNG_TV_1_EINH
+  STAT_LS_VKAT_HEIZUNG_TV_1_WERT
+  STAT_LS_VKAT_HEIZUNG_TV_2_EINH
+  STAT_LS_VKAT_HEIZUNG_TV_2_WERT
+  STAT_LS_VKAT_SIGNAL_1_EINH
+  STAT_LS_VKAT_SIGNAL_1_WERT
+  STAT_LS_VKAT_SIGNAL_2_EINH
+  STAT_LS_VKAT_SIGNAL_2_WERT
+  STAT_L_SONDE_2_EINH
+  STAT_L_SONDE_2_H_EINH
+  STAT_L_SONDE_2_H_WERT
+  STAT_L_SONDE_2_WERT
+  STAT_L_SONDE_EINH
+  STAT_L_SONDE_H_EINH
+  STAT_L_SONDE_H_WERT
+  STAT_L_SONDE_WERT
+  STAT_MDK1_POTI_ADAPTION_EINH
+  STAT_MDK1_POTI_ADAPTION_WERT
+  STAT_MDK1_WINKEL_EINH
+  STAT_MDK1_WINKEL_WERT
+  STAT_MDK2_POTI_ADAPTION_EINH
+  STAT_MDK2_POTI_ADAPTION_WERT
+  STAT_MDK2_WINKEL_EINH
+  STAT_MDK2_WINKEL_WERT
+  STAT_MDK_POTI_SPANNUNG_1_WERT
+  STAT_MDK_POTI_SPANNUNG_2_WERT
+  STAT_MDK_POTI_SPANNUNG_EINH
+  STAT_MIL
+  STAT_MOTORDREHZAHL_EINH
+  STAT_MOTORDREHZAHL_WERT
+  STAT_MOTORTEMPERATUR_EINH
+  STAT_MOTORTEMPERATUR_MWB_EINH
+  STAT_MOTORTEMPERATUR_MWB_WERT
+  STAT_MOTORTEMPERATUR_WERT
+  STAT_MUL_2_EINH
+  STAT_MUL_2_WERT
+  STAT_MUL_EINH
+  STAT_MUL_WERT
+  STAT_OEL_TEMPERATUR_EINH
+  STAT_OEL_TEMPERATUR_MWB_EINH
+  STAT_OEL_TEMPERATUR_MWB_WERT
+  STAT_OEL_TEMPERATUR_WERT
+  STAT_PWG1_POTI_ADAPTION_EINH
+  STAT_PWG1_POTI_ADAPTION_WERT
+  STAT_PWG1_WINKEL_EINH
+  STAT_PWG1_WINKEL_WERT
+  STAT_PWG2_POTI_ADAPTION_EINH
+  STAT_PWG2_POTI_ADAPTION_WERT
+  STAT_PWG2_WINKEL_EINH
+  STAT_PWG2_WINKEL_WERT
+  STAT_PWG_POTI_ROHWERT1
+  STAT_PWG_POTI_ROHWERT2
+  STAT_PWG_POTI_SPANNUNG_1_WERT
+  STAT_PWG_POTI_SPANNUNG_2_WERT
+  STAT_PWG_POTI_SPANNUNG_EINH
+  STAT_PWG_WINKEL_EINH
+  STAT_PWG_WINKEL_WERT
+  STAT_RDY_KKV
+  STAT_RDY_LS
+  STAT_RDY_LSH
+  STAT_RDY_SLS
+  STAT_RDY_TES
+  STAT_REEDSWITCH
+  STAT_REEDSWITCH_EIN
+  STAT_RLV
+  STAT_RLV_EIN
+  STAT_ROHWERT1
+  STAT_ROHWERT2
+  STAT_RUHE
+  STAT_R_EKP
+  STAT_R_KO
+  STAT_SBBHK2_EIN
+  STAT_SBBHK_EIN
+  STAT_SBBVK2_EIN
+  STAT_SBBVK_EIN
+  STAT_SCHUB
+  STAT_SCHUBAB_EIN
+  STAT_SCHUB_AB
+  STAT_SCHUB_EIN
+  STAT_SEED_KEY
+  STAT_SE_LU_DIA
+  STAT_SLP
+  STAT_SLP_EIN
+  STAT_SLV
+  STAT_SLV_EIN
+  STAT_SSP
+  STAT_SSP_EIN
+  STAT_START
+  STAT_START_EIN
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL1_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL2_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL3_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL4_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL5_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL6_WERT
+  STAT_S_AC
+  STAT_S_BLS
+  STAT_S_BLTS
+  STAT_S_FGR
+  STAT_S_KO
+  STAT_S_KUP
+  STAT_TA_LE_DIA
+  STAT_TEMPOMAT_AUS_EIN
+  STAT_TEMPOMAT_BESCHL_EIN
+  STAT_TEMPOMAT_HARTAUS_EIN
+  STAT_TEMPOMAT_RUHE_EIN
+  STAT_TEMPOMAT_TIPDOWN_EIN
+  STAT_TEMPOMAT_TIPUP_EIN
+  STAT_TEMPOMAT_VERZ_EIN
+  STAT_TEMPOMAT_WIEDERAUF_EIN
+  STAT_TEV
+  STAT_TEV_EIN
+  STAT_TL
+  STAT_TL_EIN
+  STAT_TMOT
+  STAT_TMOT_STAT_EIN
+  STAT_T_DOWN
+  STAT_T_UP
+  STAT_UBATT_EINH
+  STAT_UBATT_WERT
+  STAT_UBW_AUS
+  STAT_UBW_KKV
+  STAT_UBW_KOMP
+  STAT_UBW_KVS
+  STAT_UBW_LS
+  STAT_UBW_LSH
+  STAT_UBW_SLS
+  STAT_UBW_TES
+  STAT_UB_KAT
+  STAT_UB_KOMP
+  STAT_UB_LAMBDAS
+  STAT_UB_LAMBDASHZ
+  STAT_UB_SE_LU
+  STAT_UB_TANK
+  STAT_UB_TA_LE
+  STAT_UB_VER_AUS
+  STAT_VANOS_AKTIV_EIN
+  STAT_VANOS_BEREIT_EIN
+  STAT_VANOS_NW_BESTROMUNGSZEIT_ADAPT_AUSLASS_WERT
+  STAT_VANOS_NW_BESTROMUNGSZEIT_ADAPT_EINH
+  STAT_VANOS_NW_BESTROMUNGSZEIT_ADAPT_EINLASS_WERT
+  STAT_VANOS_NW_FLANKENADAPTION_AUSLASS_WERT
+  STAT_VANOS_NW_FLANKENADAPTION_EINH
+  STAT_VANOS_NW_FLANKENADAPTION_EINLASS_WERT
+  STAT_VANOS_NW_HALTE_TV_ADAPT_AUSLASS_WERT
+  STAT_VANOS_NW_HALTE_TV_ADAPT_EINH
+  STAT_VANOS_NW_HALTE_TV_ADAPT_EINLASS_WERT
+  STAT_VANOS_NW_LAGE_AUSLASS_EINH
+  STAT_VANOS_NW_LAGE_AUSLASS_IST_WERT
+  STAT_VANOS_NW_LAGE_AUSLASS_REF_WERT
+  STAT_VANOS_NW_LAGE_AUSLASS_SOLL_WERT
+  STAT_VANOS_NW_LAGE_EINLASS_EINH
+  STAT_VANOS_NW_LAGE_EINLASS_IST_WERT
+  STAT_VANOS_NW_LAGE_EINLASS_REF_WERT
+  STAT_VANOS_NW_LAGE_EINLASS_SOLL_WERT
+  STAT_VANOS_NW_MV_TEMP_MODEL_EINH
+  STAT_VANOS_NW_MV_TEMP_MODEL_WERT
+  STAT_VANOS_PASSIV_EIN
+  STAT_VAN_AK
+  STAT_VAN_BR
+  STAT_VAN_PA
+  STAT_VERSTELLZEIT_MESS_VANOS_A_EINH
+  STAT_VERSTELLZEIT_MESS_VANOS_A_FR_WERT
+  STAT_VERSTELLZEIT_MESS_VANOS_A_SP_WERT
+  STAT_VERSTELLZEIT_MESS_VANOS_A_STAT
+  STAT_VERSTELLZEIT_MESS_VANOS_E_EINH
+  STAT_VERSTELLZEIT_MESS_VANOS_E_FR_WERT
+  STAT_VERSTELLZEIT_MESS_VANOS_E_SP_WERT
+  STAT_VERSTELLZEIT_MESS_VANOS_E_STAT
+  STAT_VERZ
+  STAT_VL
+  STAT_VL_EIN
+  STAT_WIDERAUF
+  STAT_ZUENDWINKEL_EINH
+  STAT_ZUENDWINKEL_WERT
+  STEHT
+  STEREO
+  STEUERN_ABGASKLAPPE
+  STEUERN_DISA
+  STEUERN_DK_WINKEL
+  STEUERN_EKP
+  STEUERN_EV_1
+  STEUERN_EV_1_AUS
+  STEUERN_EV_2
+  STEUERN_EV_2_AUS
+  STEUERN_EV_3
+  STEUERN_EV_3_AUS
+  STEUERN_EV_4
+  STEUERN_EV_4_AUS
+  STEUERN_EV_5
+  STEUERN_EV_5_AUS
+  STEUERN_EV_6
+  STEUERN_EV_6_AUS
+  STEUERN_EV_SELEKTIV_AUSBLENDEN
+  STEUERN_E_LUEFTER
+  STEUERN_KF_THERMOSTAT
+  STEUERN_KO
+  STEUERN_KTEST_LL_STELLER
+  STEUERN_KTEST_MDK
+  STEUERN_LDP_AAP_VENTIL
+  STEUERN_LL_DREHZAHL_VERSTELLEN
+  STEUERN_LL_STELLER
+  STEUERN_LS_HEIZUNG
+  STEUERN_LS_HEIZUNG_D40
+  STEUERN_MIL
+  STEUERN_R_LOSSES_VENTIL
+  STEUERN_SAUGSTRAHLPUMPE
+  STEUERN_SEK_PUMPE
+  STEUERN_SEK_VENTIL
+  STEUERN_SYNC_MODE
+  STEUERN_SYNC_MODE_STATUS
+  STEUERN_SYNC_MODE_TEXT
+  STEUERN_TEMP_ANZEIGE_KOMBI
+  STEUERN_TESTPLATZ
+  STEUERN_TEV
+  STEUERN_VANOS_A_DICHTHEIT
+  STEUERN_VANOS_A_SOLLWERT
+  STEUERN_VANOS_A_VENTIL
+  STEUERN_VANOS_A_VERSTELLZEIT
+  STEUERN_VANOS_E_DICHTHEIT
+  STEUERN_VANOS_E_SOLLWERT
+  STEUERN_VANOS_E_VENTIL
+  STEUERN_VANOS_E_VERSTELLZEIT
+  STOPPEN
+  STOP_SYSTEMCHECK_LAUFUNRUHE
+  STOP_SYSTEMCHECK_SEK_LUFT
+  STOP_SYSTEMCHECK_SONDENHEIZUNG
+  STOP_SYSTEMCHECK_TANK_LECK
+  STOP_SYSTEMCHECK_TEV_FUNC
+  STRING
+  SWITCH
+  TAST
+  TASTVERHAELTNIS
+  TELEGRAM
+  TEMPERATUR
+  TIME
+  TIMEOUT
+  TMOT
+  TMPREAL
+  UEBER
+  UEBERGEBEN
+  UEBERSCHRITTEN
+  UEBRIGER
+  UMGERECHNET
+  UMWELT
+  UNGUELTIGE
+  UNPLAUSIBEL
+  UNSIGNED
+  UNTERE
+  UNTERSCHRITTEN
+  UNTERSTUETZT
+  UNZULAESSIGE
+  UWF_A
+  UWF_B
+  UWNR
+  UWTEXT
+  UW_1
+  UW_2
+  UW_3
+  UW_4
+  UW_EINH
+  VALUE
+  VERB
+  VERSTANDEN
+  VERSTELLEN
+  VERSTOPFTE
+  VORHANDEN
+  WENN
+  WERDEN
+  WERT
+  WICHTIGE
+  W_MDK1
+  W_MDK2
+  W_PWG1
+  W_PWG2
+  XXXX
+  ZEIT
+  ZELLE
+  ZUSAMMEN
+  ZUVIEL
+  ZWISCHEN
+  Z_ZAHL
+
+============================================================
+OTHER TEXT (comments, units, tables)
+============================================================
+  0 aif
+  0 anzahl
+  0 bETRIEBSWmATRIX
+  0 config
+  0 kombi
+  0 oder 255
+  0 stat
+  0 status
+  0 wenn job nicht erfolgreich
+  0-255 bzw. 0x00-0xFF
+  0x00 AKL
+  0x00 MIL Aus
+  0xFD56
+  0xFF AKL
+  0xFF MIL
+  0xc49c
+  0xc49e
+  0xc4a0
+  0xc4a2
+  0xc4a4
+  0xc4a6
+  0xe38f
+  0xe7de
+  0xe7e0
+  0xe7e2
+  0xe7e4
+  0xe7e6
+  0xe7e8
+  0xe7ea
+  0xe7f0
+  0xe7f2
+  0xe7f4
+  0xe7f6
+  0xe7fc
+  0xe7fe
+  1 aif
+  1 stat
+  1 status
+  1 wenn job erfolgreich
+  1/min
+  1xxx xxxx
+  2 aklappe
+  2 stat
+  2 status
+  3 eluefter
+  3 stat
+  3 status
+  4 abgas
+  4 bmw
+  4 stat
+  4 status
+  5 Fehlerbyte
+  5 aif
+  5 fehler
+  5 mm Leck TE-System
+  5 stat
+  512-1792 U/min
+  6   betriebswtab
+  6 stat
+  6 status
+  7 aif
+  7 stat
+  7 status
+  7 steuern
+  8 speicher
+  8 stat
+  8 status
+  9  ident
+  9 error
+  9 stat
+  9 steuern
+  AAV oeffnen
+  AB                                                        s
+  ADAPT linram
+  ADC Kanal Klopfsensor 1 Spannung Wert
+  ADC Kanal Klopfsensor 2 Spannung Wert
+  ADC Spannung Klopfsensor 1
+  ADC Spannung Klopfsensor 2
+  AKTUELL                                                 s
+  ALT                                                     s
+  ANZAHL Zylinder
+  ASC Eingriff 0
+  ASC vorhanden 1
+  Abgasklappe aktiv  0
+  Abgasklappe ansteuern
+  Abgasklappe vorhanden 1
+  Abgasvariante 0
+  Abweichung fett
+  Abweichung mager
+  Adaption Drosselklappenpotentiometer auslesen
+  Adaption Gemisch Bank 1 additiv auslesen
+  Adaption Gemisch Bank 2 additiv auslesen
+  Adaption Gemisch multiplikativ Bank 1 auslesen
+  Adaption Gemisch multiplikativ Bank 2 auslesen
+  Adaption Koppelfederpunkt
+  Adaptionen loeschen
+  Adaptionen selektiv loeschen
+  Adaptionswert ausserhalb der Toleranz
+  Aenderungsindex
+  Aktuelle Laufzeit
+  Aktuellen Abgleichwert
+  Aktuellen Abgleichwert umgerechnet
+  Anforderung Klimabereitschaft 0
+  Anforderung durch Klimaanlage
+  Ansauglufttemp
+  Ansauglufttemperatur auslesen
+  Ansteuertastverhaeltnis MDK
+  Ansteuerung  Magnetventil Tankentlueftung
+  Ansteuerung Einspritzventil Zylinder 1
+  Ansteuerung Einspritzventil Zylinder 2
+  Ansteuerung Einspritzventil Zylinder 3
+  Ansteuerung Einspritzventil Zylinder 4
+  Ansteuerung Einspritzventil Zylinder 5
+  Ansteuerung Einspritzventil Zylinder 6
+  Ansteuerung Elektroluefter
+  Ansteuerung Kennfeldkuehlung
+  Ansteuerung Klimakompressor
+  Ansteuerung Lambdasondenheizung nach KAT Bank 1
+  Ansteuerung Lambdasondenheizung nach KAT Bank 2
+  Ansteuerung Lambdasondenheizung vor KAT Bank 1
+  Ansteuerung Lambdasondenheizung vor KAT Bank 2
+  Ansteuerung Leerlaufsteller / oeffnende Spule
+  Ansteuerung Leerlaufsteller / schliessende Spule
+  Ansteuerung Magnetventil Abgasklappe
+  Ansteuerung Magnetventil Kraftstoffkreislaufumschaltung
+  Ansteuerung Magnetventil Saugrohr
+  Ansteuerung Magnetventil Saugstrahlpumpe
+  Ansteuerung Magnetventil Sekundaerluft
+  Ansteuerung Magnetventil Tank-Leck-Diagnose-Pumpe
+  Ansteuerung Motordrosselklappe
+  Ansteuerung Relais Kraftstoffpumpe
+  Ansteuerung Relais Sekundaerluftpumpe
+  Ansteuerung VANOS-Magnetventil Auslass
+  Ansteuerung VANOS-Magnetventil Einlass
+  Ansteuerung Ventil  VANOS-Auslass
+  Ansteuerung Ventil  VANOS-Einlass
+  Ansteuerung Zuendung Zylinder 1
+  Ansteuerung Zuendung Zylinder 2
+  Ansteuerung Zuendung Zylinder 3
+  Ansteuerung Zuendung Zylinder 4
+  Ansteuerung Zuendung Zylinder 5
+  Ansteuerung Zuendung Zylinder 6
+  Anz NWA Flanken H/L ausserhalb Diagfenster
+  Anz NWA Flanken L/H ausserhalb Diagfenster
+  Anz NWE Flanken H/L ausserhalb Diagfenster
+  Anz NWE Flanken L/H ausserhalb Diagfenster
+  Anz Neusysnchronisation n. KW Fehler
+  Anz durchgefuerte Starts
+  Anz erkannte Spike auf NWA
+  Anz erkannte Spike auf NWE
+  Anz fehlende KW Zaehne
+  Anz fehlende NWA Flanken
+  Anz fehlende NWE Flanken
+  Anz ungueltige KW Zaehne
+  Anz zuviel erkannte KW Zaehne
+  Anzahl Bank 1 mager
+  Anzahl Bank 2 mager
+  Anzahl Diagnose
+  Anzahl Programmiervorgaenge
+  Anzahl Tastverhaeltnis
+  Anzahl der Fehlerarten des SG
+  Anzahl der Umweltbedingungen des einzelnen Fehlers
+  Anzahl der Umweltsaetze
+  Anzahl der auszulesenden BYTES
+  Anzahl der gespeicherten Fehler
+  Anzahl von MIL Fehlern
+  Aus / 1
+  Auslesen  AUSlassvanos Ist-
+  Auslesen  Einlassvanos Ist-
+  Auslesen  VANOS Nockenwellen-Bestromungszeit
+  Auslesen  VANOS Nockenwellen-Flankenadaption
+  Auslesen  VANOS Nockenwellen-Halte-TV
+  Auslesen Luftmasse kg/h
+  Auslesen VANOS Nockenwellen Magnetventil Temperaturmodel
+  Auslesen der Abgasvariante
+  Auslesen der Drehzahlstufe E-Luefter
+  Auslesen der Einspritzzeit pro Umdrehung
+  Auslesen des Anwender-Info-Feldes
+  Auslesen des Fehlerspeichers
+  Auslesen des Leerlaufintegrators
+  Auslesen des Pruefstempels
+  Auslesen des QUICK Fehlerspeichers
+  Auswahlbyte 1
+  Auswahlbyte 2
+  BLS defekt oder BTS klemmt auf 1
+  BMW TI-433 Schiefer
+  BMW TP-421 Weber
+  BMW-Hardwarenummer
+  BMW-Teilenummer
+  BTS defekt
+  BYTE                                                     s
+  Batteriespannung
+  Batteriespannung auslesen
+  Behoerdennummer
+  Beliebige RAM - Zellen auslesen
+  Beschleunigungsanreicherung 0
+  Beschreiben des Pruefstempels
+  Betriebsbereit
+  Betriebsstundenzaehler beim letzten Loeschen
+  Betriebsstundenzahler aktuell
+  Betriebstundenzaehler  des einzelnen Fehlers als Wert
+  BetriebswMatrix
+  BetriebswTab
+  Bosch
+  Bremslichtschalter / Bremslichttestschalter unplausibel
+  Bremslichtschalter defekt
+  Bus-Index
+  Byte 6
+  Byte 7
+  Byte 8
+  Byte 9
+  Bytemaske Sonde 0x01
+  CAN 0
+  CAN bus-off
+  CARB-Fehler
+  CO-Abgleich lesen
+  CO-Drehzahl  verstellen
+  CO-Drehzahl Abgleich programmieren
+  Codier - Checksumme abfragen
+  Codier-Index
+  DATA                                                   s
+  DATA A
+  DATA B
+  DATA C
+  DATA D
+  DISA Aus
+  DISA Ein
+  DKP-Istwert auslesen
+  DME bereit fuer Empfang Startwert
+  Daten in Hex-Format
+  Default
+  Default Ein
+  Default Init-Job
+  Diagnose beenden
+  Diagnose-Index
+  Dichtheitsmessung  Nockenwelle Auslass
+  Dichtheitsmessung  Nockenwelle Einlass
+  Disa ansteuern
+  Disa-Ansteuerung 0
+  Drehzahl
+  Drehzahl obere Grenze
+  Drehzahl-Abgleich nicht in Ordnung
+  Drehzahlfehler vorhanden
+  Drehzahlueberwachung nicht plausibel EWS
+  Drosselklappen-Geber Potentiometer 1/2
+  Drosselklappenadaption Nullpunkt MDK 1
+  Drosselklappenadaption Nullpunkt MDK 2
+  Drosselklappengeber MDK 1 Poti
+  Drosselklappengeber MDK 2 Poti
+  Drosselklappenwinkel
+  Drosselklappenwinkel MDK 1
+  Drosselklappenwinkel MDK 2
+  Drosselklappenwinkel auslesen
+  Durchsatz Sekundaerluftsystem zu gering Bank 1
+  Durchsatz Sekundaerluftsystem zu gering Bank 2
+  E-Luefter verstellen
+  E-Luefter vorhanden 1
+  EGS Momentenreduzierung 0
+  EGS vorhanden 1
+  EKP Relais angesteuert 0
+  EKP-Relais ansteuern
+  EML M70
+  EML M73
+  EV  1 ansteuern
+  EV  2 ansteuern
+  EV  5 ansteuern
+  EV  6 ansteuern
+  EV 1 ausschalten
+  EV 2 ausschalten
+  EV 3 ansteuern
+  EV 3 ausschalten
+  EV 4 ansteuern
+  EV 4 ausschalten
+  EV 5 ausschalten
+  EV selektiv ausblenden
+  EWS und DME passen nicht zusammen
+  EWS-Drehzahl
+  Einheit
+  Einheit Adaption DKP
+  Einheit Adaption Gemisch additiv
+  Einheit Adaption Gemisch multiplikativ
+  Einheit Ansauglufttemperatur
+  Einheit Batteriespannung
+  Einheit DK-Winkel
+  Einheit Einspritzzeit
+  Einheit Geschwindigkeit
+  Einheit Grad C
+  Einheit KR_ADAP
+  Einheit Kuehlwasserauslasstemperatur
+  Einheit Lambdaregelfaktor
+  Einheit Last
+  Einheit Leerlaufintegrator
+  Einheit Masse Luft
+  Einheit Motordrehzahl
+  Einheit Motortemperatur
+  Einheit Oeltemperatur
+  Einheit PWG-Winkel
+  Einheit Tastverhaeltnis Ansteuerung  LL-Steller
+  Einheit Tastverhaeltnis Ansteuerung Lambdasondenheizung
+  Einheit V
+  Einheit Zuendwinkel
+  Einheit inc
+  Einzelne  Diagnosefunktionen beenden
+  Ergebnis
+  Ergebnis Adaption DKP
+  Ergebnis Adaption Gemisch additiv
+  Ergebnis Adaption Gemisch multiplikativ
+  Ergebnis Ansauglufttemperatur
+  Ergebnis Auslass
+  Ergebnis Batteriespannung
+  Ergebnis Drosselklappenwinkel
+  Ergebnis Einlass
+  Ergebnis Einspritzzeit
+  Ergebnis Gaspedal 2
+  Ergebnis Gaspedal Poti 1
+  Ergebnis Geschwindigkeit
+  Ergebnis Istwert
+  Ergebnis KR-Adaption
+  Ergebnis Klopfsensor Zyl. 1 MW
+  Ergebnis Klopfsensor Zyl. 4 MW
+  Ergebnis Kuehlwasserauslasstemperatur
+  Ergebnis Lambdaregelfaktor
+  Ergebnis Lambdasondenheizung  VKAT 1
+  Ergebnis Lambdasondenheizung  VKAT 2
+  Ergebnis Last
+  Ergebnis Lastsignal SPG
+  Ergebnis Leerlaufintegrator
+  Ergebnis Masse Luft
+  Ergebnis Motordrehzahl
+  Ergebnis Motortemperatur
+  Ergebnis Oeltemperatur
+  Ergebnis PWG-Winkel
+  Ergebnis Referenzwert
+  Ergebnis Sollwert
+  Ergebnis Spannung MDK 1
+  Ergebnis Spannung PWG 1
+  Ergebnis Spannung PWG 2
+  Ergebnis Tastverhaeltnis Ansteuerung  LL-Steller
+  Ergebnis Tastverhaeltnis Ansteuerung Lambdasondenheizung
+  Ergebnis Zuendwinkel
+  ErgebnisWert
+  Es muessen immer alle drei Argumente im Bereich
+  FArtMatrix
+  FArtTexte
+  FEHLER                                                     s
+  FGR Bereitschaft
+  FOrtMatrix
+  FOrtTexte
+  FUmweltTexte
+  Fahrerwunsch
+  Fahrerwunsch unplausibel
+  Fahrerwunsch-Geber 1 Adaption
+  Fahrerwunsch-Geber 2 Adaption
+  Fahrerwunschgeber PWG 1 Poti
+  Fahrerwunschgeber PWG 2 Poti
+  Fahrerwunschgeberadaption Nullpunkt PWG 1
+  Fahrerwunschgeberadaption Nullpunkt PWG 2
+  Fahrgestellnummer
+  Fahrstufe
+  Fehler Zuendstrommessung an mehr als 2 Zylindern
+  Fehler momentan nicht vorhanden
+  Fehler momentan vorhanden
+  Fehler nach Entprellung gespeichert
+  Fehlerart 1 Index
+  Fehlerart 1 Text
+  Fehlerart 2 Index
+  Fehlerart 2 Text
+  Fehlerart 3 Index
+  Fehlerart 3 Text
+  Fehlerart 4 Index
+  Fehlerart 4 Text
+  Fehlerart 5 Index
+  Fehlerart 5 Text
+  Fehlerart 6 Index
+  Fehlerart 6 Text
+  Fehlerart 7 Index
+  Fehlerart 7 Text
+  Fehlerart 8  Text
+  Fehlerart 8 Index
+  Fehlerartbyte als Rohwert ausgeben
+  Fehlerbit H-Bruecke gesetzt
+  Fehlercode des SG als Index
+  Fehlercode des SG als Text
+  Fehlerlampe EML 0
+  Fehlerlampe MIL 0
+  Fehlerlampe MIL ansteuern
+  Fehlerlogistikzaehler
+  Feinleck 0
+  Fertigungsdatum
+  Flags
+  Freischaltung fuer SG-Befundung ansteuern
+  Funkenbrenndauer
+  Funkenbrenndauer zu klein
+  Funktionalckeck TEV nicht in Ordnung
+  Funktionspruefung Tankentlueftung
+  Funktionstest Tankentlueftung n. i. O
+  GRad DK
+  Gangwahl
+  Geberrad_adapt
+  Geberradadaption
+  Geraeuschwert
+  Geraeuschwert zu niedrig
+  Geschwindigkeit
+  Geschwindigkeit auslesen
+  Grad C
+  Grad DK
+  Grad KW
+  Grad PWG
+  Grosses Leck TE-System
+  H  AIF
+  H  ANTWORT
+  H  ERG
+  H  pruefstempel
+  Haendlernummer
+  Haeufigkeit des einzelnen Fehlers
+  Heizleistung Lambdasonde Nach-Kat Bank 1
+  Heizleistung Lambdasonde Nach-Kat Bank 2
+  Heizleistung Lambdasonde Vor-Kat  Bank 1
+  Heizleistung Lambdasonde Vor-Kat  Bank 2
+  Herstelldatum Jahr
+  Herstelldatum KW
+  INSTR2-Botschaft
+  INSTR3-Botschaft
+  Ident und AIF zusammen lesen
+  Ident-Daten fuer DME
+  Identifikation EWS-Schnittstelle
+  In der DME ist bereits ein Startwert gespeichert
+  In der DME ist noch kein Startwert gespeichert
+  Information SGBD
+  Integralanteil Lageregler MDK
+  Ist ein AIF vorhanden
+  Istlage Auslassnockenwelle
+  Istlage Einlassnockenwelle
+  Istwert Drosselklappe
+  Istwert Fahrerwunsch PWG 1
+  Istwert Fahrerwunsch PWG 2
+  JOB_STATUS -
+  JobResult
+  KAT vorhanden 1
+  KAT-V
+  KAT-Wirkungsgrad zu klein
+  KAT-schaedigend
+  KEINE ANSTEUERUNG DA ANSTEUERBEDINGUNG NICHT ERFUELLT
+  KEINE ANSTEUERUNG DA TASTVERHAELTNIS UNGUELTIG
+  KR_Aadaption auslesen
+  KW-Segmentadaption am Anschlag
+  Kalttest
+  Katalysatorueberwachung
+  Katalysatorwirkungsgrad  Bank 1
+  Katalysatorwirkungsgrad  Bank 2
+  Katalysatorwirkungsgrad zu klein
+  Katdiagnosewert Bank 1
+  Katdiagnosewert Bank 2
+  Katheizen aktiv 0
+  Kein EML verb
+  Kennfeldthermostat verstellen
+  Kleines Leck TE-System
+  Klima-Anforderung 0
+  Klimaanlage. vorhanden 1
+  Klimakompressor Relais angesteuert 0
+  Klimakompressorrelais ansteuern
+  Klopfregler Verstellgeschwindigkeit
+  Kombi vorhanden 1
+  Kontrolleinheit hat Fehler erkannt
+  Kontrolleinheit hat abgeschaltet
+  Koppelfederbruch
+  Kraftstoffsystem grosses Leck erkannt
+  Kraftstoffsystem kleines Leck erkannt
+  Kuehlw_ausl_temperatur ueber ADC-Kanal lesen
+  Kuehlwasser max Plausibilitaet
+  Kuehlwasserauslasstemperatur auslesen
+  Kupplungsschalter
+  Kupplungsschalter defekt
+  Kurbelwelle Zahnfehler
+  Kurbelwellen-Segmentadaption am Anschlag
+  Kurbelwellen-Zahnfehler
+  Kurzschluss Signalleitung ZSR gegen U-Batt.
+  Kurzschluss Signalleitung gegen U-Batt
+  Kurzschluss Signalleitung nach UB
+  Kurzschluss gegen Masse
+  Kurzschluss gegen Masse oder Leitungsunterbrechung
+  Kurzschluss gegen U-Batt.
+  Kurzschluss gegen U-Batt. oder Leitungsunterbrechung
+  Kurzschluss gegen U-Batt. oder Potiversorgung
+  LDP vorhanden 1
+  LDP-Ventil
+  LESEN                                               s
+  LL-Abgleich lesen
+  LL-Adaption mit FS auslesen
+  LL-Adaption mit KK auslesen
+  LL-Adaption ohne FS auslesen
+  LL-Drehzahl  verstellen
+  LL-Drehzahl Abgleich programmieren
+  LL-Drehzahl Abweichung
+  LL-Drehzahl verstellen
+  LL-Steller ansteuern
+  LMM Spannungswert
+  LS Spannung NKAT Sonde 1
+  LS Spannung NKAT Sonde 2
+  Lambda-Sondenspannung Maximalwert
+  Lambda-Sondenspannung Minimalwert
+  Lambda-Sondenspannung Nachkatsonde Bank 1
+  Lambda-Sondenspannung Nachkatsonde Bank 2
+  Lambda-Sondenspannung Regelsonde Bank 1
+  Lambda-Sondenspannung Regelsonde Bank 2
+  Lambdaregelfaktor Bank 2 auslesen
+  Lambdaregelfrequenz Bank 1
+  Lambdaregelfrequenz Bank 2
+  Lambdaregelung  1 aktiv 0
+  Lambdaregelung  2 aktiv 0
+  Lambdaregelung Bank 1 Regelanschlag
+  Lambdaregelung Bank 2 Regelanschlag
+  Lambdaregler  BANK 1 auslesen
+  Lambdaregler Bank 1
+  Lambdaregler Bank 2
+  Lambdaregler am Anschlag fett
+  Lambdaregler am Anschlag mager
+  Lambdareglerabweichung Bank 1
+  Lambdareglerabweichung Bank 1 zu gross
+  Lambdareglerabweichung Bank 2
+  Lambdareglerabweichung Bank 2 zu gross
+  Lambdasondenheizung defekt
+  Lambdasondenheizung verstellen
+  Lambdasondenheizungsueberwachung
+  Lambdasondenspannung Nachkatsonde 1
+  Lambdasondenspannung Nachkatsonde 2
+  Lambdasondenspannung Sonde 1
+  Lambdasondenspannung Sonde 2
+  Lambdasondenueberwachung
+  Lambdatrimmregelung Bank 1 nach Kat
+  Lambdatrimmregelung Bank 1 vor Kat
+  Lambdatrimmregelung Bank 2 nach Kat
+  Lambdatrimmregelung Bank 2 vor Kat
+  Last mg/Hub auslesen
+  Laufunruhe lesen
+  Laufunruhemessung sonst 0
+  Leerlauf
+  Leerlauf 0
+  Leerlaufssteller
+  Leerlaufsteller ansteuern
+  Leerlaufsteller klemmt geschlossen
+  Leerlaufsteller klemmt offen
+  Leitungsbruch Masseleitung
+  Leitungsbruch Signalleitung
+  Leitungsunterbrechung
+  Leitungsunterbrechung bei Schubabschaltung
+  Lieferanten-Nummer
+  Loeschen des Fehlerspeichers
+  Luftmasse
+  Luftmasse auslesen
+  Luftmasse obere Grenze
+  Luftmasse untere Grenze
+  MASKIERT                                                  s
+  MD Plausibilitaet MDK / LM
+  MD Plausibilitaet PWG / LM
+  MDK 1 Potiadaptionswert
+  MDK 2 Potiadaptionswert
+  MDK DK-Winkel  verstellen
+  MDK Endstufenabschaltung nach Diagnosefehler
+  MDK Potentiometer 1 LL-Adaption fehlerhaft
+  MDK Potentiometer 2 LL-Adaption fehlerhaft
+  MDK ansteuern
+  MDK nicht abschaltbar
+  MDK schwergaengig oder klemmt
+  MDK-Tastverhaeltnis unplausibel bei Lageregelung aus
+  MDK-Tastverhaeltnis unplausibel bei Lageregelung ein
+  MIL vorhanden 1
+  MS 42.0 fuer M52 mit EWS 3
+  Manipulationsschutz EWS
+  Maximaler Adaptionswert ueberschritten
+  Meas KW
+  Messung Dichtheit VANOS-Auslass
+  Messung Dichtheit VANOS-Einlass
+  Minimaler Adaptionswert unterschritten
+  Mon Jan 15 19
+  Motor steht
+  Motorbetriebszustand
+  Motordrehzahl
+  Motordrehzahl auslesen
+  Motordrosselklappe MDK mechanischer Fehler
+  Motordrosselklappe Plausibilitaet Ansteuertastverhaeltnis
+  Motortemp
+  Motortemperatur Wert
+  Motortemperatur auslesen ueber MWB
+  Motortemperatur ueber ADC-Kanal lesen
+  Multifunktionslenkrad Plausibilitaet Signal
+  Multifunktionslenkrad Plausibilitaet Wipptaster
+  Multifunktionslenkrad Ueberwachung Schnittstelle
+  NKAT Sonde Signal nach SA unplausibel Bank 1
+  NKAT Sonde Signal nach SA unplausibel Bank 2
+  Name aller Autoren
+  Nein / 1
+  Neuer Verstellwert
+  Nockenwellenflankenadaption Auslass
+  Nockenwellenflankenadaption Einlass
+  Nockenwellenistlage Auslass auslesen
+  Nockenwellenistlage Einlass auslesen
+  Nockenwellenreferenz Auslass
+  Nockenwellenreferenz Einlass
+  Nockenwellenreferenzlage Auslass auslesen
+  Nockenwellenreferenzlage Einlass auslesen
+  Nockenwellenrohwert Auslass
+  Nockenwellenrohwert Einlass
+  Nockenwellensollage Auslass auslesen
+  Nockenwellensollage Einlass auslesen
+  OBD2-Fahrzeug
+  Oeltemperatur auslesen
+  Oeltemperatur ueber ADC-Kanal lesen
+  PM   H3
+  PWG 1 Potiadaptionswert
+  PWG 2 Potiadaptionswert
+  PWG-Istwert auslesen
+  PWG-Winkel auslesen
+  Parameter fuer MoTest 0
+  Parameter fuer MoTest 1
+  Parameter fuer MoTest Motorkennung
+  Pb    i8
+  Periodendauer
+  Periodendauer LDP
+  Plausibilitaet Fahrerwunsch-Geber / Drosselklappen-Geber
+  Plausibilitaet Kuehlmitteltemperatur
+  Plausibilitaet Leerlaufdrehzahl Leckluft
+  Plausibilitaet Signal Bremslichtschalter / Pedalwertgeber
+  Plausibilitaet System Motordrosselklappe
+  Plausibilitaet maximale Kuehlwassertemperatur
+  Plausibilitaetsfehler
+  Potentiometer Motordrosselklappe auslesen
+  Potispannung Pedalwertgeber auslesen
+  Produktionsnummer
+  Programmiergeraet Seriennummer
+  Programmierstatus
+  Pruefcode-Daten in Hex auslesen
+  Rechner  hat abgeschaltet
+  Reed-Switch nicht geschlossen
+  Reed-Switch oeffnet nicht
+  Reed-Switch schliesst nicht mehr
+  Reedswitch ein 0
+  Ref-lage
+  Referenzspannung  Spannungsregler 1 FW-Geber / DK-Geber 1
+  Referenzspannung  Spannungsregler 2 FW-Geber / DK-Geber 2
+  Regel-VANOS Endlage Auslass-Nockenwelle
+  Regel-VANOS Endlage Einlass-Nockenwelle
+  Regel-VANOS Position Auslass Nockenwelle
+  Regel-VANOS Position Einlass-Nockenwelle
+  Regelfrequenz Lambdasonde Bank 1 fehlerhaft
+  Regelfrequenz Lambdasonde Bank 2 fehlerhaft
+  Regelfrequenz im Fettbereich zu gross
+  Regelfrequenz im Magerbereich zu gross
+  Regelfrequnz im Mager- und Fettbereich zu gross
+  Roh-Drosselklappenwinkel
+  Rueckgabewert Status
+  Running Losses Ventil ansteuern
+  Running losses Ventil  0
+  SLP vorhanden 1
+  SSP Aus
+  SSP vorhanden 1
+  STARTWERT                                              s
+  STARTWERT                                            s
+  STAT                                                       s
+  Saugstrahlpumpe  0
+  Saugstrahlpumpe ansteuern
+  Schalter BLS aktiv 0
+  Schalter BLTS aktiv 0
+  Schalter Kupplung aktiv 0
+  Schaltzeit Lambdasonde Bank 1
+  Schaltzeit Lambdasonde Bank 2
+  Schaltzeit NKAT Sonde Bank 1
+  Schaltzeit NKAT Sonde Bank 2
+  Schleiferkurzschluss
+  Schnittstelle DME - EWS
+  Schub
+  Schub 0
+  Schubabschaltung
+  Schubabschaltung 0
+  Schutzmechanismus SEED_KEY
+  Segmentzeitmessung Rundlauf gestoert
+  Sekundaeluftdiagnose
+  Sekundaerluftdurchsatz zu gering Bank 1
+  Sekundaerluftdurchsatz zu gering Bank 2
+  Sekundaerluftpumpe  0
+  Sekundaerluftpumpe ansteuern
+  Sekundaerluftventil  0
+  Sekundaerluftventil ansteuern
+  Sekundaerluftventil klemmt offen
+  Sekundaerluftventil offen
+  Siemens-Fahrzeug
+  Signal CAN  EGS
+  Signal CAN ASC 1
+  Signal CAN ASC 3
+  Signal CAN Instrumemtenkombi
+  Signal Drosselklappen-Geber Potentiometer 1
+  Signal Drosselklappen-Geber Potentiometer 2
+  Signal Fahrerwunsch-Geber Potentiometer 1
+  Signal Fahrerwunsch-Geber Potentiometer 1 und 2 Kurzschluss
+  Signal Fahrerwunsch-Geber Potentiometer 2
+  Signal Fuehler Ansauglufttemperatur
+  Signal Fuehler Kuehlmitteltemperatur Kuehleraustritt
+  Signal Fuehler Kuehlmitteltemperatur Motor
+  Signal Fuehler Motoroeltemperatur
+  Signal Geschwindigkeit
+  Signal Klopfsensor 1
+  Signal Klopfsensor 2
+  Signal Kurbelwellengeber
+  Signal Lambdasonde Nach-Kat Bank 1 kein Signal
+  Signal Lambdasonde Nach-Kat Bank 2 kein Signal
+  Signal Lambdasonde Vor-Kat Bank 1 Maximalwert ueberschritten
+  Signal Lambdasonde Vor-Kat Bank 1 Minimalwert unterschritten
+  Signal Lambdasonde Vor-Kat Bank 1 kein Signal
+  Signal Lambdasonde Vor-Kat Bank 2 Maximalwert ueberschritten
+  Signal Lambdasonde Vor-Kat Bank 2 Minimalwert unterschritten
+  Signal Lambdasonde Vor-Kat Bank 2 kein Signal
+  Signal Luftmassenmesser
+  Signal Nockenwellengeber Auslass
+  Signal Nockenwellengeber Einlass
+  Signal Tank-Leck-Diagnose-Pumpe reed-switch oeffnet nicht
+  Signal Zuendstrommessung Widerstand
+  Signal nicht plausibel
+  Softwarenummer
+  Soll-
+  Solllage Auslassnockenwelle
+  Solllage Einlassnockenwelle
+  Sollwert Drosselklappe
+  Sollwertvorgabe VANOS-Auslass
+  Sollwertvorgabe VANOS-Einlass
+  Sonde betriebsbereit hinter Kat 0
+  Sonde betriebsbereit hinter Kat 2 0
+  Sonde betriebsbereit vor Kat 0
+  Sonde betriebsbereit vor Kat 2 0
+  Sonde nicht betriebswarm
+  Sonde zu langsam
+  Sondensignal nach SA unplausibel
+  Sondenspannung max Bank 1
+  Sondenspannung max Bank 2
+  Sondenspannung min Bank 1
+  Sondenspannung min Bank 2
+  Sondenwiderstand Sonde NKAT Bank 1
+  Sondenwiderstand Sonde NKAT Bank 2
+  Sondenwiderstand Sonde VKAT Bank 1
+  Sondenwiderstand Sonde VKAT Bank 2
+  Spannung Temperatursensor Kuehlwasser
+  Spannungshub Vor-Kat-Sonde Bank 1
+  Spannungshub Vor-Kat-Sonde Bank 2
+  Spannungsregler fehlerhaft
+  Spannungssignal Luftmassenmesser
+  Spannungswert
+  Sprungzeit NKAT Sonde Bank1
+  Sprungzeit NKAT Sonde Bank2
+  Sprungzeit von fett nach mager zu gross
+  Sprungzeit von mager nach fett zu gross
+  Sprungzeit zu gross
+  Start
+  Start 0
+  Startadresse High-Middle-Low
+  Startwert ist nicht plausibel
+  Startwert nicht akzeptiert
+  Startwert nicht verstanden
+  Startwert verstanden
+  Startwert verstanden und akzeptiert
+  Status
+  Status EWS auslesen
+  Status Geberradadaption  0
+  Status Lambdasondenheizung  0
+  Status Schalteingaenge
+  Status Tempomat Aus  0
+  Status Tempomat Beschleunigung  0
+  Status Tempomat Hart aus  0
+  Status Tempomat Hauptschalter  0
+  Status Tempomat Tipdown  0
+  Status Tempomat Tipup  0
+  Status Tempomat Verzoegerung
+  Status Tempomat Wiederaufnahme  0
+  Status VANOS Bereitschaft  0
+  Status VANOS aktiv  0
+  Status VANOS passiv  0
+  Status der Kommunikation
+  Statusbit Fehler vorhanden
+  Statusflag
+  Statustext
+  Steuergeraet Selbsttest
+  Steuergeraet im Klartext
+  Steuergeraete Selbsttest
+  Steuergeraete-Verantwortlicher
+  Steuerung der Anzeige in der Applikation
+  Strom Lambdasondenheizung  VKAT 1 auslesen
+  Strom Lambdasondenheizung  VKAT 2 auslesen
+  Synchronisation EWS
+  Systemcheck  Sekundaerluft lesen
+  Systemcheck  Sekundaerluft starten
+  Systemcheck  Sekundaerluft stoppen
+  Systemcheck Lambdasondenheizung lesen
+  Systemcheck Lambdasondenheizung starten
+  Systemcheck Lambdasondenheizung stoppen
+  Systemcheck Laufunruhe starten
+  Systemcheck Laufunruhe stoppen
+  Systemcheck TEV Functionalcheck lesen
+  Systemcheck TEV Functionalcheck starten
+  Systemcheck Tankentlueftungssystem Leckdiagnose lesen
+  Systemcheck Tankentlueftungssystem Leckdiagnose starten
+  Systemcheck Tankentlueftungssystem Leckdiagnose stoppen
+  TEL                                                     s
+  TEV - Ansteuerung
+  TI-433 Sch
+  TI-433 Schaller
+  TI-433 Schiefer
+  TP-421 Spoljarec
+  TV Lambdasondenheizung Nach-Kat Bank 1
+  TV Lambdasondenheizung Nach-Kat Bank 2
+  TV Lambdasondenheizung Vor-Kat Bank 1
+  TV Lambdasondenheizung Vor-Kat Bank 2
+  Tankentlueftung verstopfte Leitung Tank - AKF
+  Tankentlueftungsventil  ansteuern
+  Tankfuellstandssignal bei Fehlereintrag aktiv
+  Tankleckdiagnose
+  Tastverhaeltnis 0-100
+  Tastverhaeltnis 5-95
+  Tastverhaeltnis Ansteuerung  LL-Steller auslesen
+  Tastverhaeltnis Leerlaufsteller
+  Tastverhaeltnis Leerlaufsteller auslesen
+  Tastverhaeltnis klemmt bei 100
+  Tastverhaeltnis zu hoch
+  Teillast
+  Teillast 0
+  Temperatur Ansaugluft
+  Temperatur Ansaugluft beim Start
+  Temperatur Ansaugluft ueber ADC-Kanal lesen
+  Temperatur Kuehleraustritt
+  Temperatur Kuehlwasser
+  Temperatur Kuehlwasser bei Motorstop
+  Temperatur Kuehlwasser beim Start
+  Temperatur Kuehlwasser unplausibel
+  Temperatur Motoroel
+  Temperaturanzeige Kombi verstellen
+  Thermostat Kennfeldkuehlung mechanisch
+  Thermostat klemmt offen
+  Timeoutzeit erreicht
+  Toggelbit Periode fehlerhaft
+  Uebergabeparameter
+  Uebertemperaturstatus fuer Kombi aktiv 0
+  Uebertragungsfehler
+  Ueberwachung CAN
+  Ueberwachung Katalysator
+  Ueberwachung Kraftstoffversorgung
+  Ueberwachung Lambdasonden
+  Ueberwachung Lambdasondenheizung
+  Ueberwachung MIL Status
+  Ueberwachung Sekundaerluft
+  Ueberwachung Tankleckdiagnose
+  Ueberwachung Verbrennungsaussetzer
+  Ueberwachung uebriger Komponenten
+  Umweltbedingung 1 Einheit
+  Umweltbedingung 1 Index
+  Umweltbedingung 1 Text
+  Umweltbedingung 1 Wert
+  Umweltbedingung 2 Einheit
+  Umweltbedingung 2 Index
+  Umweltbedingung 2 Text
+  Umweltbedingung 2 Wert
+  Umweltbedingung 2Index
+  Umweltbedingung 3 Einheit
+  Umweltbedingung 3 Index
+  Umweltbedingung 3 Text
+  Umweltbedingung 3 Wert
+  Umweltbedingung 4  Wert
+  Umweltbedingung 4 EINH
+  Umweltbedingung 4 Index
+  Umweltbedingung 4 Text
+  Umweltbedingung 5  Wert
+  Umweltbedingung 5 EINH
+  Umweltbedingung 5 Index
+  Umweltbedingung 5 Text
+  Unterbrechung ZSR Messwiderstand
+  Unterbrechung ZSR-Messwiderstand
+  VERH                                                       s
+  Vanos Sollwert -80 - 105 Grad KW
+  Vanos Sollwert 120  - 80 Grad KW
+  Vanos Sollwert 120  80 Grad KW
+  Vanos Sollwert 80 - 120 Grad KW
+  Vanos Verstellzeit 1-30 s
+  Vanos blockiert/schwergaengig
+  Verbrennungsaussetzer
+  Verbrennungsaussetzer CARB
+  Verbrennungsaussetzer CARB B1
+  Verbrennungsaussetzer CARB B4 emissionsverschlechternd
+  Verbrennungsaussetzer Zylinder 1
+  Verbrennungsaussetzer Zylinder 2
+  Verbrennungsaussetzer Zylinder 3
+  Verbrennungsaussetzer Zylinder 4
+  Verbrennungsaussetzer Zylinder 5
+  Verbrennungsaussetzer Zylinder 6
+  Versions-Nummer
+  Versorgungsspannung Spannungsregler 1
+  Versorgungsspannung Spannungsregler 2
+  Verstellwert
+  Verstellzeitmessung Nockenwelle Auslass
+  Verstellzeitmessung Nockenwelle Einlass
+  Verstellzeitmessung VANOS-A
+  Verstellzeitmessung VANOS-E
+  Vorheizphase 1
+  Vorheizphase 2
+  WERT                                                       f
+  Werkscode
+  Wert Ubat auslesen
+  Wipptaster defekt
+  Xaa sTEUERGERAET
+  Xab pLAUSIBILITAET
+  Xac sIGNAL
+  Xad sIGNAL
+  Xae dROSSELKLAPPEN
+  Xaf fAHRERWUNSCH
+  Xba sPANNUNGSHUB
+  Xbb sPANNUNGSHUB
+  Xbc hEIZLEISTUNG
+  Xbd hEIZLEISTUNG
+  Xbe hEIZLEISTUNG
+  Xbf hEIZLEISTUNG
+  Xca lAMBDAREGELUNG
+  Xcb lAMBDAREGELUNG
+  Xcc pLAUSIBILITAET
+  Xdb uEBERWACHUNG
+  Xdc ls
+  Xdd ls
+  Xde pLAUSIBILITAET
+  Xdf sPRUNGZEIT
+  Xea kATALYSATORWIRKUNGSGRAD
+  Xeb lAMBDATRIMMREGELUNG
+  Xec lAMBDATRIMMREGELUNG
+  Xee vERBRENNUNGSAUSSETZER
+  Xef vERBRENNUNGSAUSSETZER
+  Xfa fUNKTIONSPRUEFUNG
+  Xff error
+  Xxy UNBEKANNTE
+  Xxy UNBEKANNTER
+  ZSR-Fehler an mehr als 2 Zylinder
+  Zuendwinkel auslesen
+  Zufallszahl
+  Zusbaunummer
+  Zustand Bremslichtschalter
+  Zustand Bremslichttestschalter
+  Zylinder 1- 6 angeben
+  a aNSTEUERUNG
+  a bls
+  a dROSSELKLAPPENWINKEL
+  a dROSSELKLAPPENWINKEL gRAD
+  a fAHRERWUNSCHGEBER
+  a fact
+  a fakt
+  a gERAEUSCHWERT
+  a kURZSCHLUSS
+  a lAMBDASONDENHEIZUNG
+  a lmm
+  a mULTIFUNKTIONSLENKRAD
+  a pLAUSIBILITAETSFEHLER
+  a rEGEL
+  a sIGNAL
+  a uwf
+  a vERSORGUNGSSPANNUNG
+  a zsr
+  aADAPTION
+  aBGASKLAPPE
+  aBGASVARIANTE
+  aBGLEICH
+  aBGLEICHWERT
+  aBWEICHUNG
+  aDAPTION
+  aDAPTIONEN
+  aDAPTIONSWERT
+  aENDERUNGSINDEX
+  aKTUELLE
+  aKTUELLEN
+  aNFORDERUNG
+  aNSAUGLUFT
+  aNSAUGLUFT gRAD
+  aNSAUGLUFTTEMPERATUR
+  aNSCHLAG
+  aNSTEUERTASTVERHAELTNIS
+  aNSTEUERUNG
+  aNWENDER
+  aNZAHL
+  aNZEIGE
+  aPPLIKATION
+  aRGUMENTE
+  aUSLASS
+  aUSLASS  w
+  aUSLASS gRAD
+  aUSLASSNOCKENWELLE gRAD
+  aUSLESEN
+  aUSWAHLBYTE
+  aUTOREN
+  ab  g
+  abgas
+  abgasklappe
+  abgleich
+  ac  g
+  adap                                                  Gt
+  adapt
+  adaption
+  adc 1PS
+  adr G
+  adr Ga9
+  adr adr byte data
+  adr len
+  adresse
+  adresse                                      p
+  aenderungs
+  aif_basisadresse
+  ak  g
+  aklappe
+  aklappe  g
+  aktiv
+  ansteuerbedingung
+  ansteuern
+  ansteuerung
+  antwort
+  antwort_tel
+  anwort
+  anz 0
+  anzahl
+  anzahl_byte
+  anzeige
+  argcomment
+  argtype
+  argument
+  artnr
+  artnr arttext
+  arttext
+  asc  g
+  aufgetreten vor
+  aus                                                q
+  aus  g
+  aus 0
+  ausLASSVANOS
+  ausblenden
+  auslass
+  auslesen
+  auswahlbyte
+  author
+  axwert
+  b ELEKTRISCHE
+  b aNSTEUERUNG
+  b bts
+  b dROSSELKLAPPENGEBER
+  b einh gEBERRAD
+  b kONTROLLEINHEIT
+  b kURZSCHLUSS
+  b mULTIFUNKTIONSLENKRAD
+  b mask value anz meas range jobname lname nw
+  b nOCKENWELLENROHWERT
+  b sCHLEIFERKURZSCHLUSS
+  b sEKUNDAERLUFTDURCHSATZ
+  b sIGNAL
+  b sOLLWERT
+  b tASTVERHAELTNIS
+  b tev
+  bATTERIESPANNUNG
+  bATTERIESPANNUNG v
+  bEFUNDUNG
+  bEHOERDENNUMMER
+  bELIEBIGE
+  bEREICH
+  bEREITSCHAFT
+  bESCHLEUNIGUNG
+  bESCHLEUNIGUNGSANREICHERUNG
+  bESCHREIBEN
+  bESTROMUNGSZEIT
+  bETRIEBSBEREIT
+  bETRIEBSSTUNDENZAEHLER
+  bETRIEBSSTUNDENZAHLER
+  bETRIEBSTUNDENZAEHLER
+  bETRIEBSWtAB
+  bOSCH
+  bOTSCHAFT
+  bREMSLICHTSCHALTER
+  bREMSLICHTTESTSCHALTER
+  bRUECKE
+  bYTEMASKE
+  behoerden
+  bereit
+  beschl
+  beschl  g
+  bestromungszeit
+  betrieb_aktuell
+  betrieb_alt
+  betriebstunden
+  betriebswlesen
+  binary
+  bls  g
+  blts  g
+  br  g
+  buffer
+  busy 0P
+  bxwert
+  byte                                  p
+  byte 0
+  byte G
+  byte Ga8
+  byte1
+  byte2
+  byte3
+  byte4
+  bytes
+  c aDAPTIONSWERT
+  c aNSAUGLUFTTEMP linram
+  c aNSTEUERUNG
+  c dROSSELKLAPPENGEBER
+  c kmw
+  c lEERLAUFSTELLER
+  c lEITUNGSUNTERBRECHUNG
+  c lUFTMASSE KG
+  c nOCKENWELLENREFERENZ
+  c pERIODENDAUER
+  c pLAUSIBILITAET
+  c rECHNER
+  c sEKUNDAERLUFTDURCHSATZ
+  c sIGNAL
+  c sTARTWERT
+  c tEMPERATUR
+  cHECKSUMME
+  cODIER
+  can  g
+  check
+  checksumme
+  clamped Tube
+  codehex
+  codier
+  comment
+  compu
+  config
+  current
+  d KEIN
+  d aNSTEUERUNG
+  d gANGWAHL
+  d gESCHWINDIGKEIT KM
+  d kONTROLLEINHEIT
+  d kOPPELFEDERBRUCH
+  d kUPPLUNGSSCHALTER
+  d lAMBDA
+  d mOTORDROSSELKLAPPE
+  d mULTIFUNKTIONSLENKRAD
+  d nOCKENWELLENROHWERT
+  d sEKUNDAERLUFTVENTIL
+  d sIGNAL
+  d sONDE
+  d tEMPERATUR
+  d89zP
+  dATEN
+  dATENLEITUNG
+  dEFAULT
+  dIAGFENSTER linram
+  dIAGNOSE
+  dIAGNOSEFEHLER
+  dIAGNOSEFUNKTIONEN
+  dICHTHEIT
+  dICHTHEITSMESSUNG
+  dREHZAHL
+  dREHZAHLFEHLER
+  dREHZAHLSTUFE
+  dREHZAHLUEBERWACHUNG
+  dROSSELKLAPPE gRAD
+  dROSSELKLAPPEN
+  dROSSELKLAPPENADAPTION
+  dROSSELKLAPPENPOTENTIOMETER
+  dROSSELKLAPPENWINKEL
+  dURCHSATZ
+  datenbyte
+  datum
+  delta
+  deutsch
+  dia  g
+  dia 0
+  diagnose
+  dichtheit
+  dichtheit                                       C
+  digital
+  digitaler F-Code 1
+  digitaler F-Code 2
+  digitaler F-Code 3
+  digitaler F-Code 4
+  disa                                                    qm
+  disa  g
+  done 0
+  down  g
+  drehzahl
+  drehzahl                                           u
+  e KEIN
+  e aNSTEUERUNG
+  e bmw
+  e fAHRERWUNSCH
+  e kATDIAGNOSEWERT
+  e lAMBDA
+  e lAMBDAREGLER
+  e lAMBDAREGLERABWEICHUNG
+  e mdk
+  e nOCKENWELLENREFERENZ
+  e sIGNAL
+  e vERBRENNUNGSAUSSETZER
+  e wIPPTASTER
+  eINGRIFF
+  eINHEIT
+  eINLASS
+  eINLASS  nw

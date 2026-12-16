@@ -1,0 +1,3 @@
+; FLASH053.PRG FLASH_SCHREIBEN_ADRESSE_DATEN @0xa588 (2)
+00a588: pop       L0
+00a58b: eoj       

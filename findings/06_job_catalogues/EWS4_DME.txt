@@ -1,0 +1,1236 @@
+SGBD file : EWS4_DME.prg
+Source    : EWS4_DME.B2V
+Size      : 95760 bytes
+Jobs/names: 358
+
+============================================================
+SECURITY / FLASH / EWS / PROG JOBS
+============================================================
+  AUTHENTISIERUNG
+  ERROR_AUTHENTICATION
+  ERROR_ECU_BLOCKTRANSFER_DATA_CHECKSUM_ERROR
+  ERROR_ECU_CANNOT_DOWNLOAD_NUMBER_OF_BYTES_REQUESTED
+  ERROR_ECU_CANNOT_DOWNLOAD_TO_SPECIFIED_ADDRESS
+  ERROR_ECU_CANNOT_UPLOAD_FROM_SPECIFIED_ADDRESS
+  ERROR_ECU_CANNOT_UPLOAD_NUMBER_OF_BYTES_REQUESTED
+  ERROR_ECU_DOWNLOAD_NOT_ACCEPTED
+  ERROR_ECU_ILLEGAL_ADDRESS_IN_BLOCK_TRANSFER
+  ERROR_ECU_ILLEGAL_BLOCK_TRANSFER_TYPE
+  ERROR_ECU_ILLEGAL_BYTE_COUNT_IN_BLOCK_TRANSFER
+  ERROR_ECU_IMPROPER_DOWNLOAD_TYPE
+  ERROR_ECU_IMPROPER_UPLOAD_TYPE
+  ERROR_ECU_INCORRECT_BYTE_COUNT_DURING_BLOCK_TRANSFER
+  ERROR_ECU_SECURITY_ACCESS_DENIED__SECURITY_ACCESS_REQUESTED
+  ERROR_ECU_TRANSFER_ABORTED
+  ERROR_ECU_TRANSFER_SUSPENDED
+  ERROR_ECU_UPLOAD_NOT_ACCEPTED
+  ERROR_FLASH_SIGNATURE_CHECK
+  ERROR_KEY
+  ERROR_PROGRAMMING_DATE
+  ERROR_PROGRAMMING_REFERENCE
+  ERROR_SG_AUTHENTISIERUNG
+  FALSCHER_ZERTIFIKATSINHALT_KEY_USAGE
+  FLASH_LESEFEHLER
+  FLASH_SCHREIBFEHLER
+  ID_EWS_SS
+  KEINE_AUTHENTISIERUNG
+  KEYFAKTOR_NICHT_VORHANDEN
+  SCHREIBEN
+  STATEWSVERTXT
+  STATUS_EWS
+  STATUS_EWS4_SK
+  STAT_CLIENT_AUTHENTICATED
+  STAT_CLIENT_AUTHENTICATED_TXT
+  STAT_EWS3_ACTIVE
+  STAT_EWS3_CAPABLE
+  STAT_EWS4_ACTIVE
+  STAT_EWS4_CAPABLE
+  STAT_EWS4_CLIENT_SK
+  STAT_EWS4_CLIENT_SK_LOCKED
+  STAT_EWS4_SERVER_SK
+  STAT_EWS4_SERVER_SK_LOCKED
+  STEUERN_EWS4_SK
+  UNLOCK_CLIENT_SK
+
+============================================================
+ALL JOB / RESULT / PARAM NAMES
+============================================================
+  AABG
+  ABER
+  ABGELEHNT
+  ACUSTICS
+  AKTIV
+  AKTIVIEREN
+  AKTUELLE
+  ALLER
+  ALTERNATIV
+  ARGCOMMENT
+  ARGTYPE
+  ARTNR
+  ARTTEXT
+  AUFGETRETEN
+  AUFTRAG
+  AUTHENTISIERUNG
+  AUTHOR
+  AUTH_NR
+  AUTH_TEXT
+  BEGRENZT
+  BEHERRSCHT
+  BENOETIGT
+  BEREITS
+  BERU
+  BHTC
+  BINARY
+  BISHER
+  CALL
+  CATALOGUE
+  CKLESEN
+  CLIENT
+  COMMENT
+  CURRENTLY
+  DASA
+  DATA
+  DATENBYTES
+  DEFINIERT
+  DENSO
+  DEUTSCH
+  DIAGNOSEPROTOKOLL_LESEN
+  DIAGNOSEPROTOKOLL_SETZEN
+  DIAG_PROT
+  DIAG_PROT_ANZAHL
+  DIAG_PROT_IST
+  DIAG_PROT_NR
+  DIAG_PROT_NR1
+  DIENT
+  DIGITALARGUMENT
+  DODUCO
+  DONE
+  DOWN
+  DYNAMISCH
+  ECUCOMMENT
+  EINE
+  EINER
+  EINZEL
+  ELECTRONIC
+  ENGLISH
+  ENTSPRECHENDEN
+  ERFOLGREICH
+  ERROR_ADDRESS
+  ERROR_AIF_NR
+  ERROR_ARGUMENT
+  ERROR_ASSEMBLY_NR
+  ERROR_AUTHENTICATION
+  ERROR_BAUDRATE
+  ERROR_BIN_BUFFER
+  ERROR_BYTE1
+  ERROR_BYTE2
+  ERROR_BYTE3
+  ERROR_CALIBRATION_DATASET_NR
+  ERROR_CHECKSUM
+  ERROR_CHECK_DREF
+  ERROR_CHECK_HWREF
+  ERROR_CHECK_PECUHN
+  ERROR_CHECK_PRGREF
+  ERROR_CHECK_PRGREFB
+  ERROR_CHECK_VMECUH
+  ERROR_DATA
+  ERROR_DATA_OUT_OF_RANGE
+  ERROR_DATA_TYPE
+  ERROR_DIAG_PROT
+  ERROR_ECU_BLOCKTRANSFER_DATA_CHECKSUM_ERROR
+  ERROR_ECU_BUSY_REPEAT_REQUEST
+  ERROR_ECU_CANNOT_DOWNLOAD_NUMBER_OF_BYTES_REQUESTED
+  ERROR_ECU_CANNOT_DOWNLOAD_TO_SPECIFIED_ADDRESS
+  ERROR_ECU_CANNOT_UPLOAD_FROM_SPECIFIED_ADDRESS
+  ERROR_ECU_CANNOT_UPLOAD_NUMBER_OF_BYTES_REQUESTED
+  ERROR_ECU_CONDITIONS_NOT_CORRECT_OR_REQUEST_SEQUENCE_ERROR
+  ERROR_ECU_DOWNLOAD_NOT_ACCEPTED
+  ERROR_ECU_EXCEED_NUMBER_OF_ATTEMPTS
+  ERROR_ECU_GENERAL_REJECT
+  ERROR_ECU_ILLEGAL_ADDRESS_IN_BLOCK_TRANSFER
+  ERROR_ECU_ILLEGAL_BLOCK_TRANSFER_TYPE
+  ERROR_ECU_ILLEGAL_BYTE_COUNT_IN_BLOCK_TRANSFER
+  ERROR_ECU_IMPROPER_DOWNLOAD_TYPE
+  ERROR_ECU_IMPROPER_UPLOAD_TYPE
+  ERROR_ECU_INCORRECT_BYTE_COUNT_DURING_BLOCK_TRANSFER
+  ERROR_ECU_INCORRECT_LEN
+  ERROR_ECU_INCORRECT_LIN_LEN
+  ERROR_ECU_INCORRECT_LIN_RESPONSE_ID
+  ERROR_ECU_INCORRECT_RESPONSE_ID
+  ERROR_ECU_REQUEST_CORRECTLY_RECEIVED__RESPONSE_PENDING
+  ERROR_ECU_REQUEST_OUT_OF_RANGE
+  ERROR_ECU_REQUIRED_TIME_DELAY_NOT_EXPIRED
+  ERROR_ECU_ROUTINE_NOT_COMPLETE
+  ERROR_ECU_SECURITY_ACCESS_DENIED__SECURITY_ACCESS_REQUESTED
+  ERROR_ECU_SERVICE_NOT_SUPPORTED
+  ERROR_ECU_SERVICE_NOT_SUPPORTED_IN_ACTIVE_DIAGNOSTIC_MODE
+  ERROR_ECU_SUBFUNCTION_NOT_SUPPORTED__INVALID_FORMAT
+  ERROR_ECU_TRANSFER_ABORTED
+  ERROR_ECU_TRANSFER_SUSPENDED
+  ERROR_ECU_UNKNOWN_NEGATIVE_RESPONSE
+  ERROR_ECU_UPLOAD_NOT_ACCEPTED
+  ERROR_EXHAUST_REGULATION_OR_TYPE_APPROVAL_NR
+  ERROR_FLASH_SIGNATURE_CHECK
+  ERROR_F_CODE
+  ERROR_F_POS
+  ERROR_INTERPRETATION
+  ERROR_KEY
+  ERROR_LEVEL
+  ERROR_MAX_UIF
+  ERROR_MILAGE
+  ERROR_MODE
+  ERROR_MOST_CAN_GATEWAY_DISABLE
+  ERROR_NO_BIN_BUFFER
+  ERROR_NO_DREF
+  ERROR_NO_FREE_UIF
+  ERROR_NO_P2MAX
+  ERROR_NO_P2MIN
+  ERROR_NO_P3MAX
+  ERROR_NO_P3MIN
+  ERROR_NO_P4MIN
+  ERROR_NUMBER
+  ERROR_NUMBER_ARGUMENT
+  ERROR_PROGRAMMING_DATE
+  ERROR_PROGRAMMING_REFERENCE
+  ERROR_RANGE_ARGUMENT
+  ERROR_REPAIR_SHOP_NR
+  ERROR_SEGMENT
+  ERROR_SG_ADRESSE
+  ERROR_SG_AUTHENTISIERUNG
+  ERROR_SG_ENDEKENNUNG_AIF
+  ERROR_SG_GROESSE_AIF
+  ERROR_SG_MAXANZAHL_AIF
+  ERROR_SIZE_UIF
+  ERROR_STRING_LEN
+  ERROR_TABLE
+  ERROR_TELEGRAM_LEN_OUT_OFF_RANGE
+  ERROR_TESTER_SERIAL_NR
+  ERROR_UNKNOWN
+  ERROR_VEHICLE_IDENTIFICATION_NR
+  ERROR_VERIFY
+  ERTEILT
+  ERZEUGT
+  EXTENSION_CHECK_FEHLERHAFT
+  FAHRGESTELLNUMMER_FEHLERHAFT
+  FALLS
+  FALSCHE
+  FALSCHER_FSC_INHALT
+  FALSCHER_ZERTIFIKATSINHALT_ISSUER
+  FALSCHER_ZERTIFIKATSINHALT_KEY_USAGE
+  FALSCHER_ZERTIFIKATSINHALT_VALIDITY
+  FALSCHE_FSCS_ID_IM_FSC
+  FALSCHE_PARAMETERS
+  FALSE
+  FARTTEXTE
+  FDETAILSTRUKTUR
+  FEHLERFREI
+  FEHLGESCHLAGEN
+  FGN_PRUEFUNG_SCHLUG_FEHL
+  FGN_ZUGRIFF_FEHLERHAFT
+  FINGER_PRINT_MECHANISMUS_NOT_OK
+  FLASH_LESEFEHLER
+  FLASH_SCHREIBFEHLER
+  FORTTEXTE
+  FOUND
+  FSCS_ZERTIFIKAT_ABGELEHNT
+  FSCS_ZERTIFIKAT_NICHT_VORHANDEN
+  FSCS_ZERTIFIKAT_NOCH_NICHT_GEPRUEFT
+  FSCS_ZERTIFIKAT_PRUEFUNG_SCHLUG_FEHL
+  FSCS_ZERTIFIKAT_UNGUELTIG
+  FSC_NICHT_VORHANDEN
+  FSC_PRUEFUNG_SCHLUG_FEHL
+  FSC_STATUS_ABGELEHNT
+  FSC_STORNIERT
+  FSC_UNGUELTIG
+  FUER
+  FUNCTIONAL
+  F_ART_ERW
+  F_ART_IND
+  F_HFK
+  F_LZ
+  F_PCODE
+  F_PCODE7
+  F_UWB_ERW
+  GESPEICHERT
+  GEST
+  GETRAG
+  GLICH
+  GLICHEN
+  GMPT
+  GUELTIGKEITS_PRUEFUNG_SCHLUG_FEHL
+  HDETAILSTRUKTUR
+  HLTE
+  HORTTEXTE
+  IDENT
+  IDETAILSTRUKTUR
+  ID_BMW_NR
+  ID_COD_INDEX
+  ID_DATUM
+  ID_DATUM_JAHR
+  ID_DATUM_MONAT
+  ID_DATUM_TAG
+  ID_DIAG_INDEX
+  ID_EWS_SS
+  ID_HW_NR
+  ID_LIEF_NR
+  ID_LIEF_TEXT
+  ID_LIN_SLAVE_ADR
+  ID_SG_ADR
+  ID_SW_NR_FSV
+  ID_SW_NR_MCV
+  ID_SW_NR_OSV
+  ID_SW_NR_RES
+  ID_VAR_INDEX
+  INFO
+  INITIALISIERUNG
+  INTERNER
+  IORTTEXTE
+  JOBCOMMENT
+  JOBNAME
+  JOBRESULT
+  JOBRESULTEXTENDED
+  JOB_MESSAGE
+  JOB_STATUS
+  JOB_STAT_CODE
+  KEIN
+  KEINE
+  KEINE_AUTHENTISIERUNG
+  KEINE_DATEN_ZU_ANGEGEBENEM_SG_VORHANDEN
+  KEIN_SPEICHERPLATZ_MEHR_VORHANDEN
+  KEYFAKTOR_NICHT_VORHANDEN
+  KONZEPT_TABELLE
+  KONZEPT_TEXT
+  KWP2000
+  LESEN
+  LIEFERANTEN
+  LIEF_NR
+  LIEF_TEXT
+  LOCK_CLIENT_SK
+  LOCK_SERVER_SK
+  LONG
+  LSBECK
+  LTIG
+  MEHR
+  MEHRERE
+  MESSAGE
+  MODE
+  MOMENTAN
+  NAME
+  NEIN
+  NICHT
+  NOCH
+  OBERHALB
+  ODER
+  OHNE
+  OKAY
+  OPERATING
+  ORIGIN
+  ORTTEXT
+  OUT_OF_RANGE
+  PACKAGE
+  PASSENDES
+  RANG
+  RESERVED
+  RESULT
+  RESULTCOMMENT
+  RESULTTYPE
+  REVISION
+  ROOT_ZERTIFIKAT_FEHLERHAFT
+  ROOT_ZERTIFIKAT_NICHT_LESBAR
+  ROOT_ZERTIFIKAT_NICHT_VORHANDEN
+  ROOT_ZERTIFIKAT_STATUS_ABGELEHNT
+  ROOT_ZERTIFIKAT_UNGUELTIG
+  SCHREIBEN
+  SERIENNUMMER
+  SERIENNUMMER_FSC
+  SERVER
+  SG_DIAGNOSEKONZEPT
+  SICH
+  SIGNATUR_PRUEFUNG_SCHLUG_FEHL
+  SIGS_ID_UND_ZERTIFIKAT_PASSEN_NICHT_ZUSAMMEN
+  SIGS_ZERTIFIKAT_NICHT_VORHANDEN
+  SIGS_ZERTIFIKAT_NOCH_NICHT_GEPRUEFT
+  SIGS_ZERTIFIKAT_UNGUELTIG
+  SIGS_ZERTIFIKAT__PRUEFUNG_SCHLUG_FEHL
+  SIMULATION
+  SIND
+  SOFTWARE
+  SOWIE
+  SPRACHE
+  STATCLIENTAUTHTXT
+  STATEWSVERTXT
+  STATFREESKTXT
+  STATUS_EWS
+  STATUS_EWS4_SK
+  STATUS_TEXT
+  STAT_CLIENT_AUTHENTICATED
+  STAT_CLIENT_AUTHENTICATED_TXT
+  STAT_DH_ACTIVE
+  STAT_EWS3_ACTIVE
+  STAT_EWS3_CAPABLE
+  STAT_EWS4_ACTIVE
+  STAT_EWS4_CAPABLE
+  STAT_EWS4_CLIENT_SK
+  STAT_EWS4_CLIENT_SK_LOCKED
+  STAT_EWS4_SERVER_SK
+  STAT_EWS4_SERVER_SK_LOCKED
+  STAT_E_LABEL_ACTIVE
+  STAT_FREE_SK0
+  STAT_FREE_SK1
+  STAT_VERSION
+  STEUERN_EWS4_SK
+  STRING
+  SWTFEHLER_TAB
+  SW_ID_PRUEFUNG_SCHLUG_FEHL
+  SW_NICHT_AKTIVIERT
+  SW_NICHT_EINGESPIELT
+  SW_SIGNATURPRUEFUNG_SCHLUG_FEHL
+  SW_SIG_STATUS_ABGELEHNT
+  SYSTEM
+  TABLE
+  TEXT
+  TRUE
+  UEBERTRAGEN
+  UNBEGRENZT
+  UNBEKANNTER_FEHLER
+  UNGUELTIGES_FSC_ERSTELLUNGSDDATUM
+  UNLOCK_CLIENT_SK
+  UNPLAUSIBLES
+  UNTERHALB
+  UNUSED
+  VERSCHIEDENER
+  VERSION
+  VERSUCHT
+  VERURSACHEN
+  VORANGESTELLTES
+  VORHANDEN
+  WENN
+  WERDEN
+  WERT
+  WICHTIGE
+  WRITE_CLIENT_SK
+  WRITE_SERVER_SK
+  ZERTIFIKAT_NICHT_VORHANDEN
+  ZERTIFIKAT_STATUS_ABGELEHNT
+  ZURUECKSETZSEN
+
+============================================================
+OTHER TEXT (comments, units, tables)
+============================================================
+  0 Das SG beherrscht kein EWS3
+  0 Das SG beherrscht kein EWS4
+  0 Diffie-Hellman-Abgleich nicht aktiv
+  0 E-Label ist nicht aktiv
+  0 EWS3 ist nicht
+  0 EWS4 ist nicht aktiv
+  0 Freigabe
+  0 SecretKey client l
+  0 SecretKey server l
+  0 aUTHENTISIERUNG
+  0 error
+  0 konzept
+  0 write
+  0..0xFD Freie Flashablagen
+  0x01 Direktschreiben des SecretKey
+  0x02 Direktschreiben des SecretKey und DH-Abgleich
+  0xFE    Freie Flashablage nicht begrenzt
+  0xFF    Fehlerkennzeichnung
+  0xFFFF
+  1 Byte Hex Format
+  1 Das SG beherrscht EWS3
+  1 Das SG beherrscht EWS4
+  1 Diffie-Hellman-Abgleich aktiv
+  1 E-Label ist aktiv
+  1 EWS3 ist aktiv
+  1 EWS4 ist aktiv
+  1 Freigabe erteilt
+  1 SecretKey client l
+  1 SecretKey server l
+  1 diag
+  1 error
+  1 seriennummer
+  1 stat
+  1 unlock
+  16 Byte Daten
+  1A ReadECUIdentification
+  2   konzept
+  2 Freigabe abgelehnt
+  2 sTATcLIENTaUTHtXT
+  2 stat
+  22 ReadDataByCommonIdentifier
+  2E WriteDataByCommonIdentifier
+  3 nicht definiert
+  3 unbekannter
+  4 stat
+  80 ECUIdentificationDataTable
+  89 SystemSupplierECUSerialNumber
+  AB-Elektronik
+  ADC Automotive Distance Control Systems GmbH
+  AISIN AW CO.LTD
+  AKsys GmbH
+  Ablage unbegrenzt
+  Alle m
+  Alpine
+  Anzahl der Diagnoseprotokolle
+  AnzahlParameter
+  Asymetrisch
+  Atena GmbH
+  Audio Mobil
+  Authentisierung
+  Autokabel
+  Autoliv
+  BERU Electronics GmbH
+  BMW EA-400 Ulrich Schlachetzki
+  BMW EA-400 Ulrich_Schlachetzki
+  BMW-FAST
+  BMW-Hardware-Versionsindex
+  BMW-Teilenummer
+  BYTE                                                       s
+  Becker
+  Behr Hella Thermocontrol
+  Blaupunkt
+  BlockNr
+  Borg Instruments
+  Bosal-Oris
+  Bosch
+  Brose Fahrzeugteile GmbH
+  Byte0
+  Byte1...16
+  CONTI VDO
+  Challenge-Response erfolgreich
+  Challenge-Response fehlgeschlagen
+  Co KG
+  Cobasys
+  Codier-Index
+  CommonIdentifier
+  Continental Automotive
+  Continental Teves
+  D-CAN
+  DEFINIERT sb text
+  DIAG_PROT_NRx dynamisch erzeugt
+  Daten werden in Hex-Form ohne vorangestelltes 0x
+  Default
+  Delphi
+  Delphi PHI
+  Diagnose-Index
+  Diagnoseprotokoll
+  Direktschreiben des SecretKey
+  Direktschreiben des SecretKey und DH-Abgleich
+  Dunlop
+  EE / FSCcheck
+  EWS4-data
+  Eaton
+  Eingangspunkt im table SwtFehler
+  Elektromatik Suedafrika
+  Entprellphase
+  F1 / FSCwrite
+  F2 / SetFSCLen
+  FALSCHER_ZERTIFIKATSINHALT_UNBEKANNTES_CRIT-ELEMENT
+  FAST                                                s
+  FSC Laenge schreiben
+  FSC schreiben
+  Falls mehrere Protokolle m
+  Fehler bisher nicht aufgetreten
+  Fehler momentan nicht vorhanden
+  Fehler momentan vorhanden
+  Fehler momentan vorhanden und bereits gespeichert
+  Fehler w
+  Freie Plaetze
+  Freigabe
+  Freigabe abgelehnt
+  Freigabe erteilt
+  Fuer EWS-DME/DDE Abgleich
+  Funkwerk Dabendorf GmbH
+  GKN-Driveline
+  Gemel
+  Gentex GmbH
+  Gibt das aktuelle gew
+  Gibt die m
+  Haberl
+  Harman Kardon
+  Helbako
+  Hella
+  Hella Electronics Corporation
+  Herstelldatum
+  Hersteller Seriennummer lesen
+  Hex-Antwort von SG
+  Hex-Auftrag an SG
+  Hirschmann Electronics
+  Hitachi Automotive
+  Hoerbiger Electronics
+  Hummel Automotive GmbH
+  Hydro
+  ID                                                         s
+  IEE S.A
+  ISAD Electronic Systems
+  Identdaten
+  Identifikation EWS-Schnittstelle
+  Include-Paket-Nummer
+  Information SGBD
+  Initialisierung und Kommunikationsparameter
+  Invalid Len
+  Jatco
+  JobResult
+  Johnson Controls
+  KEINE Daten n
+  KWP 2000
+  Kammerer
+  Keihin
+  Keine
+  Kommunikation i.O.
+  Kostal
+  Koyo Steering Europe
+  LIN Slave Steuergeraeteadresse
+  LOCAL                                                s
+  LOCK_SERVER_SK/LOCK_CLIENT_SK
+  Lesen des SecretKey des Server sowie Client f
+  Lieferanten
+  Lieferanten-Nummer
+  Lieferanten-Text
+  Lighting Reutlingen GmbH
+  Loewe
+  META System
+  Magna Steyr
+  Magna-Donelly
+  Magna/Closures
+  Magneti Marelli
+  Marquardt
+  Megamos
+  Mehrere Aktionen
+  Melco
+  Mitsubishi Electric B.V.
+  Modus
+  Monat
+  MotoMeter
+  Motorola
+  NEIN f
+  NIBBLE                                                     s
+  NSI B.V
+  Namen aller Autoren
+  Nur fuer DS2-Bordnetz benoetigt
+  OKAY oder ERROR_DIAG_PROT
+  PEIKER acustics GmbH
+  PP    g8
+  PUFFER                                                   s
+  Paragon AG
+  Pflichjobs sind nur in SG SGBD vorhanden
+  Philips
+  Pioneer
+  Reinshagen
+  Remes
+  SGBD dient nur fuer Nacharbeit der Motorsteuergeraete
+  SG_DiagnoseKonzept
+  STAR                                            s
+  STER Automotive Control
+  Sachs
+  Schrader
+  SecretKey
+  SecretKey Client
+  SecretKey Server
+  Seriennummer des Steuergeraets
+  Seriennummer des Steuergeraets f
+  Shorlock
+  Siemens
+  Siemens VDO Automotive
+  Siemens VDO Borg
+  Signal oder Wert oberhalb Schwelle
+  Signal oder Wert unterhalb Schwelle
+  Simple
+  Softwarenummer
+  SollKonzept
+  StatClientAuthTxt
+  StatEwsVerTxt
+  StatFreeSkTxt
+  Steuerger
+  Steuergeraeteadresse
+  SwtFehler_Tab
+  Symetrisch
+  TEMIC AUTOMOTIVE of NA
+  TI-Automotive
+  TPO Display Corp.
+  TT.MM.JJJJ
+  Table JobResult not found
+  Takata- Petri
+  Temic
+  Testbedingungen erf
+  Testbedingungen noch nicht erf
+  Text zu Status Wert
+  Thu Apr 16 09
+  Thyssen Krupp Automotive Mechatronics
+  Thyssen Krupp Presta
+  Tyco Electronics
+  UK-NSI
+  Valeo
+  Varianten-Index
+  Version
+  Versions-Nummer
+  Vimercati S.p.A.
+  Visteon
+  WRITE_SERVER_SK/WRITE_CLIENT_SK
+  Wabco
+  Wanyu
+  Webasto
+  Westfalia Automotive GmbH
+  Xcd keyfaktor
+  Xda finger
+  Xdb sigs
+  Xdc gueltigkeits
+  Xdd fahrgestellnummer
+  Xde fgn
+  Xdf flash
+  Xea sigs
+  Xeb sigs
+  Xec root
+  Xed root
+  Xee root
+  Xef root
+  Xfa sw
+  Xfb sw
+  Xfc sw
+  Xfd sw
+  Xfe aBLAGE
+  Xfe sw
+  Xff UNBEKANNTE
+  Xff UNBEKANNTER
+  Xff UNG
+  Xff kEINE sb status
+  Xff unbekannter
+  Xffff UNBEKANNTER
+  Xxy FREIE
+  Xxy UNBEKANNT
+  Xxy error
+  ZF Lenksysteme
+  Zollner Elektronik AG
+  _FREISCHALTCODE_SCHREIBEN_ALL
+  _SERIENNUMMER_LESEN
+  _STAT_FREE_SK0_TXT
+  _STAT_FREE_SK1_TXT
+  _STAT_VERSION_TXT
+  _TEL_ANTWORT
+  _TEL_ANTWORT_2
+  _TEL_AUFTRAG
+  _TEL_AUFTRAG_2
+  a tAKATA
+  aBGLEICH
+  aBLAGEN sb text
+  aKTIONEN
+  aLPINE
+  aNTWORT
+  aNZAHL
+  aSYMETRISCH
+  aTENA
+  aUDIO
+  aUFLEUCHTEN
+  aUFRUFER
+  aUFTRAG
+  aUSWAHL
+  aUTOLIV
+  aUTOMOTIVE
+  aUTOREN
+  aber bereits gespeichert
+  aber noch nicht gespeichert
+  abgelehnt
+  aborted
+  accepted
+  access
+  active
+  active 0
+  address
+  adr 8
+  adresse
+  aisin
+  akSYS
+  aktiv
+  aktiviert
+  angegebenem
+  antwort
+  anz_bytes
+  anzahl
+  anzahl 0
+  approval
+  argcomment
+  argtype
+  argument
+  assembly
+  attempts
+  auftrag
+  auftrag_bmw_fast
+  auftrag_kwp2000_star
+  authenticated
+  authenticated 0
+  authentication
+  authentisierung
+  author
+  automotive
+  b mITSUBISHI
+  bECKER
+  bLAUPUNKT
+  bORDNETZ
+  bOSAL
+  bOSCH
+  bROSE
+  baudrate
+  binary
+  block
+  blocktransfer
+  buffer
+  bytes
+  bzw. LIN Master Steuergeraeteadresse
+  c aUTOKABEL
+  c kwp
+  cHALLENGE
+  cLIENT
+  cLOSURES
+  cOBASYS
+  cODIER
+  cOMMONiDENTIFIER
+  cONTINENTAL
+  cONTROL
+  cONTROLS
+  cORPORATION
+  calibration
+  call_id
+  cannot
+  capable
+  capable 0
+  check
+  checksum
+  cklesen verschiedener interner Stati f
+  client
+  comment
+  complete
+  conditions
+  conti
+  correct
+  correctly
+  count
+  d gkn
+  d kwp
+  d89zP
+  dABENDORF
+  dATEN
+  dEFAULT
+  dELPHI
+  dIAGNOSE
+  dIAGNOSEPROTOKOLL
+  dIAGNOSEPROTOKOLLE
+  dIAGNOSEkONZEPT
+  dIFFIE
+  dIREKTSCHREIBEN
+  dISPLAY
+  dISTANCE
+  dONELLY
+  dRIVELINE
+  dUNLOP
+  dataset
+  daten
+  datenbytes_local
+  datum
+  delay
+  denied
+  denso
+  deutsch
+  diagnosekonzept
+  diagnoseprotokoll
+  diagnostic
+  digitalargument
+  disable
+  doduco
+  done 0
+  download
+  during
+  e zOLLNER
+  eATON
+  eINGANGSPUNKT
+  eLECTRIC
+  eLECTRONIC
+  eLECTRONICS
+  eLEKTROMATIK
+  eLEKTRONIK
+  eNTPRELLPHASE
+  eUROPE
+  ecucomment
+  ecuiDENTIFICATIONdATAtABLE
+  eingespielt
+  einzel_puffer
+  element
+  endekennung
+  english
+  error
+  erstellungsddatum
+  erw NEIN f
+  erw NEIN name typ f
+  erw NEIN ort orttext
+  ews                                                      M
+  exceed
+  exhaust
+  expired
+  extension
+  f bmw
+  f peiker
+  fAHRZEUGTEILE
+  fALLS
+  fEHLER
+  fEHLERART text wert EIN
+  fEHLERKENNZEICHNUNG
+  fEHLERORT ort orttext
+  fEHLERORT sb status
+  fEHLERSYMPTOM
+  fLASHABLAGE
+  fLASHABLAGEN
+  fORMAT
+  fREIE
+  fREIGABE
+  fREISCHALTCODEEINGABE
+  fUNKWERK
+  falls MODE
+  falsche
+  falsche Response
+  falscher
+  false
+  fdetailstruktur
+  fehler
+  fehlerhaft
+  flash
+  format
+  forttexte
+  freie Ablagen
+  freischaltcode
+  fscCHECK
+  fscWRITE
+  functional software version
+  g8/   0PU
+  g80   0Pf
+  gEMEL
+  gENTEX
+  gateway
+  general
+  geprueft
+  getrag
+  glich sind
+  glichen Diagnose-Protokolle
+  glichen Diagnoseprotokolle
+  groesse
+  hABERL
+  hARDWARE
+  hARMAN
+  hELBAKO
+  hELLA
+  hELLMAN
+  hERSTELLDATUM
+  hERSTELLER
+  hERSTELLER artnr arttext
+  hINWEISE
+  hIRSCHMANN
+  hITACHI
+  hOERBIGER
+  hUMMEL
+  hYDRO
+  hfk NEIN f
+  high_nibble
+  hlt ein Diagnoseprotokoll aus
+  hlte Protokoll aus
+  hwref
+  iDENTDATEN
+  iDENTIFIKATION
+  iNCLUDE
+  iNDEX
+  iNFORMATION
+  iNITIALISIERUNG
+  iNSTRUMENTS
+  iNVALID
+  iSYS RTS GmbH
+  ident
+  identification
+  idetailstruktur
+  illegal
+  improper
+  in Hex-Form
+  incorrect
+  ind NEIN f
+  index
+  index 0
+  inhalt
+  initialisierung
+  interpretation
+  invalid
+  issuer
+  jATCO
+  jOBrESULT
+  jOBrESULT gW
+  jOHNSON
+  jahr 0
+  jobcomment
+  jobname
+  jobresult
+  jobresultextended
+  kAMMERER
+  kARDON
+  kEIHIN
+  kLARTEXT
+  kOMMUNIKATION
+  kOMMUNIKATIONSPARAMETER
+  kOSTAL
+  kRUPP
+  kein Signal oder Wert
+  kein passendes Fehlersymptom
+  keine
+  konzept
+  l sgbd
+  lABEL
+  lAENGE
+  lENKSYSTEME
+  lESEN
+  lIEFERANTEN
+  lIGHTING
+  lOEWE
+  label
+  lenFsc
+  lenTransmit
+  lesbar
+  lesefehler
+  lesen
+  level
+  locked
+  locked 0
+  low_nibble
+  lsbeck
+  lz NEIN f
+  mAGNA
+  mAGNETI
+  mARELLI
+  mARQUARDT
+  mASTER
+  mECHATRONICS
+  mEGAMOS
+  mEHRERE
+  mELCO
+  mOBIL
+  mODUS
+  mONAT
+  mOTOROLA
+  mOTORSTEUERGERAETE
+  mOTOmETER
+  maxanzahl
+  mechanismus
+  message
+  message catalogue version
+  milage
+  mode_byte
+  monat
+  monat 0
+  nACHARBEIT
+  nAMEN
+  nUMMER
+  name typ f
+  negative
+  nicht
+  nicht definiert
+  nicht erteilt
+  noch nicht versucht oder Kommunikation gest
+  nr auth
+  nr konzept
+  nr lief
+  number
+  oder alternativ
+  oder l
+  ohne Zwischenraum uebertragen
+  operating system version
+  origin
+  pAKET
+  pARAGON
+  pETRI
+  pFLICHJOBS
+  pHILIPS
+  pIONEER
+  pLAETZE
+  pRESTA
+  pROTOKOLL
+  pROTOKOLLE
+  package
+  param
+  parameters
+  passen
+  pcode
+  pcode NEIN f
+  pecuhn
+  pending
+  prgref
+  prgrefb
+  print
+  programming
+  prot                                                       p
+  pruefung
+  r EWS
+  r EWS4
+  r Freischaltcodeeingabe
+  r eine Auswahl an den Aufrufer zur
+  rEADdATAbYcOMMONiDENTIFIER
+  rEADecuiDENTIFICATION
+  rEINSHAGEN
+  rEMES
+  rESPONSE
+  rESULTS
+  rEUTLINGEN
+  range
+  rd electronic
+  rde das Aufleuchten einer Warnlampe verursachen
+  rde kein Aufleuchten einer Warnlampe verursachen
+  received
+  reference
+  regulation
+  reject
+  repair
+  repeat
+  request
+  requested
+  required
+  reserved - currently unused
+  response
+  response lief
+  response sb text
+  result
+  resultcomment
+  resultname
+  resulttype
+  retval
+  revision
+  routine
+  rst GmbH
+  sACHS
+  sCHLACHETZKI
+  sCHLACHETZKI                                  tHU
+  sCHNITTSTELLE
+  sCHRADER
+  sCHWELLE
+  sECRETkEY
+  sERIENNUMMER
+  sERVER
+  sETfsclEN
+  sHORLOCK
+  sIEMENS
+  sIGNAL
+  sIMPLE
+  sLAVE
+  sOFTWARENUMMER
+  sTATI
+  sTATUS
+  sTATeWSvERtXT
+  sTATfREEsKtXT
+  sTEERING
+  sTEUERGER
+  sTEUERGERAETEADRESSE
+  sTEUERGERAETS
+  sTEYR
+  sUEDAFRIKA
+  sWTfEHLER
+  sYMETRISCH
+  sYSTEM
+  sYSTEMS
+  sYSTEMsUPPLIERecusERIALnUMBER
+  sb status
+  schlug
+  schreiben
+  schreibfehler
+  security
+  segment
+  sequence
+  serial
+  seriennr
+  seriennummer
+  server
+  service
+  setzen
+  signatur
+  signature
+  signaturpruefung
+  simulation
+  sk                                                 w
+  sk 1P
+  sk_data
+  slave
+  specified
+  speicherplatz
+  sprache
+  sst sich aktivieren
+  sst sich nicht mehr schreiben/lesen
+  sst sich noch schreiben
+  statclientauthtxt
+  statewsvertxt
+  status
+  status 8 error
+  steuern
+  storniert
+  string
+  subfunction
+  supported
+  suspended
+  swtfehler
+  t  HIGH
+  t  LOW
+  t im Klartext
+  tABLE
+  tEILENUMMER
+  tEMIC
+  tESTBEDINGUNGEN
+  tEVES
+  tHERMOCONTROL
+  tHYSSEN
+  tabelle
+  table
+  table JobResult STATUS_TEXT
+  table KONZEPT_TABELLE KONZEPT_TEXT
+  table Lieferanten LIEF_TEXT
+  table f
+  tag 0
+  te-Verantwortlicher
+  telegram
+  temic
+  tester
+  transfer
+  uLRICH
+  unbekannt
+  unbekannte Fehlerart
+  unbekannter Fehlerort
+  unbekannter Hersteller
+  unbekanntes
+  ungueltig
+  ungueltiges
+  unknown
+  unknown rang konzept
+  unlock
+  unplausibles Signal oder Wert
+  upload
+  usage
+  vALEO
+  vARIANTEN
+  vERANTWORTLICHER
+  vERSION
+  vERSIONS
+  vERSIONSINDEX
+  vIMERCATI
+  vISTEON
+  validity
+  vehicle
+  verify
+  version
+  version 0
+  vmecuh
+  vorhanden
+  wABCO
+  wANYU
+  wARNLAMPE
+  wEBASTO
+  wESTFALIA
+  wRITEdATAbYcOMMONiDENTIFIER
+  wenn Okay
+  wenn fehlerfrei
+  werden die entsprechenden Results
+  wichtige Hinweise
+  write
+  zUSTANDES
+  zWISCHENRAUM
+  zertifikat
+  zertifikatsinhalt
+  zugriff
+  zusammen

@@ -1,0 +1,1560 @@
+SGBD file : MS410DS2.prg
+Source    : 
+Size      : 253017 bytes
+Jobs/names: 517
+
+============================================================
+SECURITY / FLASH / EWS / PROG JOBS
+============================================================
+  AIF_ANZAHL_PROG
+  AIF_NICHT_PROGRAMMIERT
+  CO_ABGLEICH_PROGRAMMIEREN
+  CO_ABGLEICH_PROGRAMMIEREN_STATUS
+  EDIC_RESET
+  ISN_LESEN
+  ISN_LESEN_WERT
+  PROGRAMMIEREN
+  PRUEFSTEMPEL_SCHREIBEN
+  STATUS_UPROG_EINH
+  STATUS_UPROG_WERT
+  UPROG
+  UPROG_AUS
+  UPROG_EIN
+
+============================================================
+ALL JOB / RESULT / PARAM NAMES
+============================================================
+  A1_0
+  A1_1
+  A2_0
+  A2_1
+  A3_0
+  A3_1
+  A4_0
+  A4_1
+  A5_0
+  A5_1
+  A6_0
+  A6_1
+  A7_0
+  A7_1
+  A8_0
+  A8_1
+  ABFRAGEN
+  ABGAS_VARIANTE
+  ABGAS_VARIANTE_LESEN
+  ABGAS_VARIANTE_WERT
+  ABGESPEICHERT
+  ADAPT_LOESCHEN
+  AIF_AENDERUNGS_INDEX
+  AIF_ANZAHL_PROG
+  AIF_BEHOERDEN_NR
+  AIF_DATUM
+  AIF_FG_NR
+  AIF_LESEN
+  AIF_NICHT_PROGRAMMIERT
+  AIF_SW_NR
+  AIF_ZB_NR
+  AKTIV
+  AKTUELL
+  ALLE
+  ALLER
+  ANSTEUERN
+  ANZAHL
+  ARGCOMMENT
+  ARGTYPE
+  ARGUMENT
+  ARTNR
+  ARTTEXT
+  AUSLESEN
+  AUSSCHALTEN
+  AUSSER
+  AUSZULESENDEN
+  AUTHOR
+  BEIM
+  BETRIEB
+  BETRIEBSWMATRIX
+  BINARY
+  BITS
+  BUSY
+  BYTE
+  BYTE1
+  BYTE2
+  BYTE3
+  COMMENT
+  CO_ABGLEICH_LESEN
+  CO_ABGLEICH_PROGRAMMIEREN
+  CO_ABGLEICH_PROGRAMMIEREN_STATUS
+  CO_ABGLEICH_VERSTELLEN
+  CO_VERSTELL_WERT
+  DEFINIERT
+  DEUTSCH
+  DIAGNOSE_ENDE
+  DIGITALER
+  DONE
+  DREI
+  ECUCOMMENT
+  EDIC_RESET
+  EEPROM1
+  EEPROM2
+  EINH
+  EINSCHALTEN
+  EINZELNEN
+  ELEKTRISCHER
+  ENGLISH
+  EPROM
+  EPROM1
+  EPROM2
+  ERFOLGREICH
+  ERGEBNIS
+  ERREICHT
+  ERROR_ARGUMENT
+  ERROR_ECU_FUNCTION
+  ERROR_ECU_NACK
+  ERROR_ECU_NUMBER
+  ERROR_ECU_PARAMETER
+  ERROR_ECU_REJECTED
+  ERROR_ECU_UNKNOWN_STATUSBYTE
+  ERROR_SG_FUNCTION
+  FAKT_A
+  FAKT_B
+  FARTMATRIX
+  FARTTEXTE
+  FEHLERFREI
+  FEHLERHAFT
+  FEHLT
+  FORTTEXTE
+  FREIE
+  FS_LESEN
+  FS_LOESCHEN
+  FS_QUICK_LESEN
+  FS_SHADOW_LESEN
+  FUER
+  FUMWELTTEXTE
+  F_ANZ_NR
+  F_ART1_NR
+  F_ART1_TEXT
+  F_ART2_NR
+  F_ART2_TEXT
+  F_ART3_NR
+  F_ART3_TEXT
+  F_ART4_NR
+  F_ART4_TEXT
+  F_ART5_NR
+  F_ART5_TEXT
+  F_ART6_NR
+  F_ART6_TEXT
+  F_ART7_NR
+  F_ART7_TEXT
+  F_ART8_NR
+  F_ART8_TEXT
+  F_ART_ANZ
+  F_BETRIEBSTUNDEN_WERT
+  F_BSZ_AKT
+  F_BSZ_ALT
+  F_CODEHEX
+  F_HFK
+  F_LOGISTIK
+  F_LZ
+  F_ORT_NR
+  F_ORT_TEXT
+  F_UW1_EINH
+  F_UW1_NR
+  F_UW1_TEXT
+  F_UW1_WERT
+  F_UW2_EINH
+  F_UW2_NR
+  F_UW2_TEXT
+  F_UW2_WERT
+  F_UW3_EINH
+  F_UW3_NR
+  F_UW3_TEXT
+  F_UW3_WERT
+  F_UW4_EINH
+  F_UW4_NR
+  F_UW4_TEXT
+  F_UW4_WERT
+  F_UW_ANZ
+  GEGEN
+  GESCHLOSSEN
+  GESPEICHERTEN
+  IDENT
+  ID_AIF_VORHANDEN
+  ID_AI_NR
+  ID_BMW_NR
+  ID_BUS_INDEX
+  ID_COD_INDEX
+  ID_DATUM_JAHR
+  ID_DATUM_KW
+  ID_DIAG_INDEX
+  ID_EML
+  ID_HW_NR
+  ID_LAMBDA_STEREO
+  ID_LIEF_NR
+  ID_LU_MESSUNG
+  ID_MOTOR
+  ID_OBD2
+  ID_PROD_NR
+  ID_SG_HERSTELLER
+  ID_SW_NR
+  IMMER
+  INFO
+  INHALT
+  INITIALISIERUNG
+  ISN_LESEN
+  ISN_LESEN_WERT
+  JOBCOMMENT
+  JOBNAME
+  JOBRESULT
+  JOB_STATUS
+  KLEMMT
+  KMW1
+  KMW2
+  KMW3
+  KMW4
+  KMW5
+  KMW6
+  LAMBDA_COUNTER
+  LANG
+  LESEN
+  LESEN_SYSTEMCHECK_LAUFUNRUHE
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_STATUS
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL1_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL2_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL3_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL4_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL5_WERT
+  LESEN_SYSTEMCHECK_LAUFUNRUHE_ZYL6_WERT
+  LETZTEN
+  LEVEL
+  LINRAM
+  LOESCHEN
+  LONG
+  LOSSES
+  M52_410
+  MASK
+  MECHANISCHES
+  MEHR
+  MITT
+  MOMENTAN
+  MUESSEN
+  NACH
+  NAME
+  NEIN
+  NICHT
+  NICHTS
+  NULLEINSTEXTE
+  ODER
+  OEFFNENDE
+  OFFEN
+  OKAY
+  ORIGIN
+  ORTTEXT
+  PROGRAMMIEREN
+  PRUEFSTEMPEL_LESEN
+  PRUEFSTEMPEL_SCHREIBEN
+  QUELLE
+  RAM1E
+  RAM1I
+  RAM2E
+  RAM2I
+  RAM_LESEN
+  RAM_LESEN_ADRESSE
+  RAM_LESEN_ANZAHL_BYTE
+  RAM_LESEN_EINH
+  RAM_LESEN_WERT
+  REAL
+  RESULT
+  RESULTCOMMENT
+  RESULTTYPE
+  REVISION
+  ROM_LESEN
+  ROM_LESEN_ADRESSE
+  ROM_LESEN_ANZAHL_BYTE
+  ROM_LESEN_EINH
+  ROM_LESEN_WERT
+  SCHLIESSENDE
+  SELECTOR
+  SONST
+  SPORADISCHER
+  SPRACHE
+  STATISCHER
+  STATUS_AAV_EIN
+  STATUS_AC_EIN
+  STATUS_ADD
+  STATUS_ADD_2
+  STATUS_ADD_2_EINH
+  STATUS_ADD_2_WERT
+  STATUS_ADD_EINH
+  STATUS_ADD_WERT
+  STATUS_AN_LUFTTEMPERATUR
+  STATUS_AN_LUFTTEMPERATUR_EINH
+  STATUS_AN_LUFTTEMPERATUR_WERT
+  STATUS_ASR_EIN
+  STATUS_CAN_EIN
+  STATUS_CHECKSUMME_WERT
+  STATUS_CODIER_CHECKSUMME
+  STATUS_CO_ABGLEICH_FREIE_ZELLEN
+  STATUS_CO_ABGLEICH_WERT
+  STATUS_DIGITAL
+  STATUS_DKP_VOLT
+  STATUS_DKP_VOLT_EINH
+  STATUS_DKP_VOLT_WERT
+  STATUS_DWA_EIN
+  STATUS_EINSPRITZZEIT
+  STATUS_EINSPRITZZEIT_EINH
+  STATUS_EINSPRITZZEIT_WERT
+  STATUS_EKP_EIN
+  STATUS_FS_EIN
+  STATUS_GESCHWINDIGKEIT
+  STATUS_GESCHWINDIGKEIT_EINH
+  STATUS_GESCHWINDIGKEIT_WERT
+  STATUS_GE_EIN
+  STATUS_H_SONDE
+  STATUS_H_SONDE_2
+  STATUS_H_SONDE_2_EINH
+  STATUS_H_SONDE_2_WERT
+  STATUS_H_SONDE_EINH
+  STATUS_H_SONDE_WERT
+  STATUS_INT
+  STATUS_INT_2
+  STATUS_INT_2_EINH
+  STATUS_INT_2_WERT
+  STATUS_INT_EINH
+  STATUS_INT_WERT
+  STATUS_KLAPPE_EIN
+  STATUS_KLOPF_ADC1
+  STATUS_KLOPF_ADC1_EINH
+  STATUS_KLOPF_ADC1_WERT
+  STATUS_KLOPF_ADC2
+  STATUS_KLOPF_ADC2_EINH
+  STATUS_KLOPF_ADC2_WERT
+  STATUS_KO_EIN
+  STATUS_KO_RELAIS
+  STATUS_K_MW_1
+  STATUS_K_MW_1_EINH
+  STATUS_K_MW_1_WERT
+  STATUS_K_MW_2
+  STATUS_K_MW_2_EINH
+  STATUS_K_MW_2_WERT
+  STATUS_K_MW_3
+  STATUS_K_MW_3_EINH
+  STATUS_K_MW_3_WERT
+  STATUS_K_MW_4
+  STATUS_K_MW_4_EINH
+  STATUS_K_MW_4_WERT
+  STATUS_K_MW_5
+  STATUS_K_MW_5_EINH
+  STATUS_K_MW_5_WERT
+  STATUS_K_MW_6
+  STATUS_K_MW_6_EINH
+  STATUS_K_MW_6_WERT
+  STATUS_LAMBDAREGELUNG_1_EIN
+  STATUS_LAMBDAREGELUNG_2_EIN
+  STATUS_LAMBDA_ADD_1
+  STATUS_LAMBDA_ADD_2
+  STATUS_LAMBDA_COUNTER
+  STATUS_LAMBDA_COUNTER_EINH
+  STATUS_LAMBDA_COUNTER_WERT
+  STATUS_LAMBDA_INTEGRATOR_1
+  STATUS_LAMBDA_INTEGRATOR_2
+  STATUS_LAMBDA_MUL_1
+  STATUS_LAMBDA_MUL_2
+  STATUS_LAST
+  STATUS_LAST_EINH
+  STATUS_LAST_WERT
+  STATUS_LL_EIN
+  STATUS_LL_LUFTBEDARF
+  STATUS_LL_LUFTBEDARF_EINH
+  STATUS_LL_LUFTBEDARF_WERT
+  STATUS_LL_REGLER
+  STATUS_LL_REGLER_EINH
+  STATUS_LL_REGLER_WERT
+  STATUS_LMM
+  STATUS_LMM_EINH
+  STATUS_LMM_MASSE
+  STATUS_LMM_VOLT
+  STATUS_LMM_VOLT_EINH
+  STATUS_LMM_VOLT_WERT
+  STATUS_LMM_WERT
+  STATUS_LS_VKAT_HEIZUNG_TV_1
+  STATUS_LS_VKAT_HEIZUNG_TV_2
+  STATUS_LS_VKAT_SIGNAL_1
+  STATUS_LS_VKAT_SIGNAL_2
+  STATUS_L_SONDE
+  STATUS_L_SONDE_2
+  STATUS_L_SONDE_2_EINH
+  STATUS_L_SONDE_2_WERT
+  STATUS_L_SONDE_EINH
+  STATUS_L_SONDE_WERT
+  STATUS_MOTORDREHZAHL
+  STATUS_MOTORDREHZAHL_EINH
+  STATUS_MOTORDREHZAHL_WERT
+  STATUS_MOTORTEMPERATUR
+  STATUS_MOTORTEMPERATUR_EINH
+  STATUS_MOTORTEMPERATUR_WERT
+  STATUS_MSR_EIN
+  STATUS_MUL
+  STATUS_MUL_2
+  STATUS_MUL_2_EINH
+  STATUS_MUL_2_WERT
+  STATUS_MUL_EINH
+  STATUS_MUL_WERT
+  STATUS_NW_IST_POSITION
+  STATUS_NW_IST_POSITION_EINH
+  STATUS_NW_IST_POSITION_WERT
+  STATUS_NW_POSITION
+  STATUS_NW_POSITION_EINH
+  STATUS_NW_POSITION_WERT
+  STATUS_RUN_LOS_EIN
+  STATUS_SLP_EIN
+  STATUS_SLV_EIN
+  STATUS_SYSTEMCHECK_LAUFUNRUHE
+  STATUS_TAST_LL_STELLER
+  STATUS_TAST_LL_STELLER_EINH
+  STATUS_TAST_LL_STELLER_WERT
+  STATUS_TEXT
+  STATUS_UBATT
+  STATUS_UBATT_EINH
+  STATUS_UBATT_WERT
+  STATUS_UPROG_EINH
+  STATUS_UPROG_WERT
+  STATUS_VANOS_EIN
+  STATUS_VANOS_FRUEH_VERST_ZEIT
+  STATUS_VANOS_FRUEH_VERST_ZEIT_EINH
+  STATUS_VANOS_FRUEH_VERST_ZEIT_WERT
+  STATUS_VANOS_SPAET_VERST_ZEIT
+  STATUS_VANOS_SPAET_VERST_ZEIT_EINH
+  STATUS_VANOS_SPAET_VERST_ZEIT_WERT
+  STATUS_VANOS_VERSTELLWINKEL
+  STATUS_VANOS_VERSTELLWINKEL_EINH
+  STATUS_VANOS_VERSTELLWINKEL_WERT
+  STATUS_VL_EIN
+  STATUS_ZSR
+  STATUS_ZSR_EINH
+  STATUS_ZSR_WERT
+  STATUS_ZUENDWINKEL
+  STATUS_ZUENDWINKEL_EINH
+  STATUS_ZUENDWINKEL_WERT
+  STATUS_Z_FL_LESEN
+  STATUS_Z_FL_LESEN_WERT
+  STAT_AC_EIN
+  STAT_AN_LUFTTEMPERATUR_WERT
+  STAT_EINSPRITZZEIT_WERT
+  STAT_KO_EIN
+  STAT_LAMBDA_ADD_1_EINH
+  STAT_LAMBDA_ADD_1_WERT
+  STAT_LAMBDA_ADD_2_EINH
+  STAT_LAMBDA_ADD_2_WERT
+  STAT_LAMBDA_INTEGRATOR_1_EINH
+  STAT_LAMBDA_INTEGRATOR_1_WERT
+  STAT_LAMBDA_INTEGRATOR_2_EINH
+  STAT_LAMBDA_INTEGRATOR_2_WERT
+  STAT_LAMBDA_MUL_1_EINH
+  STAT_LAMBDA_MUL_1_WERT
+  STAT_LAMBDA_MUL_2_EINH
+  STAT_LAMBDA_MUL_2_WERT
+  STAT_LAST_WERT
+  STAT_LMM_MASSE_EINH
+  STAT_LMM_MASSE_WERT
+  STAT_LS_VKAT_HEIZUNG_TV_1_EINH
+  STAT_LS_VKAT_HEIZUNG_TV_1_WERT
+  STAT_LS_VKAT_HEIZUNG_TV_2_EINH
+  STAT_LS_VKAT_HEIZUNG_TV_2_WERT
+  STAT_LS_VKAT_SIGNAL_1_EINH
+  STAT_LS_VKAT_SIGNAL_1_WERT
+  STAT_LS_VKAT_SIGNAL_2_EINH
+  STAT_LS_VKAT_SIGNAL_2_WERT
+  STAT_MOTORDREHZAHL_WERT
+  STAT_MOTORTEMPERATUR_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_STATUS
+  STAT_SYSTEMCHECK_LAUFUNRUHE_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL1_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL2_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL3_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL4_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL5_WERT
+  STAT_SYSTEMCHECK_LAUFUNRUHE_ZYL6_WERT
+  STAT_UBATT_WERT
+  STAT_ZUENDWINKEL_WERT
+  STEREO
+  STEUERN_ABGASKLAPPE
+  STEUERN_EKP
+  STEUERN_EV_1
+  STEUERN_EV_2
+  STEUERN_EV_3
+  STEUERN_EV_4
+  STEUERN_EV_5
+  STEUERN_EV_6
+  STEUERN_KO
+  STEUERN_LL_STELLER
+  STEUERN_TEV
+  STEUERN_VANOS
+  STRING
+  S_AAV
+  S_ABGAS
+  S_AC
+  S_ASC
+  S_CAN
+  S_DWA
+  S_EKP
+  S_FS
+  S_GE
+  S_KLAPPE
+  S_KO
+  S_KO_REL
+  S_LL
+  S_MSR
+  S_REG1
+  S_REG2
+  S_RUN_LOSSES
+  S_SLP
+  S_SLV
+  S_VANOS
+  S_VL
+  UEBERGEBEN
+  UMWELT
+  UNPLAUSIBEL
+  UPROG
+  UPROG_AUS
+  UPROG_EIN
+  UWF_A
+  UWF_B
+  UWNR
+  UWTEXT
+  UW_1
+  UW_2
+  UW_3
+  UW_4
+  UW_EINH
+  VALUE
+  VERB
+  VERST
+  VORGEGEB
+  VORHANDEN
+  WARNING
+  WENN
+  WERDEN
+  WERT
+  WICHTIGE
+  XQSOLL
+  ZELLE
+  ZURUECK
+
+============================================================
+OTHER TEXT (comments, units, tables)
+============================================================
+  0 aif
+  0 bETRIEBSWmATRIX
+  0 stat
+  0 status
+  0 tAST
+  0 wenn job nicht erfolgreich
+  0-255 bzw. 0x00-0xFF
+  0x12be
+  0xD1C9
+  0xD28b
+  0xD2AD
+  0xD2af
+  0xD2bb
+  0xDA1E
+  0xDA2A
+  0xDA38
+  0xDA45
+  0xDA50
+  0xDA5A
+  0xDA5B
+  0xDA63
+  0xDA64
+  0xDA65
+  0xDA66
+  0xDA68
+  0xDA69
+  0xDAA4
+  0xE78E
+  0xEDE6
+  0xFA86
+  0xFAFC
+  1 aif
+  1 status
+  1 vANOS
+  1 wenn job erfolgreich
+  1/min
+  2 error
+  2 status
+  3 status
+  3/2 Wege
+  4 abgas
+  4 bmw
+  4 stat
+  4 status
+  5 Fehlerbyte
+  5 aif
+  5 status
+  6 stat
+  6 status
+  7 aif
+  7 stat
+  7 status
+  8 stat
+  8 status
+  A   fartmatrix
+  A aBGASRELEVANTER
+  A dROSSELKLAPPENWINKEL gRAD
+  ADC Kanal Klopfsensor 1 Spannung Wert
+  ADC Kanal Klopfsensor 2 Spannung Wert
+  ADC Spannung Klopfsensor 1
+  ADC Spannung Klopfsensor 2
+  ADD-Signal
+  ADD-Signal Bank 2
+  ADD-Signal Wert
+  ADRESSE                                                   s
+  AKTUELL                                                 s
+  ALT                                                     s
+  ASC - Signal Eingriff zu lang
+  ASC / MSR   Signalkombination unplausibel
+  Abgasklappe
+  Abgasklappe ansteuern
+  Abgasrelevanter Fehler
+  Abgasvariante 0
+  Absperrventil Aktivkohlefilter
+  Absperrventil klemmt
+  Adaptionen loeschen
+  Adaptionsw_ADD_1
+  Adaptionsw_ADD_2
+  Adaptionsw_MUL_1
+  Adaptionsw_MUL_2
+  Aenderungsindex
+  Aktuell freie  Abgleichmoeglichkeiten
+  Aktuellen Abgleichwert
+  Ansauglufttemp
+  Ansauglufttemperatur
+  Ansauglufttemperatur auslesen
+  Anzahl Programmiervorgaenge
+  Anzahl der Fehlerarten des SG
+  Anzahl der Umweltbedingungen des einzelnen Fehlers
+  Anzahl der auszulesenden BYTES
+  Anzahl der gespeicherten Fehler
+  Aus / 1
+  Auslesen der Abgasvariante
+  Auslesen des Anwender-Info-Feldes
+  Auslesen des Fehlerspeichers
+  Auslesen des Pruefstempels
+  Auslesen des QUICK Fehlerspeichers
+  Auslesen des Zahnflankenfehler
+  B lEERLAUFSTELLER
+  BMW TI-433 Schiefer
+  BMW TP-421 Weber
+  BMW-Hardwarenummer
+  BMW-Teilenummer
+  BYTE                                                     s
+  Bank 1
+  Bank 2
+  Batteriespannung
+  Batteriespannung Wert
+  Behoerdennummer
+  Beliebige EPROM - Zellen auslesen
+  Beliebige RAM - Zellen auslesen
+  Beschreiben des Pruefstempels
+  Betriebsstundenzaehler beim letzten Loeschen
+  Betriebsstundenzahler aktuell
+  Betriebstundenzaehler  des einzelnen Fehlers als Wert
+  BetriebswMatrix
+  Bosch
+  Bus-Index
+  C lAST MG
+  CAN-Baustein Bus aus
+  CAN-Baustein warning level erreicht
+  CO-Abgleich lesen
+  CO-Abgleich programmieren
+  Codier - Checksumme abfragen
+  Codier-Index
+  Counter fuer die Einschaltbedingung Lambdasonde
+  D gESCHWINDIGKEIT KM
+  DWA-Eingang
+  Default Init-Job
+  Diagnose-Index
+  Diagnosefehler TE
+  Diagnoselampe
+  Dk_winkel
+  Drosselklappenpotentiometer
+  Drosselklappenstellung  auslesen
+  Drosselklappenwinkel
+  E gANG
+  EDIC-Reset
+  EKP-Relais ansteuern
+  EML - Signal Eingriff zu lang
+  EML M70
+  EML M73
+  ER linram
+  EV  1 ansteuern
+  EV  2 ansteuern
+  EV  5 ansteuern
+  EV  6 ansteuern
+  EV 3 ansteuern
+  EV 4 ansteuern
+  EWS-Signal
+  EWS-Signal fehlerhaft
+  Einheit
+  Einheit Ansauglufttemperatur
+  Einheit Drosselklappenpoti in V
+  Einheit Einspritzzeit
+  Einheit HEX
+  Einheit LL-Regler
+  Einheit Lambdasondenheizung  1 in
+  Einheit Lambdasondenheizung  2 in
+  Einheit Last
+  Einheit Luftmasse in kg/h
+  Einheit Motordrehzahl
+  Einheit Motortemperatur
+  Einheit NW-Position
+  Einheit Nockenwellenposition
+  Einheit Tastverhaeltnis
+  Einheit Ubat
+  Einheit V
+  Einheit Vanos Verstellzeit Frueh
+  Einheit Vanos Verstellzeit Spaet
+  Einheit Volt
+  Einheit Zuendwinkel
+  Einheit inc
+  Einheit kmh
+  Einspritzventil Zylinder 1
+  Einspritzventil Zylinder 2
+  Einspritzventil Zylinder 3
+  Einspritzventil Zylinder 4
+  Einspritzventil Zylinder 5
+  Einspritzventil Zylinder 6
+  Einspritzzeit
+  Ergebnis
+  Ergebnis Ansauglufttemperatur
+  Ergebnis Drosselklappenpoti
+  Ergebnis Einspritzzeit
+  Ergebnis Klopfsensor Zyl. 1 MW
+  Ergebnis Klopfsensor Zyl. 2 MW
+  Ergebnis Klopfsensor Zyl. 3 MW
+  Ergebnis Klopfsensor Zyl. 4 MW
+  Ergebnis Klopfsensor Zyl. 5 MW
+  Ergebnis Klopfsensor Zyl. 6 MW
+  Ergebnis LL-Regler
+  Ergebnis Lambdasondenheizung  1
+  Ergebnis Lambdasondenheizung  2
+  Ergebnis Last
+  Ergebnis Luftmasse
+  Ergebnis Motordrehzahl
+  Ergebnis Motortemperatur
+  Ergebnis NW-Position
+  Ergebnis Nockenwellenposition
+  Ergebnis Tastverhaeltnis LL-Steller
+  Ergebnis Ubat
+  Ergebnis Vanos-Verstellzeit Frueh
+  Ergebnis Vanos-Verstellzeit Spaet
+  Ergebnis Zuendwinkel
+  ErgebnisWert
+  Es muessen immer alle drei Argumente im Bereich
+  F nOCKENWELLENWINKEL gRAD
+  FArtMatrix
+  FArtTexte
+  FOrtTexte
+  FUmweltTexte
+  Fahrgestellnummer
+  Fahrzeuggeschwindigkeit
+  Fehler Sekundaerluftsystem Bank 1
+  Fehler Sekundaerluftsystem Bank 2
+  Fehler beim Absaugen im Tanksystem
+  Fehler momentan nicht vorhanden
+  Fehler momentan vorhanden
+  Fehler nach Entprellung abgespeichert
+  Fehlerart 1 Index
+  Fehlerart 1 Text
+  Fehlerart 2 Index
+  Fehlerart 2 Text
+  Fehlerart 3 Index
+  Fehlerart 3 Text
+  Fehlerart 4 Index
+  Fehlerart 4 Text
+  Fehlerart 5 Index
+  Fehlerart 5 Text
+  Fehlerart 6 Index
+  Fehlerart 6 Text
+  Fehlerart 7 Index
+  Fehlerart 7 Text
+  Fehlerart 8  Text
+  Fehlerart 8 Index
+  Fehlercode des SG als Index
+  Fehlercode des SG als Text
+  Fehlerlogistikzaehler
+  Fertigungsdatum
+  Fuellstandssignal Reservelampe
+  Funkenbrenndauer high
+  Funkenbrenndauer low
+  Funktionstest Tankentlueftungsvenzil
+  GEFUNDEN KEIN
+  GEFUNDEN sb status
+  Gang-Information
+  Geraeuschwert
+  Geschwindigkeit
+  Grad C
+  Grad DK
+  Grad KW
+  Grad NW
+  H lAST linram
+  HIGH MS
+  HLM Spannung
+  Haeufigkeit des einzelnen Fehlers
+  Herstelldatum Jahr
+  Herstelldatum KW
+  INT-Signal
+  INT-Signal Bank 2
+  INT-Signal Wert
+  ISN als  WERT
+  Ident-Daten fuer DME
+  Information SGBD
+  Integrator_1
+  Integrator_2
+  Ist ein AIF vorhanden
+  JobResult
+  KAT Gesamtwirkungsgrad Bank 1
+  KAT Gesamtwirkungsgrad Bank 2
+  KAT-V
+  KS-Signalverstaerkung
+  Kein EML verb
+  Klimakompressorrelais ansteuern
+  Klopfsensor 1
+  Klopfsensor 2
+  Kurbelwellen - Gebersignal
+  Kurbelwellensegmentadaption am Anschlag
+  Kurzschluss gegen Masse
+  Kurzschluss gegen U-Batt
+  L-Sondenspannung 1
+  L-Sondenspannung 2
+  LESEN                                               s
+  LESEN                                             s
+  LMM - Spannung Wert
+  LMM Spannungswert
+  LOW MS
+  Lambdaregelung nach vorgegeb. Zeit nicht aktiv
+  Lambdaregleradaption
+  Lambdareglere Bank 1
+  Lambdareglere Bank 2
+  Lambdareglergrenze Bank 1
+  Lambdareglergrenze Bank 2
+  Lambdasonde 1
+  Lambdasonde 2
+  Lambdasonde 3
+  Lambdasonde 4
+  Lambdasonde_1
+  Lambdasonde_2
+  Lambdasondenheizung  1  auslesen
+  Lambdasondenheizung  2  auslesen
+  Lambdasondenheizung Sonde 1
+  Lambdasondenheizung Sonde 2
+  Lambdasondenheizung Sonde 3
+  Lambdasondenheizung Sonde 4
+  Laufunruhemessung sonst 0
+  Leerlaufsteller
+  Leerlaufsteller / oeffnende Spule
+  Leerlaufsteller / schliessende Spule
+  Leerlaufsteller ansteuern
+  Lieferanten-Nummer
+  Loeschen des Fehlerspeichers
+  Luftbedarf LL - Steller
+  Luftmasse
+  Luftmassenmesser
+  MASKIERT                                                  s
+  MIN lambda
+  MIN mOTORDREHZAHL linram
+  MIN mOTORTEMPERATUR linram
+  MS 41.0 fuer M52 Flash
+  MS aDAPTIONSW
+  MS iNTEGRATOR
+  MS lAMBDASONDE
+  MS tAST
+  MS vANOS
+  MS vERSTELLWINKEL linram
+  MSR - Signal Eingriff zu lang
+  MUL-Signal
+  MUL-Signal Bank 2
+  MUL-Signal Wert
+  MUL-Signal Wert Bank 2
+  Magnetventil Running losses
+  Mon Feb 22 15
+  Motorbetriebszustand
+  Motordrehzahl
+  Motordrehzahl auslesen
+  Motortemp. U-Wert
+  Motortemperatur
+  Motortemperatur Wert
+  Motortemperatur auslesen
+  Nach-KAT-Sondenheizkreis Bank 1
+  Nach-KAT-Sondenheizkreis Bank 2
+  Name aller Autoren
+  Neuer Verstellwert
+  Nockenwellen - Geber
+  Nockenwellenwinkel
+  Nw_Ist_Position
+  OBD2-Fahrzeug
+  PM   H3
+  Parameter fuer MoTest 0
+  Parameter fuer MoTest 1
+  Parameter fuer MoTest Motorkennung
+  Produktionsnummer
+  Programmierspannung als Info zurueck
+  Programmierspannung ausschalten
+  Programmierspannung einschalten
+  Programmierstatus
+  Regelfrequenz Lambdasonde Bank 1
+  Regelfrequenz Lambdasonde Bank 2
+  Relais Klimakompressor
+  Relais Kraftstoffpumpe
+  Relais Sekundaerluftpumpe
+  Sekundaerluftventil
+  Sekundaerluftventil mechanisches Klemmen
+  Siemens-Fahrzeug
+  Softwarenummer
+  Sondenheizung
+  Spannug Lambdasonde vor KAT auslesen
+  Spannug Lambdasonde vor KAT auslesen Sonde 2
+  Spannungshub Lambdasonde 1
+  Spannungshub Lambdasonde 2
+  Spannungswert L-Sonde vor KAT
+  Sprungzeit Lambdasonde Bank 1
+  Sprungzeit Lambdasonde Bank 2
+  Startadresse High-Middle-Low
+  Status AAV 0
+  Status ASR 0
+  Status Aircondition 0
+  Status CAN 0
+  Status Diebstahlwarnanlage 0
+  Status EKP 0
+  Status Fahrstufe 0
+  Status Getriebeeingriff 0
+  Status KLAPPE 0
+  Status Klimakopressor 0
+  Status Lambdaregelung 0
+  Status Leerlaufschalter 0
+  Status MSR 0
+  Status Running losses 0
+  Status Schalteingaenge
+  Status Sekundaerluftpumpe 0
+  Status Sekundaerluftventil 0
+  Status Sondenheizung 0
+  Status Vanos 0
+  Status Vollastschalter 0
+  Status der Kommunikation
+  Steuergeraet im Klartext
+  Steuergeraete Selbsttest
+  Steuergeraete-Verantwortlicher
+  Systemcheck Laufunruhe lesen
+  TEL                                                     s
+  TEV - Ansteuerung
+  TEV klemmt
+  Tachosignal unplausibel
+  Tankdeckel fehlt
+  Tankdrucksensor
+  Tankentlueftungsventil
+  Tankentlueftungsventil  ansteuern
+  Tast_ll_Steller
+  Temperatur nach Vor-KAT 1 Spannungswert
+  Temperatur nach Vor-KAT 2 Spannungswert
+  Temperatur nach Vorkatalysator Startwert
+  Temperaturfuehler Ansaugluft
+  Temperaturfuehler Motortemperatur
+  Timeout CAN-Botschaft zum EGS
+  Ubatt
+  Uebergabeparameter
+  Umweltbedingung 1 Einheit
+  Umweltbedingung 1 Index
+  Umweltbedingung 1 Text
+  Umweltbedingung 1 Wert
+  Umweltbedingung 2 Einheit
+  Umweltbedingung 2 Text
+  Umweltbedingung 2 Wert
+  Umweltbedingung 2Index
+  Umweltbedingung 3 Einheit
+  Umweltbedingung 3 Index
+  Umweltbedingung 3 Text
+  Umweltbedingung 3 Wert
+  Umweltbedingung 4  Wert
+  Umweltbedingung 4 EINH
+  Umweltbedingung 4 Index
+  Umweltbedingung 4 Text
+  Unterbrechung
+  VANOS Ansteller
+  VANOS ansteuern
+  VANOS mechanisches Klemmen
+  Vanos_fr_verst_z
+  Vanos_sp_verst_z
+  Verbrennungsaussetzer
+  Versions-Nummer
+  Verstellwinkel
+  Vor-Kat-Wirkungsgrad Bank 1
+  Vor-Kat-Wirkungsgrad Bank 2
+  WINKEL linram
+  Waehlhebelpositionssignal nicht definiert
+  Wert Einspritzzeit auslesen
+  Wert LL-REGLER auslesen
+  Wert Last  auslesen
+  Wert Luftmasse  auslesen
+  Wert Nockenwellenposition  auslesen
+  Wert Tastverhaeltnis LL-Steller auslesen
+  Wert Ubat auslesen
+  Wert VANOS_VERSTELLWINKEL auslesen
+  Wert Vanos Verstellzeit Frueh  auslesen
+  Wert Vanos Verstellzeit Spaet  auslesen
+  Wert Zuendwinkel  auslesen
+  Xca lAMBDAREGLERGRENZE
+  Xcb lAMBDAREGLERGRENZE
+  Xda can
+  Xdb can
+  Xde lAMBDAREGELUNG
+  Xea kat
+  Xeb nACH
+  Xec nACH
+  Xee vERBRENNUNGSAUSSETZER
+  Xef vERBRENNUNGSAUSSETZER
+  Xfa fUNKTIONSTEST
+  Xfafc lh
+  Xfb dIAGNOSEFEHLER
+  Xfc fEHLER
+  Xfd aBSPERRVENTIL
+  Xfe tANKDECKEL
+  Xff error
+  Xff tev
+  Xxy UNBEKANNTE
+  Xxy UNBEKANNTER
+  Xxy artnr arttext
+  Z linram
+  ZSR - Spannung Wert
+  ZSR Spannung
+  Zanflanken_er
+  Zuendstrommessung Widerstand Unterbrechung
+  Zuendstrommessung an mehr als 2 Zylinder
+  Zuendung Zylinder 1
+  Zuendung Zylinder 2
+  Zuendung Zylinder 3
+  Zuendung Zylinder 4
+  Zuendung Zylinder 5
+  Zuendung Zylinder 6
+  Zuendwinkel
+  Zusbaunummer
+  Zylinder 1
+  Zylinder 2
+  Zylinder 3
+  Zylinder 4
+  Zylinder 5
+  Zylinder 6
+  a fakt
+  a lmm
+  a rELAIS
+  a tEMPERATURFUEHLER
+  a uwf
+  aBGASKLAPPE
+  aBGASVARIANTE
+  aBGLEICH
+  aBGLEICHMOEGLICHKEITEN
+  aBGLEICHWERT
+  aBSAUGEN
+  aBSPERRVENTIL
+  aDAPTIONEN
+  aENDERUNGSINDEX
+  aIRCONDITION
+  aKTIVKOHLEFILTER
+  aKTUELL
+  aKTUELLEN
+  aNSAUGLUFT
+  aNSAUGLUFTTEMPERATUR
+  aNSAUGLUFTTEMPERATUR gRAD
+  aNSCHLAG
+  aNSTELLER
+  aNSTEUERUNG
+  aNWENDER
+  aNZAHL
+  aRGUMENTE
+  aUSLESEN
+  aUTOREN
+  aav  g
+  aavvalue
+  abgas
+  abgas  g
+  abgasklappe
+  abgasvalue
+  abgleich
+  ac  g
+  acvalue
+  adapt
+  adc 1PS
+  adresse
+  adresse                                               p
+  ae aus ein oz offen zu aa aus aktiv xy KEIN
+  aenderungs
+  aif_basisadresse
+  antwort
+  antwort_tel
+  anz 0
+  anz_aif
+  anzahl
+  anzahl_byte
+  argcomment
+  argtype
+  argument
+  artnr
+  arttext
+  asc  g
+  ascvalue
+  aus                                                       3
+  author
+  axwert
+  b einh abgas
+  b kLOPFSENSOR
+  b lAMBDASONDE
+  b lEERLAUFSTELLER
+  b tANKDRUCKSENSOR
+  b tev
+  bATTERIESPANNUNG
+  bATTERIESPANNUNG vOLT
+  bAUSTEIN
+  bEHOERDENNUMMER
+  bELIEBIGE
+  bEREICH
+  bESCHREIBEN
+  bETRIEBSSTUNDENZAEHLER
+  bETRIEBSSTUNDENZAHLER
+  bETRIEBSTUNDENZAEHLER
+  bOSCH
+  bOTSCHAFT
+  behoerden
+  betrieb_aktuell
+  betrieb_alt
+  betriebstunden
+  betriebswmatrix
+  binary
+  buffer
+  busy 0P
+  bxwert
+  byte                                           p
+  byte Ga8
+  bytes
+  c aNSAUGLUFTTEMP linram
+  c dROSSELKLAPPENPOTENTIOMETER
+  c lAMBDASONDE
+  cHECKSUMME
+  cODIER
+  cOUNTER
+  can  g
+  canvalue
+  checksumme
+  codehex
+  codier
+  comment
+  counter
+  counter                                           R
+  counter linram
+  d lAMBDASONDE
+  d lAMBDASONDENHEIZUNG
+  d zUENDUNG
+  d89zP
+  dATEN
+  dEFAULT
+  dIAGNOSE
+  dIAGNOSELAMPE
+  dIEBSTAHLWARNANLAGE
+  dROSSELKLAPPENPOTI
+  dROSSELKLAPPENSTELLUNG
+  datum
+  deutsch
+  diagnose
+  digital
+  digitaler F-Code 1
+  digitaler F-Code 2
+  dk xqsoll linram
+  done 0
+  dwa  g
+  dwavalue
+  e fUELLSTANDSSIGNAL
+  e lAMBDASONDE
+  e sEKUNDAERLUFTVENTIL
+  e tEMPERATURFUEHLER
+  e zUENDUNG
+  eINGANG
+  eINGANGSSIGNAL
+  eINGRIFF
+  eINHEIT
+  eINSCHALTBEDINGUNG
+  eINSPRITZVENTIL
+  eINSPRITZZEIT
+  eNTPRELLUNG
+  eRGEBNIS
+  ecucomment
+  eeprom
+  ein 0
+  einh uwf
+  einspritzzeit
+  ekp  g
+  ekpvalue
+  elektrischer Fehler
+  eml 0
+  english
+  eprom
+  eprom_adresse
+  erg_nummer
+  ergebnis
+  error
+  f lAMBDASONDENHEIZUNG
+  f tEMPERATUR
+  f zUENDUNG
+  fAHRGESTELLNUMMER
+  fAHRSTUFE
+  fAHRZEUG
+  fAHRZEUGGESCHWINDIGKEIT
+  fEHLER
+  fEHLER uwnr uwtext uw
+  fEHLERART
+  fEHLERARTEN
+  fEHLERBYTE
+  fEHLERCODE
+  fEHLERLOGISTIKZAEHLER
+  fEHLERORT
+  fEHLERS
+  fEHLERSPEICHERS
+  fELDES
+  fERTIGUNGSDATUM
+  fLASH
+  fRUEH
+  fUNKENBRENNDAUER
+  f_art
+  f_art_maskiert
+  f_buffer
+  f_gesamt
+  faRTmATRIX
+  faRTtEXTE
+  farttexte
+  feh_ort
+  foRTtEXTE
+  freie
+  frueh
+  fs  g
+  fsvalue
+  fuMWELTtEXTE
+  fumwelttexte
+  function
+  gEBER
+  gEBERSIGNAL
+  gERAEUSCHWERT vOLT
+  gESAMTWIRKUNGSGRAD
+  gETRIEBEEINGRIFF
+  ge  g
+  geschlossen
+  geschwindigkeit
+  gevalue
+  hAEUFIGKEIT
+  hARDWARENUMMER
+  hERSTELLDATUM
+  hINWEISE
+  hUB zUENDWINKEL linram
+  heizung
+  hersteller
+  hersteller 0
+  hex_daten
+  hfk 0
+  hl 1P
+  iDENT
+  iNDEX
+  iNFORMATION
+  ident
+  index
+  inhalt1
+  inhalt2
+  initialisierung
+  integrator
+  jOBrESULT
+  job_stat
+  jobcomment
+  jobname
+  kANAL
+  kLARTEXT
+  kLEMMEN
+  kLIMAKOMPRESSOR
+  kLIMAKOMPRESSORRELAIS
+  kLIMAKOPRESSOR
+  kLOPFSENSOR
+  kOMMUNIKATION
+  kRAFTSTOFFPUMPE
+  kURBELWELLEN
+  kURBELWELLENSEGMENTADAPTION
+  kURZSCHLUSS
+  kein Text gefunden
+  klappe
+  klappe  g
+  klappevalue
+  klopf
+  ko  g
+  ko_relvalue
+  kovalue
+  kw eINSPRITZZEIT linram
+  kw kmw
+  kw vANOS
+  lAMBDAREGELUNG
+  lAMBDAREGLERADAPTION
+  lAMBDAREGLERE
+  lAMBDASONDE
+  lAMBDASONDENHEIZUNG
+  lAUFUNRUHE
+  lAUFUNRUHEMESSUNG
+  lEERLAUFSCHALTER
+  lEERLAUFSTELLER
+  lIEFERANTEN
+  lOESCHEN
+  lUFTBEDARF
+  lUFTMASSE
+  lUFTMASSE KG
+  lUFTMASSE linram
+  lUFTMASSENMESSER
+  lambda
+  lambdaregelung
+  laufunruhe
+  laufunruhe                                    K
+  lesen
+  lesen                                               C
+  lesen                                            _
+  lh 1P2
+  limit
+  linram
+  linram 1P3    8
+  ll  g
+  llvalue
+  lmm                                                      Z
+  loeschen
+  logistik
+  logistik 0
+  losses
+  losses  g
+  luftbedarf
+  lufttemperatur
+  lufttemperatur                                        l
+  mAGNETVENTIL
+  mASSE
+  mIDDLE
+  mOTORBETRIEBSZUSTAND
+  mOTORDREHZAHL
+  mOTORKENNUNG
+  mOTORTEMP
+  mOTORTEMPERATUR
+  mOTORTEMPERATUR gRAD
+  mOtEST
+  mask Ga8
+  masse
+  mechanisches Klemmen
+  messung
+  messung 0
+  mg/Hub
+  mitt. Sondenfettsp.
+  motor
+  motordrehzahl
+  motordrehzahl                                            u
+  motortemperatur
+  msr  g
+  msrvalue
+  nEUER
+  nOCKENWELLEN
+  nOCKENWELLENPOSITION
+  nUMMER
+  name quelle zelle ord typ fakt
+  nicht
+  nicht vorhanden oder fehlerhaft
+  nichts
+  nulleinstexte
+  number
+  offen
+  okay 0P
+  origin
+  ort a
+  ort orttext uw
+  orttext
+  pARAMETER
+  pOSITION
+  pOSITION linram
+  pRODUKTIONSNUMMER
+  pROGRAMMIERSPANNUNG
+  pROGRAMMIERSTATUS
+  pROGRAMMIERVORGAENGE
+  pRUEFSTEMPELS
+  pULSWEITENMODULIERTES
+  parameter
+  position
+  prog 0
+  programmieren
+  programmiert
+  pruefstempel
+  quelle
+  quick
+  rEGELFREQUENZ
+  rEGLER
+  rELAIS
+  rESERVELAMPE
+  rESET
+  rUNNING
+  ram_adresse
+  real_1
+  real_2
+  real_3
+  reg1value
+  reg2value
+  regler
+  rejected
+  rel  g
+  relais
+  relais 0
+  reset
+  result
+  resultcomment
+  resulttype
+  revision
+  runlosvalue
+  sCHALTEINGAENGE
+  sCHALTER
+  sCHIEFER
+  sCHIEFER                           mON
+  sEKUNDAERLUFTPUMPE
+  sEKUNDAERLUFTSYSTEM
+  sEKUNDAERLUFTVENTIL
+  sELBSTTEST
+  sIEMENS
+  sIGNAL
+  sIGNALKOMBINATION
+  sIGNALVERSTAERKUNG
+  sOFTWARENUMMER
+  sONDE
+  sONDENFETTSP
+  sONDENHEIZKREIS
+  sONDENHEIZUNG
+  sONDENSPANNUNG
+  sPAET
+  sPANNUG
+  sPANNUNG
+  sPANNUNGSHUB
+  sPANNUNGSWERT
+  sPANNUNGSWERT vOLT
+  sPRUNGZEIT
+  sPULE
+  sTARTADRESSE
+  sTARTWERT
+  sTATUS
+  sTELLER
+  sTELLER linram
+  sTEUERGERAET
+  sTEUERGERAETE
+  sYSTEMCHECK
+  schreiben
+  selector
+  shadow
+  signal
+  slp  g
+  slpvalue
+  slv  g
+  slvvalue
+  sonde
+  spaet
+  sporadischer Fehler
+  sprache
+  statischer Fehler
+  status
+  status 0
+  statusbyte
+  steller
+  stereo
+  stereo 0
+  steuern
+  string
+  systemcheck
+  tACHOSIGNAL
+  tANKENTLUEFTUNGSVENTIL
+  tANKENTLUEFTUNGSVENZIL
+  tANKSYSTEM
+  tASTVERHAELTNIS
+  tEILENUMMER
+  tEMPERATUR
+  tIMEOUT
+  tel_aif_rom_lesen
+  tel_ansteuern
+  tel_co
+  tel_rom_uprog_lesen
+  telegramm
+  uBATT linram
+  uEBERGABEPARAMETER
+  uMWELTBEDINGUNG
+  uMWELTBEDINGUNGEN
+  uNTERBRECHUNG
+  ubatt
+  uebergeben oder ausser Bereich
+  umwelt_1
+  umwelt_2
+  umwelt_3
+  umwelt_4
+  unbekannte Umweltbedingung
+  unbekannter Fehlerort
+  unknown
+  uprog
+  uwtext
+  v  AIF
+  v  ANTWORT
+  v  ANZ
+  v  ERG
+  v iNTEGRATOR
+  v kmw
+  vANOS
+  vERANTWORTLICHER
+  vERBRENNUNGSAUSSETZER
+  vERSIONS
+  vERSTELLWERT
+  vERSTELLWINKEL
+  vERSTELLZEIT
+  vOLLASTSCHALTER
+  vOLT lAMBDASONDE
+  vOLT name byte mask value s
+  vOLT zANFLANKEN
+  vORKATALYSATOR
+  value Ga8
+  vanos
+  vanos  g
+  vanosvalue
+  variante
+  variante linram
+  verst
+  verstell
+  verstellen
+  verstellen                                          a
+  verstellwinkel
+  vl  g
+  vlvalue
+  von 0-255 bzw. 0x00-0xFF uebergeben werden.
+  vorhanden
+  vorhanden 0
+  wAEHLHEBELPOSITIONSSIGNAL
+  wEBER
+  wERT vOLT
+  wIDERSTAND
+  wIRKUNGSGRAD
+  wenn Argumente nicht
+  wenn fehlerfrei
+  wert                                                p
+  wert 0
+  wert1
+  wert2
+  wert3
+  wichtige Hinweise
+  xqsoll
+  z.B. ACK
+  zAHNFLANKENFEHLER
+  zANFLANKEN
+  zELLEN
+  zUENDSTROMMESSUNG
+  zUENDUNG
+  zUENDWINKEL
+  zUSBAUNUMMER
+  zYLINDER
+  zelle G
+  zelle Ga8
+  zellen
+  zellen 0
+  zuendwinkel
