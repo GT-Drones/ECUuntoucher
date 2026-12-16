@@ -9,7 +9,7 @@
   * { box-sizing:border-box; }
   body { background:#ece9d8; color:#000; margin:0; padding:14px;
          font:12px/1.45 Tahoma, "Segoe UI", Verdana, sans-serif; }
-  .win { max-width:700px; margin:0 auto; }
+  .win { max-width:1000px; margin:0 auto; }
   .title { font-size:15px; font-weight:bold; margin:0 0 10px; padding-bottom:6px;
            border-bottom:1px solid #aca899; color:#000; }
   .body { display:flex; flex-direction:column; gap:10px; }
@@ -44,74 +44,44 @@
   #mapGrid input { width:6.5em; border:0; padding:1px 2px; font:11px "Lucida Console", "Courier New", monospace; background:transparent; }
   #mapGrid input[readonly] { color:#555; }
   .mapinfo { margin:6px 0 0; }
+  .app { display:flex; gap:12px; align-items:flex-start; }
+  .sidebar { flex:0 0 160px; display:flex; flex-direction:column; gap:3px; position:sticky; top:14px; }
+  .sidebar .ecuType { margin-bottom:6px; }
+  .sidebar .ecuType fieldset { padding:6px 8px 8px; }
+  .tab-btn { display:block; width:100%; text-align:left; margin:0; }
+  .tab-btn.active { border-color:#e68b2c; box-shadow:inset 0 0 0 1px #fff0cf; font-weight:bold;
+                    background:linear-gradient(#fff,#f3e9d2 85%,#e9dcbf); }
+  .content { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:10px; }
+  .tab { display:none; flex-direction:column; gap:10px; }
+  .tab.show { display:flex; }
+  .console { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
 </style>
 </head>
 <body>
 <div class="win">
   <h1 class="title">BMW ECU Tool</h1>
-  <div class="body">
-
-    <fieldset>
+  <div class="app">
+    <nav class="sidebar">
+      <div class="ecuType"><fieldset>
       <legend>ECU Type</legend>
       <select id="profile">
         <option value="ms42">MS42 - E46 M52TU (328i)</option>
         <option value="ms41">MS41 - E36 M52 6-cyl</option>
         <option value="m17">M1.7 - E36 4-cyl</option>
       </select>
-    </fieldset>
-
-    <fieldset>
-      <legend>K-line ident (desktop Chrome / Edge)</legend>
-      <button id="connect">Connect Cable</button>
-      <button id="ident" disabled>Read Ident</button>
-      <button id="disconnect" disabled>Disconnect</button>
-      <p class="note">Needs an FTDI K-line cable and an HTTPS page (GitHub Pages is fine).</p>
-    </fieldset>
-
-    <fieldset>
-      <legend>Live data (commands documented on ms4x.net Logger.S and in the DS2 Arduino library)</legend>
-      <button id="lvId" disabled>Read ECU id</button>
-      <button id="lvGen" disabled>Read general values</button>
-      <button id="lvAll" disabled>All values (experimental)</button>
-      <button id="lvStart" disabled>Start battery log</button>
-      <button id="lvStop">Stop</button>
-      <button id="lvCsv">Save CSV</button>
-      <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory (experimental)</button>
-        <button id="fsClear" disabled>Clear fault memory</button></div>
-      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Flashing is not built in because I have no verified protocol.</p>
-    </fieldset>
-
-    <fieldset>
-      <legend>DS2 command sender</legend>
-      <div><label>Address (hex):</label><input type="text" id="cAddr" value="12" style="max-width:80px"></div>
-      <div style="margin-top:4px"><label>Data (hex):</label><input type="text" id="cData" value="00" placeholder="e.g. 00"></div>
-      <button id="cSend" disabled>Send</button>
-      <p class="note">Length and checksum are added for you. Stick to read-only commands you've seen documented; the ECU will act on whatever you send.</p>
-    </fieldset>
-
-    <fieldset>
-      <legend>Dump files (processed locally, nothing uploaded)</legend>
-      <div><label>Verify reads:</label><input type="file" id="hashFiles" multiple>
-        <button id="hashBtn">Compare Hashes</button></div>
-      <div style="margin-top:4px"><label>File A:</label><input type="file" id="fa"></div>
-      <div><label>File B:</label><input type="file" id="fb">
-        <button id="diffBtn">Diff</button></div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Before you write anything to a DME</legend>
-      <ol style="margin:4px 0 0 18px;padding:0">
-        <li>Keep an untouched backup of the ECU's original: read it twice and compare the hashes.</li>
-        <li>Practise on a spare DME with the same hardware number before the one in your car.</li>
-        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
-        <li>Write 512 KB files read over OBD only with OBD software. Writing one in boot mode permanently deletes the ECU's unique keys.</li>
-        <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
-        <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
-      </ol>
-      <p class="note">This page never writes to the ECU. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
-    </fieldset>
-
-    <fieldset>
+    </fieldset></div>
+      <button class="tab-btn" data-tab="inspect">Inspect</button>
+      <button class="tab-btn" data-tab="compare">Compare</button>
+      <button class="tab-btn" data-tab="maps">Maps</button>
+      <button class="tab-btn" data-tab="kline">K-line</button>
+      <button class="tab-btn" data-tab="flash">Flash</button>
+      <button class="tab-btn" data-tab="eeprom">EEPROM</button>
+      <button class="tab-btn" data-tab="checklist">Checklist</button>
+      <button class="tab-btn" data-tab="notes">Notes</button>
+    </nav>
+    <div class="content">
+    <section class="tab" id="tab-inspect">
+      <fieldset>
       <legend>Dump inspector and hex viewer</legend>
       <div><label>Dump file:</label><input type="file" id="inspFile">
         <button id="inspBtn">Inspect</button></div>
@@ -136,8 +106,19 @@
       <p class="note" id="hexPos"></p>
       <div id="hexView"></div>
     </fieldset>
-
-    <fieldset>
+    </section>
+    <section class="tab" id="tab-compare">
+      <fieldset>
+      <legend>Dump files (processed locally, nothing uploaded)</legend>
+      <div><label>Verify reads:</label><input type="file" id="hashFiles" multiple>
+        <button id="hashBtn">Compare Hashes</button></div>
+      <div style="margin-top:4px"><label>File A:</label><input type="file" id="fa"></div>
+      <div><label>File B:</label><input type="file" id="fb">
+        <button id="diffBtn">Diff</button></div>
+    </fieldset>
+    </section>
+    <section class="tab" id="tab-maps">
+      <fieldset>
       <legend>Map viewer (TunerPro XDF)</legend>
       <div><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
         <button id="xdfBuiltinLoad">Load</button><button id="xdfFind">Find best match</button></div>
@@ -150,30 +131,126 @@
       <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
       <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). Older-DME definitions (M1.x, M3.x, MSS50) were not tested against real dumps and this page cannot calculate their checksums. Edits are made on a copy and your original is never changed. Saving corrects the MS42 calibration checksum for you. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
-
-    <fieldset>
-      <legend>Flash writer &mdash; MS43 / MS430069 (experimental)</legend>
-      <p class="note">This is the only part of the page that writes to a DME. It stays <b>inert</b> until the two bricking-critical pieces &mdash; a verified MS43 <code>0x27</code> seed/key and the RAM flash-kernel &mdash; are filled into <code>MS43_FLASH_DRIVER</code> in the page source and bench-tested. The page ships neither on purpose: a wrong kernel kills the ECU and recovery needs a BDM / boot-pin bench flasher. Everything else (session, transfer loop, verify, checksum gate, region guards) is here.</p>
-      <div><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
-      <div style="margin-top:4px"><label>Scope:</label>
-        <select id="flMode" style="max-width:280px">
-          <option value="cal">Calibration only (0x70000&ndash;0x7FFFF)</option>
-          <option value="full">Full: program + calibration (skips boot &amp; EWS/ISN)</option>
-        </select></div>
-      <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
-      <div style="margin-top:6px"><button id="flWrite" disabled>Write to ECU</button><button id="flAbort" disabled>Abort</button></div>
-      <p class="note" id="flStatus"></p>
+    </section>
+    <section class="tab" id="tab-kline">
+      <fieldset>
+      <legend>K-line ident (desktop Chrome / Edge)</legend>
+      <button id="connect">Connect Cable</button>
+      <button id="ident" disabled>Read Ident</button>
+      <button id="disconnect" disabled>Disconnect</button>
+      <p class="note">Needs an FTDI K-line cable and an HTTPS page (GitHub Pages is fine).</p>
     </fieldset>
-
-    <fieldset>
+      <fieldset>
+      <legend>Live data (commands documented on ms4x.net Logger.S and in the DS2 Arduino library)</legend>
+      <button id="lvId" disabled>Read ECU id</button>
+      <button id="lvGen" disabled>Read general values</button>
+      <button id="lvAll" disabled>All values (experimental)</button>
+      <button id="lvStart" disabled>Start battery log</button>
+      <button id="lvStop">Stop</button>
+      <button id="lvCsv">Save CSV</button>
+      <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory (experimental)</button>
+        <button id="fsClear" disabled>Clear fault memory</button></div>
+      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Flashing is not built in because I have no verified protocol.</p>
+    </fieldset>
+      <fieldset>
+      <legend>DS2 command sender</legend>
+      <div><label>Address (hex):</label><input type="text" id="cAddr" value="12" style="max-width:80px"></div>
+      <div style="margin-top:4px"><label>Data (hex):</label><input type="text" id="cData" value="00" placeholder="e.g. 00"></div>
+      <button id="cSend" disabled>Send</button>
+      <p class="note">Length and checksum are added for you. Stick to read-only commands you've seen documented; the ECU will act on whatever you send.</p>
+    </fieldset>
+    </section>
+    <section class="tab" id="tab-flash">
+      <fieldset>
+  <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
+  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the two bricking-critical pieces &mdash; the verified <code>0x27</code> seed/key algorithm and the RAM flash kernel &mdash; are filled into that driver's entry in <code>FLASH_DRIVERS</code> and bench-tested. <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <div><label>ECU:</label>
+    <select id="flEcu" style="max-width:280px">
+      <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
+      <option value="ms42">Siemens MS42 (M52TU) — bench</option>
+      <option value="ms41">Siemens MS41 (M52) — bench</option>
+      <option value="m5.2">Bosch M5.2 (M44) — bench/chip</option>
+    </select></div>
+  <div style="margin-top:4px"><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
+  <div style="margin-top:4px"><label>Scope:</label>
+    <select id="flMode" style="max-width:280px">
+      <option value="cal">Calibration only</option>
+      <option value="full">Full: program + calibration (skips boot &amp; EWS/ISN)</option>
+    </select></div>
+  <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
+  <div style="margin-top:6px">
+    <button id="flWrite" disabled>Write to ECU</button>
+    <button id="flPrep" disabled style="display:none">Prepare image (bench)</button>
+    <button id="flAbort" disabled>Abort</button>
+  </div>
+  <p class="note" id="flStatus"></p>
+</fieldset>
+    </section>
+    <section class="tab" id="tab-eeprom">
+      <fieldset>
+  <legend>Pogo-pin EEPROM programmer &mdash; bench (experimental)</legend>
+  <p class="note">Reads/writes the ECU's <b>external serial EEPROM</b> through an open programmer firmware over Web Serial (Chrome/Edge). This chip holds <b>EWS/ISN pairing + adaptation</b> (and on some modules mileage) &mdash; <b>not</b> the fuel/ignition maps, which live in the C167 internal flash. Back up before any write; the tool never interprets or edits the identity bytes for you.</p>
+  <div><label>Chip:</label>
+    <select id="eeChip" style="max-width:280px">
+      <option value="95160">M95160 (2 KB) — common MS4x</option>
+      <option value="95040">M95040 (512 B)</option>
+      <option value="95080">M95080 (1 KB)</option>
+      <option value="95320">M95320 (4 KB)</option>
+      <option value="95P08">95P08 (1 KB)</option>
+      <option value="24C02">24C02 (256 B)</option>
+      <option value="24C04">24C04 (512 B)</option>
+    </select>
+    <button id="eeConnect">Connect programmer</button>
+  </div>
+  <div style="margin-top:4px"><button id="eeRead" disabled>Read &amp; back up</button>
+    <label style="margin-left:8px">Write .bin:</label><input type="file" id="eeFile"></div>
+  <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="eeArm" style="width:auto;min-width:0;margin-right:5px">I have a verified backup of THIS chip and understand this is identity/adaptation data</label></div>
+  <div style="margin-top:6px"><button id="eeWrite" disabled>Write &amp; verify</button><button id="eeAbort" disabled>Abort</button></div>
+  <p class="note" id="eeStatus"></p>
+</fieldset>
+    </section>
+    <section class="tab" id="tab-checklist">
+      <fieldset>
+      <legend>Before you write anything to a DME</legend>
+      <ol style="margin:4px 0 0 18px;padding:0">
+        <li>Keep an untouched backup of the ECU's original: read it twice and compare the hashes.</li>
+        <li>Practise on a spare DME with the same hardware number before the one in your car.</li>
+        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
+        <li>Write 512 KB files read over OBD only with OBD software. Writing one in boot mode permanently deletes the ECU's unique keys.</li>
+        <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
+        <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
+      </ol>
+      <p class="note">This page never writes to the ECU. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
+    </fieldset>
+    </section>
+    <section class="tab" id="tab-notes">
+      <fieldset>
       <legend>Notes for this ECU type (saved in this browser)</legend>
       <textarea id="notes" rows="3" placeholder="Part numbers, chip markings, software version..."></textarea>
     </fieldset>
-
-    <div id="log"></div>
+    </section>
+      <div class="console">
+        <div id="log"></div>
     <div><button id="logSave">Save log</button><button id="logClear">Clear log</button></div>
     <div id="status">Ready</div>
+      </div>
+    </div>
   </div>
+  <script>
+  (function(){
+    var btns=[].slice.call(document.querySelectorAll('.tab-btn'));
+    var tabs=[].slice.call(document.querySelectorAll('.tab'));
+    function show(id){
+      tabs.forEach(function(t){ t.classList.toggle('show', t.id==='tab-'+id); });
+      btns.forEach(function(b){ b.classList.toggle('active', b.dataset.tab===id); });
+      try{ localStorage.setItem('ecuTab', id); }catch(e){}
+    }
+    btns.forEach(function(b){ b.addEventListener('click', function(){ show(b.dataset.tab); }); });
+    var init='inspect';
+    try{ var s=localStorage.getItem('ecuTab'); if(s && document.getElementById('tab-'+s)) init=s; }catch(e){}
+    show(init);
+  })();
+  </script>
 </div>
 
 <script>
@@ -1217,92 +1294,211 @@ $("mapSave").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-// ===================== MS43 flash writer (experimental) =====================
-// The ONLY part of this page that writes to a DME. Everything here is
-// orchestration, verification and safety. The two pieces that can brick an ECU
-// are not shipped and must be supplied from a verified, bench-tested source and
-// then filled in below. Until both are present, "Write to ECU" refuses to run.
+// ============================================================================
+//  BMW DME Toolbox — multi-ECU flash writer (driver-registry refactor)
+// ============================================================================
+//  Drop-in replacement for the "===== MS43 flash writer =====" block in
+//  index.html (from that banner down to the final `flRefresh();` just before
+//  the closing script tag). Reuses the page's existing helpers: $, say,
+//  status, ask, hex, hx, sha256Bytes, detectVersion, csStatus, port, sleep.
 //
-//   keyFromSeed(seed) : the Siemens MS43 KWP2000 0x27 key algorithm. A wrong
-//                       key only fails auth (and can trigger a lockout), so a
-//                       guess is useless rather than dangerous -> left blank.
-//   kernel            : the RAM flash-driver uploaded at stage 3 and jumped to.
-//                       A wrong kernel executing mid-erase kills the ECU.
-//                       Never guess this. Provide the verified blob.
+//  WHY A REGISTRY, NOT THREE DRIVERS
+//  ---------------------------------
+//  MS43 flashes over an authenticated KWP2000 OBD session. MS42/MS41 (DS2)
+//  and Bosch M5.2 (M44) do NOT: they are written in boot-mode / on the bench.
+//  So each family declares a `transport`, and the orchestrator dispatches:
+//     "kwp-obd"  -> the real cable-flash path (MS43 only)
+//     "bench"    -> the page only prepares + checksum-checks the image;
+//                   writing is done with a BDM / boot-pin / chip tool.
 //
-// There is deliberately NO bootstrap-loader / boot-mode path here. This flasher
-// goes through the authenticated application only and will not write the
-// bootloader or the EWS/ISN pairing region under any setting (see MS43_REGIONS).
-const MS43_FLASH_DRIVER = {
-  name: "",                 // e.g. "MS430069 OBD kernel vX"
-  keyFromSeed: null,        // (Uint8Array seed) => Uint8Array key
-  kernel: null,             // Uint8Array : the RAM flash kernel
-  kernelLoadAddr: null,     // number : RAM load address for the kernel
-  kernelEntry: null,        // number : jump address after upload
-  securityLevel: 0x01,      // 0x27 request-seed sub-function
-  kwp: { tgt: 0x12, src: 0xF1 }   // link params; wrong only fails to connect
+//  THE TWO BRICKING-CRITICAL PIECES (OBD drivers only) ARE NOT SHIPPED
+//  ------------------------------------------------------------------
+//     security.keyFromSeed : the 0x27 seed->key algorithm. Wrong key only
+//                            fails auth and can LOCK the ECU for an ignition
+//                            cycle (NRC 0x36) — never guess it.
+//     kernel.blob          : the RAM flash driver. A wrong kernel executing
+//                            mid-erase KILLS the ECU (BDM recovery only).
+//  Supply both from a verified, bench-tested source, fill them in below, and
+//  prove them on a spare/bench DME before trusting them on a car.
+// ============================================================================
+
+const FLASH_DRIVERS = {
+
+  // ---- MS43 : Siemens, M54. KWP2000 authenticated OBD flash. ---------------
+  ms43: {
+    name: "Siemens MS43 / MS430069",
+    transport: "kwp-obd",
+    size: 0x80000,                                   // 512 KB
+    regions: {
+      boot:    [0x00000, 0x03FFF],                   // bootloader      — never written
+      ews:     [0x04000, 0x07FFF],                   // EWS/ISN + adapt — never written
+      program: [0x08000, 0x6FFFF],
+      cal:     [0x70000, 0x7FFFF]
+    },
+    protect:    ["boot", "ews"],                     // enforced no matter what a mode asks
+    writeModes: { cal: ["cal"], full: ["program", "cal"] },
+    security:   { service: 0x27, seedLevel: 0x01, keyFromSeed: null },  // <-- verified algorithm
+    kernel:     { blob: null, loadAddr: null, entry: null },            // <-- verified RAM kernel
+    kwp:        { tgt: 0x12, src: 0xF1 },
+    // Page cannot compute MS43 program/calibration checksums; the image must
+    // already carry correct ones from the tool that built it. Boot cs only.
+    canComputeChecksum: false,
+    identMustBe: "MS43"
+  },
+
+  // ---- MS42 : Siemens, M52TU. DS2 diag; writes are boot-mode/bench. --------
+  ms42: {
+    name: "Siemens MS42 / 0110C6",
+    transport: "bench",
+    size: 0x80000,                                   // 512 KB
+    regions: {
+      boot:    [0x00000, 0x03FFF],
+      ews:     [0x04000, 0x07FFF],
+      program: [0x08000, 0x47FFF],
+      cal:     [0x48000, 0x4FFFF],
+      program2:[0x50000, 0x7FFFF]
+    },
+    protect:    ["boot", "ews"],
+    writeModes: { cal: ["cal"], full: ["program", "cal", "program2"] },
+    // MS42's calibration checksum IS computable here (same path as "Fix all
+    // checksums"): prep corrects cal, then warns about program/boot.
+    canComputeChecksum: true,
+    identMustBe: "MS42",
+    note: "DS2 ECU — no MS43-style 0x27 OBD programming session. The page " +
+          "prepares + checksum-fixes the image; write it in boot-mode / on " +
+          "the bench (e.g. MS4x Flasher)."
+  },
+
+  // ---- MS41 : Siemens, M52. DS2 diag; boot-mode/bench writes. --------------
+  ms41: {
+    name: "Siemens MS41",
+    transport: "bench",
+    size: 0x40000,                                   // 256 KB
+    regions: { boot: [0x00000, 0x03FFF], ews: [0x04000, 0x07FFF], program: [0x08000, 0x37FFF], cal: [0x38000, 0x3FFFF] },
+    protect: ["boot", "ews"],
+    writeModes: { cal: ["cal"], full: ["program", "cal"] },
+    canComputeChecksum: false,
+    identMustBe: null,
+    note: "DS2 ECU. Read/edit here, write on the bench. Checksum method not implemented — fix with your bench tool."
+  },
+
+  // ---- Bosch M5.2 : M44. Different CPU, no OBD flash path at all. -----------
+  "m5.2": {
+    name: "Bosch Motronic M5.2 (M44)",
+    transport: "bench",
+    size: 0x20000,                                   // 128 KB full read
+    regions: { full: [0x00000, 0x1FFFF], cal: [0x08000, 0x0BFFF] },  // 16 KB cal region at 0x8000
+    protect: [],                                     // chip-level write; page never drives it
+    writeModes: { cal: ["cal"], full: ["full"] },
+    canComputeChecksum: false,
+    identMustBe: null,
+    note: "Bosch Motronic — not a C167, no KWP/DS2 flash path. Read/write the " +
+          "chip on the bench (BDM or socketed EPROM). The page edits + lays " +
+          "out the image only; it computes no M5.2 checksum."
+  }
 };
 
-// Region guards. Enforced regardless of what any driver or mode asks for.
-const MS43_REGIONS = {
-  size: 512 * 1024,
-  boot:    [0x00000, 0x03FFF],   // bootloader  - never written here
-  ews:     [0x04000, 0x07FFF],   // EWS/ISN + adaptation - never written here
-  program: [0x08000, 0x6FFFF],
-  cal:     [0x70000, 0x7FFFF]
-};
-function flForbidden(a, b) {   // true if [a,b] touches a protected region
-  const hit = ([s, e]) => a <= e && b >= s;
-  return hit(MS43_REGIONS.boot) || hit(MS43_REGIONS.ews);
+// Which registry entry the UI has selected.
+function activeDriver() { return FLASH_DRIVERS[$("flEcu").value] || FLASH_DRIVERS.ms43; }
+
+// ---- region guards (generic; enforced regardless of mode or driver) --------
+function drvProtectedRanges(drv) { return drv.protect.map(n => drv.regions[n]).filter(Boolean); }
+function drvForbidden(drv, a, b) {
+  return drvProtectedRanges(drv).some(([s, e]) => a <= e && b >= s);
 }
-function flWriteRanges(mode) {
-  const r = mode === "full" ? [MS43_REGIONS.program, MS43_REGIONS.cal] : [MS43_REGIONS.cal];
-  for (const [a, b] of r) if (flForbidden(a, b)) throw new Error("internal: write range hits a protected region");
+function drvWriteRanges(drv, modeKey) {
+  const names = drv.writeModes[modeKey] || drv.writeModes.cal;
+  const r = names.map(n => drv.regions[n]).filter(Boolean);
+  for (const [a, b] of r) if (drvForbidden(drv, a, b)) throw new Error("internal: write range hits a protected region");
   return r;
 }
 
 let flFw = null, flAbort = false, flBusy = false;
 
-function flRefresh() {
-  const d = MS43_FLASH_DRIVER, miss = [];
-  if (typeof d.keyFromSeed !== "function") miss.push("0x27 key algorithm");
-  if (!(d.kernel instanceof Uint8Array) || !d.kernel.length) miss.push("flash kernel");
-  if (d.kernelLoadAddr == null || d.kernelEntry == null) miss.push("kernel load/entry address");
-  const ready = !miss.length;
-  const bits = [];
-  bits.push(ready ? ("Driver: " + (d.name || "loaded") + ".") : ("Driver incomplete — missing: " + miss.join(", ") + "."));
-  bits.push(port ? "Cable connected." : "Cable not connected.");
-  bits.push(flFw ? ("Image: " + flFw.length + " bytes.") : "No image chosen.");
-  $("flStatus").textContent = bits.join(" ");
-  $("flWrite").disabled = !(ready && port && flFw && $("flArm").checked && !flBusy);
-  return { ready, miss };
+// ---- readiness / status ----------------------------------------------------
+function flReadiness(drv) {
+  if (drv.transport !== "kwp-obd") {
+    return { ready: false, bench: true, miss: [] };   // bench drivers never cable-flash
+  }
+  const miss = [];
+  if (typeof drv.security.keyFromSeed !== "function") miss.push("0x27 key algorithm");
+  const k = drv.kernel;
+  if (!(k.blob instanceof Uint8Array) || !k.blob.length) miss.push("flash kernel");
+  if (k.loadAddr == null || k.entry == null) miss.push("kernel load/entry address");
+  return { ready: !miss.length, bench: false, miss };
 }
 
+function flRefresh() {
+  const drv = activeDriver(), chk = flReadiness(drv), bits = [];
+  if (chk.bench) {
+    bits.push(`${drv.name}: bench/boot-mode ECU — this page prepares the image, it does not write it over the cable.`);
+  } else {
+    bits.push(chk.ready ? `Driver: ${drv.name} ready.` : `Driver ${drv.name} incomplete — missing: ${chk.miss.join(", ")}.`);
+    bits.push(port ? "Cable connected." : "Cable not connected.");
+  }
+  bits.push(flFw ? `Image: ${flFw.length} bytes.` : "No image chosen.");
+  $("flStatus").textContent = bits.join(" ");
+
+  // "Write to ECU" only ever enables for a ready OBD driver with everything armed.
+  $("flWrite").disabled = !(chk.ready && port && flFw && $("flArm").checked && !flBusy);
+  // Bench drivers expose "Prepare image" instead.
+  const prep = $("flPrep"); if (prep) prep.disabled = !(chk.bench && flFw && !flBusy);
+  $("flWrite").style.display = chk.bench ? "none" : "";
+  if (prep) prep.style.display = chk.bench ? "" : "none";
+  return chk;
+}
+
+$("flEcu").onchange  = flRefresh;
+$("flArm").onchange  = flRefresh;
 $("flFile").onchange = async e => {
   const f = e.target.files[0];
-  if (!f) { flFw = null; flRefresh(); return; }
-  flFw = new Uint8Array(await f.arrayBuffer());
+  flFw = f ? new Uint8Array(await f.arrayBuffer()) : null;
   flRefresh();
 };
-$("flArm").onchange = flRefresh;
 
+// ---- image inspection (all drivers) ----------------------------------------
 $("flInspect").onclick = () => {
+  const drv = activeDriver();
   if (!flFw) { say("Choose a firmware .bin first."); return; }
-  if (flFw.length !== MS43_REGIONS.size) { say(`Flash image is ${flFw.length} bytes; MS43 is ${MS43_REGIONS.size}. Not usable.`); return; }
+  if (flFw.length !== drv.size) { say(`Image is ${flFw.length} bytes; ${drv.name} expects ${drv.size} (0x${drv.size.toString(16)}). Not usable.`); return; }
   const v = detectVersion(flFw);
-  say(`Flash image: ${flFw.length} bytes, detected ${v.family || "unknown"}${v.calVer ? " / " + v.calVer : ""}.`);
-  if (v.family !== "MS43") say("WARNING: this does not look like an MS43 image. The writer only targets MS430069.");
+  say(`Image: ${flFw.length} bytes, detected ${v.family || "unknown"}${v.calVer ? " / " + v.calVer : ""}.`);
+  if (drv.identMustBe && v.family !== drv.identMustBe)
+    say(`WARNING: this does not look like a ${drv.identMustBe} image. The ${drv.name} driver only targets ${drv.identMustBe}.`);
   const boot = csStatus(flFw).find(x => x.blk && x.blk.name === "Boot");
-  if (boot) say("Boot checksum in image: " + (boot.ok ? "OK." : "MISMATCH — the boot region differs from its checksum; this image is not a clean MS43 app image."));
-  say("Note: this page cannot compute the MS43 program/calibration checksums. The image must already carry correct checksums from the tool that built it, or the ECU will reject it.");
+  if (boot) say("Boot checksum in image: " + (boot.ok ? "OK." : "MISMATCH — boot region differs from its checksum; not a clean app image."));
+  if (!drv.canComputeChecksum)
+    say("Note: this page cannot compute this family's program/calibration checksums. The image must already carry correct ones, or the ECU will reject it.");
   flRefresh();
 };
 
-// ---- KWP2000 link (used only once a real driver is present) ----
+// ---- bench path: prepare + checksum, DO NOT write --------------------------
+$("flPrep") && ($("flPrep").onclick = () => {
+  const drv = activeDriver();
+  if (!flFw || flFw.length !== drv.size) { say(`Choose a valid ${drv.size}-byte ${drv.name} image first.`); return; }
+  say(`--- Preparing ${drv.name} image (bench write; page does not touch the ECU) ---`);
+  if (drv.note) say(drv.note);
+
+  // region-blank sanity
+  for (const [name, [a, b]] of Object.entries(drv.regions)) {
+    const blank = flFw.slice(a, b + 1).every(v => v === 0xFF);
+    if (blank) say(`  WARNING: region ${name} (${hx(a)}-${hx(b)}) is all 0xFF (blank).`);
+  }
+  // checksum status
+  const cs = csStatus(flFw);
+  for (const x of cs) if (x.blk) say(`  checksum ${x.blk.name}: ${x.ok ? "OK" : "MISMATCH (stored " + x.stored.toString(16) + " vs calc " + x.calc.toString(16) + ")"}`);
+  if (!drv.canComputeChecksum)
+    say("  This family's checksums are not computed here — correct them with your bench tool before writing.");
+  else
+    say('  Use "Fix all checksums" above to correct the calibration checksum, then write with your bench/boot tool.');
+
+  say(`Protected regions never to overwrite on this ECU: ${drv.protect.map(n => n + " " + hx(drv.regions[n][0]) + "-" + hx(drv.regions[n][1])).join(", ") || "(none declared)"}.`);
+  say("Image prepared. Flash it in boot-mode / on the bench. The page wrote nothing.");
+});
+
+// ---- KWP2000 link (OBD drivers only) ---------------------------------------
 function kwpFrame(data) {
-  const d = MS43_FLASH_DRIVER.kwp;
-  const body = [0x80 | 0, d.tgt, d.src, data.length, ...data]; // fmt+len, tgt, src, len, data
-  // some stacks carry length in the format byte; keep an explicit length byte for clarity
+  const d = activeDriver().kwp;
   const frame = [0x80 + data.length, d.tgt, d.src, ...data];
   const chk = frame.reduce((a, b) => (a + b) & 0xFF, 0);
   return new Uint8Array([...frame, chk]);
@@ -1322,18 +1518,17 @@ async function kwp(data, timeout = 2000) {
     }
     const reply = buf.slice(tx.length);                 // drop K-line echo
     if (!reply.length) throw new Error("no reply from ECU");
-    const svc = reply[3];
-    if (svc === 0x7F) {                                 // negative response
+    if (reply[3] === 0x7F) {
       const nrc = reply[5];
       const txt = { 0x35: "invalid key", 0x36: "exceeded attempts — locked until ignition cycle",
                     0x37: "required time delay not expired", 0x78: "busy, response pending" }[nrc] || ("NRC 0x" + nrc.toString(16));
-      if (nrc === 0x78) return kwp(data, timeout);      // pending: wait again
+      if (nrc === 0x78) return kwp(data, timeout);
       throw new Error("ECU refused service 0x" + data[0].toString(16) + ": " + txt);
     }
     return reply;
   } finally { w.releaseLock(); r.releaseLock(); }
 }
-const flData = r => r.slice(4, r.length - 1);           // strip header+checksum
+const flData = r => r.slice(4, r.length - 1);
 
 async function flReadMem(addr, len) {                   // 0x23 ReadMemoryByAddress
   const out = new Uint8Array(len);
@@ -1343,79 +1538,71 @@ async function flReadMem(addr, len) {                   // 0x23 ReadMemoryByAddr
     const n = Math.min(0xFE, len - off), a = addr + off;
     const rep = await kwp([0x23, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n]);
     out.set(flData(rep).slice(0, n), off);
-    off += n;
-    status(`Reading ${off}/${len}`);
+    off += n; status(`Reading ${off}/${len}`);
   }
   return out;
 }
 
+// ---- OBD cable flash (MS43) ------------------------------------------------
 async function flRun() {
+  const drv = activeDriver();
+  if (drv.transport !== "kwp-obd") { say(`${drv.name} is a bench/boot ECU — use "Prepare image", not "Write to ECU".`); return; }
   const chk = flRefresh();
   if (!chk.ready) { say("Write refused — driver incomplete: " + chk.miss.join(", ") + "."); return; }
-  if (!flFw || flFw.length !== MS43_REGIONS.size) { say("Choose a valid 512 KB MS43 image first."); return; }
+  if (!flFw || flFw.length !== drv.size) { say(`Choose a valid ${drv.size}-byte ${drv.name} image first.`); return; }
 
   let ranges;
-  try { ranges = flWriteRanges($("flMode").value); }
+  try { ranges = drvWriteRanges(drv, $("flMode").value); }
   catch (e) { say("Write refused: " + e.message); return; }
-  say("Write scope: " + ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ") + ". The bootloader and EWS/ISN regions are never written.");
+  const rtxt = ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ");
+  say(`Write scope: ${rtxt}. Protected regions (${drv.protect.join(", ")}) are never written.`);
 
   say(WRITE_CHECKLIST);
-  if (!ask("WRITE TO ECU\n\nScope: " + ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ") +
-           "\nThe boot and EWS/ISN regions will not be touched.\n\n" + WRITE_CHECKLIST +
-           "\n\nThis is experimental and has not been proven on your hardware. Proceed?")) { say("Cancelled."); return; }
+  if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis is experimental and unproven on your hardware. Proceed?`)) { say("Cancelled."); return; }
 
-  flBusy = true; flAbort = false;
-  $("flWrite").disabled = true; $("flAbort").disabled = false;
+  flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
   try {
-    // 1. backup first
-    status("Backup");
-    say("Reading a full backup before touching anything...");
-    const backup = await flReadMem(0, MS43_REGIONS.size);
-    const bhash = await sha256Bytes(backup);
+    // 1. backup
+    status("Backup"); say("Reading a full backup before touching anything...");
+    const backup = await flReadMem(0, drv.size), bhash = await sha256Bytes(backup);
     const url = URL.createObjectURL(new Blob([backup], { type: "application/octet-stream" }));
-    const an = document.createElement("a");
-    an.href = url; an.download = `ms43_backup_${Date.now()}.bin`; an.click();
+    const an = document.createElement("a"); an.href = url; an.download = `${$("flEcu").value}_backup_${Date.now()}.bin`; an.click();
     URL.revokeObjectURL(url);
-    say("Backup saved to your downloads. SHA-256 " + bhash);
-    if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing was written."); return; }
+    say("Backup saved to downloads. SHA-256 " + bhash);
+    if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing written."); return; }
 
     // 2. programming session + security access
-    status("Session");
-    await kwp([0x10, 0x85]);                             // enter programming session
+    status("Session"); await kwp([0x10, 0x85]);
     say("Programming session open. Requesting seed...");
-    const seedRep = await kwp([0x27, MS43_FLASH_DRIVER.securityLevel]);
-    const seed = flData(seedRep).slice(1);
+    const seed = flData(await kwp([0x27, drv.security.seedLevel])).slice(1);
     if (seed.every(b => b === 0)) say("ECU returned a zero seed (already unlocked).");
     else {
-      const key = MS43_FLASH_DRIVER.keyFromSeed(Uint8Array.from(seed));
-      await kwp([0x27, MS43_FLASH_DRIVER.securityLevel + 1, ...key]);
+      const key = drv.security.keyFromSeed(Uint8Array.from(seed));
+      await kwp([0x27, drv.security.seedLevel + 1, ...key]);
       say("Security access granted.");
     }
 
-    // 3. upload the RAM flash kernel
+    // 3. upload RAM flash kernel + jump
     status("Kernel");
-    const k = MS43_FLASH_DRIVER, la = k.kernelLoadAddr;
-    say(`Uploading flash kernel (${k.kernel.length} bytes) to ${hx(la)}...`);
-    await kwp([0x34, (la >> 16) & 0xFF, (la >> 8) & 0xFF, la & 0xFF, 0x00,
-               (k.kernel.length >> 16) & 0xFF, (k.kernel.length >> 8) & 0xFF, k.kernel.length & 0xFF]);
-    for (let off = 0; off < k.kernel.length; off += 0xFE) {
+    const k = drv.kernel;
+    say(`Uploading flash kernel (${k.blob.length} bytes) to ${hx(k.loadAddr)}...`);
+    await kwp([0x34, (k.loadAddr >> 16) & 0xFF, (k.loadAddr >> 8) & 0xFF, k.loadAddr & 0xFF, 0x00,
+               (k.blob.length >> 16) & 0xFF, (k.blob.length >> 8) & 0xFF, k.blob.length & 0xFF]);
+    for (let off = 0; off < k.blob.length; off += 0xFE) {
       if (flAbort) throw new Error("aborted");
-      await kwp([0x36, ...k.kernel.slice(off, off + 0xFE)]);
+      await kwp([0x36, ...k.blob.slice(off, off + 0xFE)]);
     }
-    await kwp([0x37]);                                  // request transfer exit
-    await kwp([0x31, (k.kernelEntry >> 16) & 0xFF, (k.kernelEntry >> 8) & 0xFF, k.kernelEntry & 0xFF]); // start kernel
+    await kwp([0x37]);
+    await kwp([0x31, (k.entry >> 16) & 0xFF, (k.entry >> 8) & 0xFF, k.entry & 0xFF]);
     say("Flash kernel running.");
 
-    // 4. erase + write each allowed range, then verify
+    // 4. erase + write + verify each allowed range
     for (const [a, b] of ranges) {
       if (flAbort) throw new Error("aborted");
       const len = b - a + 1, data = flFw.slice(a, b + 1);
-      status(`Erase ${hx(a)}`);
-      say(`Erasing ${hx(a)}-${hx(b)}...`);
-      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF,
-                 (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
-      await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00,
-                 (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+      status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)}...`);
+      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
+      await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
       for (let off = 0; off < len; off += 0xFE) {
         if (flAbort) throw new Error("aborted");
         await kwp([0x36, ...data.slice(off, off + 0xFE)]);
@@ -1431,21 +1618,189 @@ async function flRun() {
     }
 
     // 5. reset
-    status("Reset");
-    await kwp([0x11, 0x01]);                             // ECU reset
+    status("Reset"); await kwp([0x11, 0x01]);
     say("Flash complete and verified. ECU reset. Keep power on a few seconds.");
     status("Flash OK");
   } catch (e) {
     say("FLASH ERROR: " + e.message);
-    say("Do not power-cycle if a write was in progress and unverified. Re-connect and re-flash the same range, or recover from your backup with a bench tool.");
+    say("Do not power-cycle if a write was in progress and unverified. Re-connect and re-flash the same range, or recover from backup with a bench tool.");
     status("Flash failed");
-  } finally {
-    flBusy = false; $("flAbort").disabled = true; flRefresh();
-  }
+  } finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
 }
 $("flWrite").onclick = flRun;
 $("flAbort").onclick = () => { flAbort = true; say("Abort requested; will stop at the next safe point."); };
 flRefresh();
+
+// ====================== pogo-pin EEPROM programmer ======================
+// ============================================================================
+//  BMW DME Toolbox — browser-based pogo-pin EEPROM programmer (Web Serial)
+// ============================================================================
+//  Reads / writes the ECU's EXTERNAL serial EEPROM through a simple open
+//  programmer firmware (Arduino / RP2040 / ESP) over Web Serial. This is a
+//  separate serial device from the K-line cable, so it uses its own `eePort`.
+//
+//  WHAT THIS CHIP IS — READ THIS
+//  -----------------------------
+//  On MS41/MS42/MS43 the fuel/ignition MAPS are in the C167 INTERNAL flash,
+//  reached over OBD or BDM — NOT here. This external EEPROM holds EWS/ISN
+//  pairing, adaptation values, and on some modules mileage. Treat its
+//  contents as identity/adaptation data: back it up before any write, and
+//  only change it for a repair or engine-swap alignment you are entitled to
+//  do. This tool is a general chip reader/writer; it has no EWS-delete or
+//  mileage feature and never interprets the bytes for you.
+//
+//  FIRMWARE CONTRACT (implement on the programmer MCU)
+//  ---------------------------------------------------
+//  Binary frames both ways: [0x02][cmd][lenLo][lenHi][payload...][sum8]
+//  sum8 = (cmd + lenLo + lenHi + payload bytes) & 0xFF.
+//  Commands (host -> MCU), reply is same framing with cmd|0x80 on success,
+//  or cmd|0xC0 + 1 error byte on failure:
+//    0x01 PING                      -> payload: ASCII id string
+//    0x02 CONFIG  bus,par...        -> set bus (0=SPI 1=I2C), speed, mode,
+//                                      address width, page size, I2C addr
+//    0x03 READ    addr24, len16     -> payload: the bytes read
+//    0x04 WRITE   addr24, bytes     -> ack (MCU handles page boundaries + WIP poll)
+//  Keep writes inside one page per 0x04 for simple MCUs, or let the MCU split.
+// ============================================================================
+
+// ---- common ECU serial-EEPROM profiles (pick or add your own) --------------
+const EE_CHIPS = {
+  "95040":  { bus: "spi", bytes: 0x200,  page: 16, addrBits: 9,  note: "ST M95040, 512 B, 9-bit addr (A8 in opcode)" },
+  "95080":  { bus: "spi", bytes: 0x400,  page: 32, addrBits: 16, note: "M95080, 1 KB" },
+  "95160":  { bus: "spi", bytes: 0x800,  page: 32, addrBits: 16, note: "M95160, 2 KB — common on MS4x" },
+  "95320":  { bus: "spi", bytes: 0x1000, page: 32, addrBits: 16, note: "M95320, 4 KB" },
+  "95P08":  { bus: "spi", bytes: 0x400,  page: 32, addrBits: 16, note: "automotive 95-series, 1 KB" },
+  "24C02":  { bus: "i2c", bytes: 0x100,  page: 8,  i2c: 0x50,    note: "24C02, 256 B" },
+  "24C04":  { bus: "i2c", bytes: 0x200,  page: 16, i2c: 0x50,    note: "24C04, 512 B" }
+};
+
+let eePort = null, eeBuf = null, eeBusy = false, eeAbort = false;
+
+function eeChip() { return EE_CHIPS[$("eeChip").value]; }
+const $id = id => document.getElementById(id);
+
+// ---- framing ---------------------------------------------------------------
+function eeFrame(cmd, payload = []) {
+  const len = payload.length;
+  const body = [cmd, len & 0xFF, (len >> 8) & 0xFF, ...payload];
+  const sum = body.reduce((a, b) => (a + b) & 0xFF, 0);
+  return new Uint8Array([0x02, ...body, sum]);
+}
+async function eeSend(cmd, payload = [], timeout = 3000) {
+  if (!eePort) throw new Error("programmer not connected");
+  const w = eePort.writable.getWriter(), r = eePort.readable.getReader();
+  try {
+    await w.write(eeFrame(cmd, payload));
+    let buf = [];
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      const res = await Promise.race([r.read(), sleep(200).then(() => "t")]);
+      if (res === "t") { if (buf.length >= 5) break; continue; }
+      if (res.done) break;
+      buf.push(...res.value);
+    }
+    if (buf[0] !== 0x02 || buf.length < 5) throw new Error("no/!bad reply from programmer");
+    const rc = buf[1], len = buf[2] | (buf[3] << 8), data = buf.slice(4, 4 + len);
+    if (rc === (cmd | 0xC0)) throw new Error("programmer error 0x" + (data[0] || 0).toString(16));
+    if (rc !== (cmd | 0x80)) throw new Error("unexpected reply 0x" + rc.toString(16));
+    return data;
+  } finally { w.releaseLock(); r.releaseLock(); }
+}
+
+// ---- connect ---------------------------------------------------------------
+$id("eeConnect") && ($id("eeConnect").onclick = async () => {
+  try {
+    eePort = await navigator.serial.requestPort();
+    await eePort.open({ baudRate: 115200 });
+    const id = new TextDecoder().decode(await eeSend(0x01));
+    say("Programmer connected: " + (id || "(no id)"));
+  } catch (e) { say("Connect failed: " + e.message); eePort = null; }
+  eeRefresh();
+});
+
+function eeConfigPayload(c) {
+  if (c.bus === "spi") return [0, 0 /*mode0*/, c.addrBits & 0xFF, (c.addrBits >> 8) & 0xFF, c.page & 0xFF, (c.page >> 8) & 0xFF];
+  return [1, c.i2c, c.addrBits || 8, 0, c.page & 0xFF, (c.page >> 8) & 0xFF];
+}
+
+// ---- read + backup ---------------------------------------------------------
+$id("eeRead") && ($id("eeRead").onclick = async () => {
+  const c = eeChip(); if (!eePort) { say("Connect the programmer first."); return; }
+  eeBusy = true; eeAbort = false; eeRefresh();
+  try {
+    await eeSend(0x02, eeConfigPayload(c));
+    const out = new Uint8Array(c.bytes); let off = 0;
+    while (off < c.bytes) {
+      if (eeAbort) throw new Error("aborted");
+      const n = Math.min(256, c.bytes - off);
+      const d = await eeSend(0x03, [off & 0xFF, (off >> 8) & 0xFF, (off >> 16) & 0xFF, n & 0xFF, (n >> 8) & 0xFF]);
+      out.set(d.slice(0, n), off); off += n; status(`EEPROM read ${off}/${c.bytes}`);
+    }
+    eeBuf = out;
+    const hash = await sha256Bytes(out);
+    const url = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+    const a = document.createElement("a"); a.href = url; a.download = `eeprom_${$("eeChip").value}_${Date.now()}.bin`; a.click();
+    URL.revokeObjectURL(url);
+    say(`EEPROM read: ${c.bytes} bytes, saved to downloads. SHA-256 ${hash}`);
+    say("This is your backup. Keep it. It contains the ISN/adaptation data — restoring it is your recovery path.");
+  } catch (e) { say("Read failed: " + e.message); }
+  finally { eeBusy = false; status("EEPROM idle"); eeRefresh(); }
+});
+
+$id("eeFile") && ($id("eeFile").onchange = async e => {
+  const f = e.target.files[0]; eeBuf = f ? new Uint8Array(await f.arrayBuffer()) : null; eeRefresh();
+});
+
+// ---- write + verify --------------------------------------------------------
+$id("eeWrite") && ($id("eeWrite").onclick = async () => {
+  const c = eeChip();
+  if (!eePort) { say("Connect the programmer first."); return; }
+  if (!eeBuf) { say("Load a .bin to write (or read the chip first)."); return; }
+  if (eeBuf.length !== c.bytes) { say(`Image is ${eeBuf.length} bytes; ${$("eeChip").value} is ${c.bytes}. Mismatch — refusing.`); return; }
+  if (!$("eeArm").checked) { say("Tick the backup/bench confirmation before writing."); return; }
+  if (!ask(`WRITE ${eeBuf.length} bytes to ${$("eeChip").value}.\n\nThis EEPROM holds EWS/ISN + adaptation data. Write it only for a repair or swap you are entitled to do. A verified backup read of THIS chip is your only recovery.\n\nProceed?`)) { say("Cancelled."); return; }
+
+  eeBusy = true; eeAbort = false; eeRefresh();
+  try {
+    await eeSend(0x02, eeConfigPayload(c));
+    let off = 0;
+    while (off < c.bytes) {
+      if (eeAbort) throw new Error("aborted");
+      const n = Math.min(c.page, c.bytes - off);
+      const chunk = eeBuf.slice(off, off + n);
+      await eeSend(0x04, [off & 0xFF, (off >> 8) & 0xFF, (off >> 16) & 0xFF, ...chunk], 5000);
+      off += n; if ((off & 0x3F) === 0 || off === c.bytes) status(`EEPROM write ${off}/${c.bytes}`);
+    }
+    // verify
+    say("Verifying...");
+    let rb = 0; const back = new Uint8Array(c.bytes);
+    while (rb < c.bytes) {
+      const m = Math.min(256, c.bytes - rb);
+      const d = await eeSend(0x03, [rb & 0xFF, (rb >> 8) & 0xFF, (rb >> 16) & 0xFF, m & 0xFF, (m >> 8) & 0xFF]);
+      back.set(d.slice(0, m), rb); rb += m;
+    }
+    let bad = -1; for (let i = 0; i < c.bytes; i++) if (back[i] !== eeBuf[i]) { bad = i; break; }
+    if (bad >= 0) { say(`VERIFY FAILED at ${hx(bad)}: wrote ${eeBuf[bad].toString(16)}, read ${back[bad].toString(16)}. Re-write or restore your backup.`); status("EEPROM verify failed"); }
+    else { say("EEPROM write verified OK across all " + c.bytes + " bytes."); status("EEPROM OK"); }
+  } catch (e) { say("Write failed: " + e.message + " — if mid-write, restore your backup."); }
+  finally { eeBusy = false; eeRefresh(); }
+});
+
+$id("eeChip") && ($id("eeChip").onchange = eeRefresh);
+$id("eeArm")  && ($id("eeArm").onchange  = eeRefresh);
+$id("eeAbort")&& ($id("eeAbort").onclick = () => { eeAbort = true; say("EEPROM abort requested."); });
+
+function eeRefresh() {
+  const c = eeChip(), bits = [];
+  bits.push(eePort ? "Programmer connected." : "Programmer not connected.");
+  bits.push(`Chip: ${$("eeChip").value} (${c.bytes} B, ${c.bus.toUpperCase()}). ${c.note}`);
+  bits.push(eeBuf ? `Image/buffer: ${eeBuf.length} B.` : "No image.");
+  $("eeStatus").textContent = bits.join(" ");
+  $id("eeRead")  && ($id("eeRead").disabled  = !(eePort && !eeBusy));
+  $id("eeWrite") && ($id("eeWrite").disabled = !(eePort && eeBuf && $("eeArm").checked && !eeBusy));
+  $id("eeAbort") && ($id("eeAbort").disabled = !eeBusy);
+}
+if ($id("eeStatus")) eeRefresh();
 
 </script>
 </body>

@@ -1,6 +1,6 @@
 # BMW DME Toolbox (web page)
 
-A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs. It reads and edits files entirely in your browser; nothing is uploaded anywhere. One section can flash an MS43 over K-line, but it ships inert (see the flash-writer section below).
+A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43 over K-line) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until you supply the MS43 key algorithm and kernel, the EEPROM programmer until you connect a bench programmer running the companion firmware (see the flash-writer and EEPROM-programmer sections below).
 
 ## Which DME is in which car
 
@@ -24,7 +24,7 @@ Of this project's three cars: the **E46 328i runs MS42**, the **6-cyl E36 (M52) 
 
 M42 is already covered in the catalog below (`BMW_175_318i_soft378`, `BMW_990_318i_soft070`, `BMWdme282Chip626`). M43 and M44 are not, see "What is missing or unverified."
 
-**The page never writes to an ECU on its own.** It reads and edits files on your computer. One section — the MS43 flash writer below — can write, but ships inert: it refuses to run until two bricking-critical pieces are supplied from a verified source. Everything else still reads and edits files only; flashing them normally still goes through a separate tool (for example MS4x Flasher).
+**The page never writes to an ECU on its own.** It reads and edits files on your computer. Two sections — the multi-ECU flash writer and the pogo-pin EEPROM programmer below — can write, but both ship inert: the flash writer refuses to run until two bricking-critical MS43 pieces are supplied from a verified source, and the EEPROM programmer does nothing until a bench programmer running the companion firmware is connected. Over the cable only MS43 can be written (via OBD); MS42/MS41/M5.2 are prepared here and flashed with a separate tool (for example MS4x Flasher) or on the bench.
 
 ## Files
 
@@ -32,21 +32,13 @@ M42 is already covered in the catalog below (`BMW_175_318i_soft378`, `BMW_990_31
 - `xdf/` - 50 built-in map definitions (gzip) and `index.json`. Keep this folder beside `index.html`.
 - `dumps/` - built-in sample reads and `index.json`, loadable from the inspector's **Sample dumps** picker: the 16-file MS42 `0110C6` stock reference set (E36/Z3/E38/E39/E46, M52TUB20/24/25/28) and four Bosch M5.2 (M44) reads. Keep this folder beside `index.html`. It also holds one deliberately corrupted M5.2 read, kept for reference and not listed as loadable.
 - `tools/romraider_to_xdf_m52.py` - the one-off RomRaider-to-XDF converter used to build the M5.2 definitions. Not part of the page.
+- `firmware/eeprom_programmer/eeprom_programmer.ino` - companion MCU firmware (Arduino / RP2040) for the pogo-pin EEPROM programmer. Flash it to a Pico/Arduino; the page talks to it over Web Serial. Only needed if you use the EEPROM programmer.
 - `ecutool.py` / `ecutool_gui.py` - the older command-line and desktop versions. They are behind the page and do not have the map viewer or the safety checks.
 
-## Running it
-
-Serve the folder over a local web server so the built-in definition list and the sample-dump picker can load (they fetch from `xdf/` and `dumps/`, which a double-clicked `file://` page can't do):
-
-```
-python -m http.server 8000      # then open http://localhost:8000
-```
-
-Loading your own `.xdf` or `.bin` by hand works even from a double-clicked file.
-
-The `dumps/` folder holds factory DME reads kept as local test references. They are BMW/Siemens firmware, so this is a local/private build — keep it to your own machine.
 
 ## How to use it
+
+The page is organised into tabs down the left sidebar (Inspect, Compare, Maps, K-line, Flash, EEPROM, Checklist, Notes). The ECU-type selector and the log/status console stay visible on every tab, and the last-used tab is remembered. The numbered steps below map to those tabs.
 
 
 1. **Inspect a file.** Choose a `.bin` dump and press Inspect, or pick one of the built-in **Sample dumps** and press Load & inspect. The page shows its size, the Siemens ident string, the ECU family (MS42 / MS43) and the calibration software ID, and says whether that version has been checked. Bosch M5.2 (BMW M44) reads are recognised too: the page reports their DAMOS tag (e.g. `M5.2/11/166`) and Bosch number, then points you to the M5.2 definitions in the map viewer.
@@ -87,7 +79,6 @@ The `dumps/` folder holds factory DME reads kept as local test references. They 
 - No S54 checksum is implemented, on purpose. The `checksum_compensator` in the MSS54-XDFs repo is built to keep the emissions CVN unchanged after edits, which I did not port. Saving an edited S54 file shows warnings and corrects nothing, so the checksums must be fixed with another tool before writing.
 - About 97 items per definition are not decoded (32-bit and other unsupported layouts).
 - Two more definitions were added from the same source (P2GR/MSS54-XDFs) for E30 engine-swap builds: swap-specific items for an MSS54 donor (hw 2601/2801) and an MSS54HP donor (hw 1801/2001/2501/2701). These are untested here, same as the rest of that family; only use them if you're actually doing an S54-into-E30 swap.
-- That source repo also ships "Unmodified BIN Dumps" (actual factory firmware extracted from real ECUs, no license) and an `.A2L` calibration-description export. Neither was pulled in here — only the `.xdf` map/offset files, consistent with this project's rule of not redistributing BMW/Siemens firmware itself.
 
 **M43 — still a gap, not filled**
 - M43 (BMS43/BMS46, a Bosch/Siemens joint ECU) has no solid public XDF source. The only trace found was an unanswered 2016 TunerPro forum request; nothing usable turned up.
@@ -97,9 +88,8 @@ The `dumps/` folder holds factory DME reads kept as local test references. They 
 - RomRaider's definitions use an inheritance model (one base table set, per-hardware address overrides) and a different table schema (`<roms><rom><table>` with `type="2D"/"3D"`, axes nested as child `<table type="X Axis">` elements) than TunerPro's XDF. I wrote a one-off Python converter (not part of the page) to translate it; each output file was then loaded through this page's own parser in a headless browser to confirm it parses without errors.
 - **Only a small subset converted cleanly: 7 items for the EU hardware (Configuration Byte, OBD2 Readiness Monitors, Idle Detection, Full Load Detection, MAF Scaling, and the two RPM limiters), 5 for the USA one.** The rest of that definition file — all of the fuel, ignition-timing, idle-speed, and knock tables, around 30 tables — uses an axis encoding RomRaider calls `dataLayout="bosch_subtract"`. Testing the straightforward readings (plain value, reversed order, `255-value`) against real stock dumps, none produced a sane monotonic RPM/load/temperature axis. A later pass against the hw40 dump showed the encoding is **cumulative** — running a cumulative sum over the raw axis bytes does yield monotonic increasing RPM/load axes — but the exact form is still not pinned down: every axis ends in one oversized byte that produces an implausible final breakpoint (a jump to ~9500 RPM), so a trailing byte or base-offset detail remains unresolved. Rather than guess, these tables are still left out entirely, so the single biggest-value content (the actual ignition and fuel maps) is **not** in the converted definitions yet. One trusted reference axis (e.g. the known full-load RPM breakpoints) would be enough to confirm the transform and convert the whole set.
 - Verified against a real dump (one of the repo's own full reads, read locally only to extract these facts — not redistributed): the RPM limiter decodes to 6510 RPM and the MAF scaling curve is smooth and monotonic across all 256 cells, both consistent with a real M44 calibration. The remaining converted items (OBD2 readiness, idle/full-load thresholds, configuration byte) use the same straightforward address+scaling path and weren't individually re-checked, but go through the identical code path.
-- Diagnostic Trouble Code / Malfunction Illumination Lamp tables in that RomRaider file carry BMW's own fault-description text for each entry; those were deliberately left out of the conversion, consistent with this project not copying BMW's fault-text tables into anything published.
 - If someone later works out the `bosch_subtract` transform (or you get a real K-line/KWP2000 capture confirming it), the rest of that definition can be converted the same way.
-- Four M5.2 reads are bundled in `dumps/` as built-in samples and load from the inspector's **Sample dumps** picker: an EU 128 KB full read, a USA Z3 1.9L 128 KB full read, a 318ti Compact 16 KB partial, and a 1996 Z3 roadster 16 KB partial (its ident reads EU hw40 / 0261203667 despite the filename). The inspector recognises any M5.2 image by its DAMOS tag and Bosch number without a definition loaded. There is no M5.2 checksum support, and the flash writer is MS43-only, so M5.2 images cannot be flashed from the page.
+- Four M5.2 reads are bundled in `dumps/` as built-in samples and load from the inspector's **Sample dumps** picker: an EU 128 KB full read, a USA Z3 1.9L 128 KB full read, a 318ti Compact 16 KB partial, and a 1996 Z3 roadster 16 KB partial (its ident reads EU hw40 / 0261203667 despite the filename). The inspector recognises any M5.2 image by its DAMOS tag and Bosch number without a definition loaded. There is no M5.2 checksum support. The flash writer's cable-write path is MS43-only; M5.2 (like MS42 and MS41) is a bench driver in the writer, so the page only prepares and sanity-checks the image and you write it on the bench.
 - A RomRaider **logger** definition for M5.2 (DS2 live-value parameters: MAF, RPM, load, timing, temperatures, lambda, switch bits) is available but not yet wired into the page's K-line live-data section. It would be read-only polling, consistent with the existing MS42 live data.
 
 **MS43**
@@ -112,12 +102,12 @@ The `dumps/` folder holds factory DME reads kept as local test references. They 
 - Other software versions than `0110C6` are warned about, not checked.
 
 **Not built, because the details could not be found or verified**
-- OBD flash read and write. Use MS4x Flasher.
+- OBD flash **read** is still not built. OBD **write** now has an inert MS43 scaffold (the multi-ECU flash writer, below) that stays disabled until its key algorithm and kernel are supplied; MS42/MS41/M5.2 are bench-only. For a turnkey OBD flash, use MS4x Flasher.
 - Fault memory read and clear, and the full live-values table are **experimental**: the requests and layouts come from the MS420DS0 / MS430DS0 diagnostic files you supplied, and none of it has been tested on a car. The fault record layout has not been confirmed. Fault location numbers show as numbers in the page; the Python tool can show the text from your own `.prg` file.
 - Live values beyond battery voltage decode only on ECUs whose battery byte is at position 20 (the layout in the MS420DS0 file). Other ECUs, including 7511570 where it is at 22, show the raw payload instead.
 - MS43: its diagnostic file uses a different set of requests for live values, which I haven't added.
 - ISN and VIN locations (the page shows raw bytes only; the EWS category lists just the two immobilizer settings in the definition).
-- Pogo-pin / EEPROM chip reading hardware support.
+- Pogo-pin / EEPROM chip access over a bench programmer is now added (the EEPROM-programmer section, below), with companion MCU firmware. The browser side is complete; you supply the programmer hardware + firmware and bench-test any write first. Direct in-ECU BDM of the C167 internal flash is still not built.
 
 ## The Python tool (`ecutool.py`, `ecutool_gui.py`)
 
@@ -150,20 +140,34 @@ That non-hardware run still confirmed the full 187-job list in `MS420DS0.PRG` ma
 
 A set of `.ipo` files (BMW/IFS WinKFP flash-interpreter scripts, for other ECU families, not MS40/41/42/43) were also offered, including pre-decompiled text versions with a documented decoding method. These were not used: they are BMW's proprietary flash-programming bytecode, and decoding or building on them isn't something this project does, regardless of source or stated permission. They are not part of this toolchain and nothing from them appears here.
 
-**The flash read/write protocol therefore remains unverified.** The only routes available are: (1) a real IfhTrace or similar capture of a diagnostic session with the DME actually connected and powered (confirms read-side DS2 jobs only, since none of BMW's diagnostic files contain flash jobs), or (2) a monitored capture (COM port monitor or K-line tap) of a licensed flasher performing an actual read and write against a bench DME, which is the only route that could show real flash commands.
 
-## MS43 flash writer (experimental, ships inert)
+## Multi-ECU flash writer (experimental)
 
-A "Flash writer" section can write a 512 KB MS43/MS430069 image to a connected ECU over K-line, through the application (not boot mode). It is deliberately **inert on arrival**: the two pieces that would actually let it write anything — the Siemens MS43 KWP2000 `0x27` seed/key algorithm (`keyFromSeed`) and the RAM flash-kernel blob the ECU runs during programming (`kernel`) — are left as `null` in `MS43_FLASH_DRIVER` in the page source. Until both are filled in from a verified, bench-tested source, the "Write to ECU" button stays disabled and says so.
+The "Flash writer" section is a **driver registry** (`FLASH_DRIVERS` in the page source), one entry per DME family, because these ECUs do not share a flashing method. Each entry declares a `transport` and the orchestrator dispatches on it:
+
+- **MS43** (`transport: "kwp-obd"`) — writes a 512 KB MS43/MS430069 image to a connected ECU over K-line, through the application (not boot mode). It is deliberately **inert on arrival**: the two pieces that would actually let it write anything — the Siemens MS43 KWP2000 `0x27` seed/key algorithm (`keyFromSeed`) and the RAM flash-kernel blob the ECU runs during programming (`kernel`, with its load/entry addresses) — are left as `null` in the `ms43` driver. Until both are filled in from a verified, bench-tested source, "Write to ECU" stays disabled and says exactly what's missing.
+- **MS42 / MS41 / M5.2** (`transport: "bench"`) — these are DS2 (MS42/MS41) or a different Bosch processor (M5.2) and have no MS43-style authenticated OBD programming session, so they never write over the cable here. Selecting one swaps "Write to ECU" for **Prepare image**: a size/ident check, a region-blank sanity pass and a checksum report, after which you flash the prepared `.bin` in boot-mode / on the bench. This is the old conclusion (M5.2 can't be flashed from the page; MS42 writes go through MS4x Flasher) now made explicit in the UI.
 
 What it does have, and what's enforced regardless of the driver:
-- Hard-coded region guards (`MS43_REGIONS`) that refuse to write the bootloader (`0x00000-0x03FFF`) or the EWS/ISN pairing area (`0x04000-0x07FFF`) under any setting, even a "full" write.
+- Per-driver region guards (each driver's `regions` + `protect`) that refuse to write the bootloader (`0x00000-0x03FFF`) or the EWS/ISN pairing area (`0x04000-0x07FFF`) under any setting, even a "full" write — enforced generically for whichever driver is active.
 - A mandatory full backup read, downloaded and hashed, before anything is erased.
 - The same pre-write checklist and an explicit confirm dialog naming the exact address ranges before any write starts.
 - Byte-for-byte verification of every written range before the ECU is reset; on a mismatch it stops and tells you not to power-cycle.
 - An abort button that stops at the next safe point.
 
 The scaffolding (session/security-access/transfer-loop structure) uses the standard, publicly documented KWP2000 (ISO 14230) service IDs — `0x10` session, `0x27` security access, `0x34`/`0x36`/`0x37` download/transfer/exit, `0x31` routine control, `0x23` read memory, `0x11` reset. These are generic automotive diagnostic protocol numbers, not something extracted from any BMW file. The two things that would actually be MS43-specific and bricking-critical (the key algorithm and the kernel) are not included and this project will not guess them; they need to come from your own verified capture or testing, the same as everything else unverified in this project.
+
+## Pogo-pin EEPROM programmer (experimental, bench)
+
+A separate "Pogo-pin EEPROM programmer" section reads and writes the DME's **external serial EEPROM** — a 95-series SPI or 24-series I2C chip — over Web Serial, through a companion MCU firmware (`firmware/eeprom_programmer/eeprom_programmer.ino`, for a Pico/Arduino). The browser side is complete; it does nothing until that programmer is connected.
+
+**What this chip is — and is not.** On MS41/MS42/MS43 the fuel and ignition maps live in the C167's internal flash, not here. The external EEPROM holds EWS/ISN pairing, adaptation values, and on some modules mileage. So this tool is for EEPROM-level work — reading a backup, replacing a dead chip, aligning an engine-swap donor to the car you own — **not** for flashing a tune. It is a plain chip reader/writer: it never interprets, edits or "corrects" the identity bytes for you, and there is deliberately no EWS-delete or mileage feature.
+
+**Flow and guards.** Read & back up first (the `.bin` is downloaded and SHA-256 hashed — that's your only undo), then optionally load a `.bin` and Write & verify. Writing needs a size match against the selected chip profile and an explicit arm checkbox confirming you hold a verified backup of that chip, then reads every byte back and compares. Chip profiles cover M95040/080/160/320 (the 95040's 9-bit-address quirk handled) and 24C02/04.
+
+**The EWS/ISN caution applies here too** (see Safety notes and the BSL section): writing this EEPROM is the same mechanism used both to legitimately restore a chip to the ECU it came from and to swap an ECU's identity onto a car it doesn't belong to. Only ever write an ISN/EWS value back to the exact ECU and car you read it from.
+
+**Firmware / protocol.** The firmware implements a small binary frame protocol (`0x02, cmd, len16, payload, sum8`) with four commands — PING, CONFIG, READ, WRITE — documented in the sketch header, with SPI (mode 0) and I2C back-ends, page-aware writes and WIP/ack polling. It has not been compiled in this environment; build it in the Arduino IDE for your board. Voltage matters: match the chip's logic level (a 3.3 V board such as a Pico for a 3.3 V EEPROM), and for in-circuit pogo reads the ECU is normally otherwise unpowered or the main CPU held in reset so the two bus masters don't fight — see the sketch header.
 
 ## Bootloader (BSL) recovery mode — for a bricked / unresponsive DME
 
@@ -189,7 +193,3 @@ This is a hardware recovery path, separate from everything else in this project:
 - Do not change the bootloader area or the ISN. Both are one-time programmable and a change can desync the immobilizer (EWS).
 - A 512 KB file read over OBD must only be written back with OBD software.
 - Trust the "Definition fit" line over a definition's file name.
-
-## Credits
-
-Map definitions are from the TunerPro community and ms4x.net. Stock-file references are from the `ms4x-net` repositories.
