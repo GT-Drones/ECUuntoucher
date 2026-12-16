@@ -1,6 +1,6 @@
 # BMW DME Toolbox (web page)
 
-A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cyl, E36 6-cyl M52, E46 328i M52TUB28 / MS42, plus older Motronic DMEs). It runs entirely in your browser. Nothing is uploaded anywhere.
+A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs. It reads and edits files entirely in your browser; nothing is uploaded anywhere. One section can flash an MS43 over K-line, but it ships inert (see the flash-writer section below).
 
 ## Which DME is in which car
 
@@ -9,9 +9,10 @@ A single-page tool for inspecting, comparing and editing BMW DME dumps (E36 4-cy
 | MS41 | E36 6-cyl: 325i / 328i (M50 / M52) | 1993-1995 |
 | **MS42** | E36 6-cyl later cars, **E46 328i (M52TUB25 / M52TUB28)** | 1996-2000 |
 | **MS43** | E46 325i/330i, E39 525i/530i, E53 X5, Z3/Z4 (M54) | 2000-2006 |
-| MS45 | later E46/E90-era 4-cyl and some 6-cyl (N42/N46) | 2001+ |
-| MSV70 | V8 cars: E60 5 Series, E65 7 Series, X5 4.8 | mid-2000s |
-| GS20 | transmission control unit (not an engine DME) | - |
+| S54 (MSS54 / MSS54HP / CSL) | E46 M3, Z3 M, Z4 M, CSL | 2000-2008 |
+| M5.2 (Bosch Motronic) | E36 318is/ti, Z3 1.9 (M44 4-cyl) | 1996-2000 |
+
+(These are the families this tool actually carries definitions for. Adjacent ECUs like MS45, MSV70 and the GS-series transmission units are not covered.)
 
 Of this project's three cars: the **E46 328i runs MS42**, the **6-cyl E36 (M52) runs MS41** (MS43 only starts with the later M54 engine, which this car predates), and the **4-cyl E36** runs one of three separate, older DMEs depending on the engine and year — none of them Siemens MS4x:
 
