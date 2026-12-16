@@ -26,7 +26,7 @@ Of this project's three cars: the **E46 328i runs MS42**, the **6-cyl E36 (M52) 
 
 M42 is already covered in the catalog below (`BMW_175_318i_soft378`, `BMW_990_318i_soft070`, `BMWdme282Chip626`). M43 and M44 are not, see "What is missing or unverified."
 
-**The page never writes to an ECU on its own.** It reads and edits files on your computer. Two sections — the multi-ECU flash writer and the pogo-pin EEPROM programmer below — can write, but both ship inert: the flash writer refuses to run until two bricking-critical MS43 pieces are supplied from a verified source, and the EEPROM programmer does nothing until a bench programmer running the companion firmware is connected. Over the cable only MS43 can be written (via OBD); MS42/MS41/M5.2 are prepared here and flashed with a separate tool (for example MS4x Flasher) or on the bench.
+**The page never writes to an ECU on its own.** It reads and edits files on your computer. Two sections — the multi-ECU flash writer and the pogo-pin EEPROM programmer below — can write, but both ship inert: the flash writer refuses to run until the bricking-critical MS43 flash kernel is supplied from a verified source (MS43 needs no seed/key — see the security table below), and the EEPROM programmer does nothing until a bench programmer running the companion firmware is connected. Over the cable only MS43 can be written (via OBD); MS42/MS41/M5.2 are prepared here and flashed with a separate tool (for example MS4x Flasher) or on the bench.
 
 ## Files
 
@@ -149,7 +149,7 @@ A set of `.ipo` files (BMW/IFS WinKFP flash-interpreter scripts, for other ECU f
 
 The "Flash writer" section is a **driver registry** (`FLASH_DRIVERS` in the page source), one entry per DME family, because these ECUs do not share a flashing method. Each entry declares a `transport` and the orchestrator dispatches on it:
 
-- **MS43** (`transport: "kwp-obd"`) — writes a 512 KB MS43/MS430069 image to a connected ECU over K-line, through the application (not boot mode). It is deliberately **inert on arrival**: the two pieces that would actually let it write anything — the Siemens MS43 KWP2000 `0x27` seed/key algorithm (`keyFromSeed`) and the RAM flash-kernel blob the ECU runs during programming (`kernel`, with its load/entry addresses) — are left as `null` in the `ms43` driver. Until both are filled in from a verified, bench-tested source, "Write to ECU" stays disabled and says exactly what's missing.
+- **MS43** (`transport: "kwp-obd"`) — writes a 512 KB MS43/MS430069 image to a connected ECU over K-line, through the application (not boot mode). It is deliberately **inert on arrival**: the one piece that would actually let it write — the RAM flash-kernel blob the ECU runs during programming (`kernel`, with its load/entry addresses) — is left as `null` in the `ms43` driver. **MS43 uses no seed/key**: its `SEED_KEY` job is an engine-adaptation query, not security access (see the security-access table below), so `security` is `null` and the login step is skipped. Until the kernel is filled in from a verified, bench-tested source, "Write to ECU" stays disabled and says exactly what's missing.
 - **MS42 / MS41 / M5.2** (`transport: "bench"`) — these are DS2 (MS42/MS41) or a different Bosch processor (M5.2) and have no MS43-style authenticated OBD programming session, so they never write over the cable here. Selecting one swaps "Write to ECU" for **Prepare image**: a size/ident check, a region-blank sanity pass and a checksum report, after which you flash the prepared `.bin` in boot-mode / on the bench. This is the old conclusion (M5.2 can't be flashed from the page; MS42 writes go through MS4x Flasher) now made explicit in the UI.
 
 What it does have, and what's enforced regardless of the driver:
@@ -159,7 +159,21 @@ What it does have, and what's enforced regardless of the driver:
 - Byte-for-byte verification of every written range before the ECU is reset; on a mismatch it stops and tells you not to power-cycle.
 - An abort button that stops at the next safe point.
 
-The scaffolding (session/security-access/transfer-loop structure) uses the standard, publicly documented KWP2000 (ISO 14230) service IDs — `0x10` session, `0x27` security access, `0x34`/`0x36`/`0x37` download/transfer/exit, `0x31` routine control, `0x23` read memory, `0x11` reset. These are generic automotive diagnostic protocol numbers, not something extracted from any BMW file. The two things that would actually be MS43-specific and bricking-critical (the key algorithm and the kernel) are not included and this project will not guess them; they need to come from your own verified capture or testing, the same as everything else unverified in this project.
+The scaffolding (session/security-access/transfer-loop structure) uses the standard, publicly documented KWP2000 (ISO 14230) service IDs — `0x10` session, `0x27` security access, `0x34`/`0x36`/`0x37` download/transfer/exit, `0x31` routine control, `0x23` read memory, `0x11` reset. These are generic automotive diagnostic protocol numbers, not something extracted from any BMW file. The one thing that is actually MS43-specific and bricking-critical — the flash kernel — is not included and this project will not guess it; it needs to come from your own verified capture or testing, the same as everything else unverified in this project. (MS43 has no `0x27` key to supply — see the security-access table below.)
+
+### Security access by ECU (what actually gates flashing)
+
+A BEST/2 disassembly of each DME's diagnostic SGBD (using EDIABAS's own opcode definitions, validated by clean German result strings decoding out of the bytecode) settled which families gate flashing behind a real seed/key challenge and which do not:
+
+| ECU | Cars | Security jobs in SGBD | Real seed/key crypto? |
+|-----|------|-----------------------|-----------------------|
+| MS41 | E36 M50/M52 | none | No |
+| MS42 | E36/E46 M52TU | `SEED_KEY` (transport only) | No |
+| MS43 | E46/E39/X5/Z4 M54 | `SEED_KEY` (= adaptation status) | No |
+| S54 (MSS54) | E46 M3, Z3M, Z4M, CSL | `LOGIN_REQUEST`, `LOGIN_OKAY`, `STAT_LOGIN`, `SEED_KEY` | **Yes** |
+| M5.2 | E36 318 / Z3 1.9 M44 | none | No |
+
+The Siemens trap: MS43's `SEED_KEY` *looks* like security access (the name, plus a `Schutzmechanismus` comment), but it sends one fixed telegram (`12 04 6d`) and returns an engine "Startwert-Initialisierung" (SYNC_MODE start-value adaptation) status as `Z_ZAHL`. `Startwert` is "start value," not a crypto seed. A scan of all 644 jobs/results in the MS43 SGBD found only sensor-value scaling (`STATUS_OEL_TEMPERATUR`, `STATUS_VANOS_*`, raw->EU `addc`/`adds`/`lsl`), no challenge-response transform anywhere. That is why the open-source MS4x flashers write MS43/MS42 over K-line with no handshake. Only S54/MSS54 carries a genuine login, so it is the single driver whose `security.keyFromSeed` is populated; the others set `security: null` and the flash flow skips the login step.
 
 ## Pogo-pin EEPROM programmer (experimental, bench)
 

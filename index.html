@@ -182,7 +182,7 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the two bricking-critical pieces &mdash; the verified <code>0x27</code> seed/key algorithm and the RAM flash kernel &mdash; are filled into that driver's entry in <code>FLASH_DRIVERS</code> and bench-tested. <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the RAM flash kernel is filled into the <code>ms43</code> driver in <code>FLASH_DRIVERS</code> and bench-tested. MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); of this lineup only S54/MSS54 has real login crypto. <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
@@ -1338,15 +1338,16 @@ $("mapSave").onclick = async () => {
 //     "bench"    -> the page only prepares + checksum-checks the image;
 //                   writing is done with a BDM / boot-pin / chip tool.
 //
-//  THE TWO BRICKING-CRITICAL PIECES (OBD drivers only) ARE NOT SHIPPED
-//  ------------------------------------------------------------------
-//     security.keyFromSeed : the 0x27 seed->key algorithm. Wrong key only
-//                            fails auth and can LOCK the ECU for an ignition
-//                            cycle (NRC 0x36) — never guess it.
+//  THE BRICKING-CRITICAL PIECE (OBD drivers) IS NOT SHIPPED
+//  --------------------------------------------------------
 //     kernel.blob          : the RAM flash driver. A wrong kernel executing
 //                            mid-erase KILLS the ECU (BDM recovery only).
-//  Supply both from a verified, bench-tested source, fill them in below, and
-//  prove them on a spare/bench DME before trusting them on a car.
+//                            Supply it from a verified, bench-tested source.
+//  security.keyFromSeed is set only for an ECU that actually challenges: of
+//  this lineup that is S54/MSS54 alone. MS41/MS42/MS43/M5.2 have NO seed/key
+//  (their SEED_KEY jobs are engine adaptation or transport, proven by SGBD
+//  decode), so their security is null and the login step is skipped.
+//  Prove any kernel on a spare/bench DME before trusting it on a car.
 // ============================================================================
 
 const FLASH_DRIVERS = {
@@ -1364,7 +1365,7 @@ const FLASH_DRIVERS = {
     },
     protect:    ["boot", "ews"],                     // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
-    security:   { service: 0x27, seedLevel: 0x01, keyFromSeed: null },  // <-- verified algorithm
+    security:   null,   // MS43 SEED_KEY is an engine-adaptation query, not 0x27 security (proven by SGBD decode) — no login needed
     kernel:     { blob: null, loadAddr: null, entry: null },            // <-- verified RAM kernel
     kwp:        { tgt: 0x12, src: 0xF1 },
     // Page cannot compute MS43 program/calibration checksums; the image must
@@ -1448,7 +1449,7 @@ function flReadiness(drv) {
     return { ready: false, bench: true, miss: [] };   // bench drivers never cable-flash
   }
   const miss = [];
-  if (typeof drv.security.keyFromSeed !== "function") miss.push("0x27 key algorithm");
+  if (drv.security && typeof drv.security.keyFromSeed !== "function") miss.push("seed/key algorithm");
   const k = drv.kernel;
   if (!(k.blob instanceof Uint8Array) || !k.blob.length) miss.push("flash kernel");
   if (k.loadAddr == null || k.entry == null) miss.push("kernel load/entry address");
@@ -1598,15 +1599,20 @@ async function flRun() {
     say("Backup saved to downloads. SHA-256 " + bhash);
     if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing written."); return; }
 
-    // 2. programming session + security access
+    // 2. programming session (+ security access only if this ECU uses one)
     status("Session"); await kwp([0x10, 0x85]);
-    say("Programming session open. Requesting seed...");
-    const seed = flData(await kwp([0x27, drv.security.seedLevel])).slice(1);
-    if (seed.every(b => b === 0)) say("ECU returned a zero seed (already unlocked).");
-    else {
-      const key = drv.security.keyFromSeed(Uint8Array.from(seed));
-      await kwp([0x27, drv.security.seedLevel + 1, ...key]);
-      say("Security access granted.");
+    say("Programming session open.");
+    if (drv.security) {
+      say("Requesting seed...");
+      const seed = flData(await kwp([0x27, drv.security.seedLevel])).slice(1);
+      if (seed.every(b => b === 0)) say("ECU returned a zero seed (already unlocked).");
+      else {
+        const key = drv.security.keyFromSeed(Uint8Array.from(seed));
+        await kwp([0x27, drv.security.seedLevel + 1, ...key]);
+        say("Security access granted.");
+      }
+    } else {
+      say("No security access on this ECU (SEED_KEY is adaptation-only) — straight to the kernel.");
     }
 
     // 3. upload RAM flash kernel + jump
