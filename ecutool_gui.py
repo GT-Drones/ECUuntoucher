@@ -184,5 +184,41 @@ class App(tk.Tk):
         self.say("Files identical." if not found and len(x) == len(y) else f"{found} difference block(s).")
 
 
+def accept_terms_once():
+    """Show the disclaimer/privacy once, with two checkboxes; store acceptance."""
+    if os.path.exists(ecutool.ACCEPT_MARK) or os.environ.get("ECUTOOL_ACCEPT_TERMS") == "1":
+        return True
+    win = tk.Tk(); win.title("BMW DME Toolbox — accept to continue"); win.resizable(False, False)
+    msg = ("Disclaimer — USE AT YOUR OWN RISK\n\n"
+           'Provided "AS IS", with no warranty. The author and GT Drones accept no '
+           "responsibility and no liability for any damage or loss — bricked or non-starting "
+           "ECUs, a desynchronised immobiliser (EWS/ISN), damaged chips or hardware, lost or "
+           "incorrect data, or vehicle damage. Several features are experimental and unverified "
+           "on real hardware. Only work on hardware you own or are authorised to work on, keep "
+           "verified backups, and comply with all applicable laws (emissions and road-legality "
+           "included).\n\n"
+           "Privacy: files are processed locally and are never uploaded.\n"
+           "Full text: DISCLAIMER.md and PRIVACY.md.")
+    tk.Label(win, text=msg, justify="left", wraplength=470, padx=16, pady=12).pack()
+    d, p, out = tk.IntVar(), tk.IntVar(), {"ok": False}
+    btn = tk.Button(win, text="Accept & continue", state="disabled")
+    def upd(*_): btn.config(state=("normal" if d.get() and p.get() else "disabled"))
+    tk.Checkbutton(win, text="I accept the disclaimer — I use this at my own risk and the author / "
+                   "GT Drones are not responsible for any damage", variable=d, command=upd,
+                   wraplength=450, justify="left", anchor="w").pack(fill="x", padx=16, anchor="w")
+    tk.Checkbutton(win, text="I have read the privacy statement", variable=p, command=upd,
+                   anchor="w").pack(fill="x", padx=16, anchor="w")
+    def ok():
+        out["ok"] = True
+        try: open(ecutool.ACCEPT_MARK, "w").write("accepted\n")
+        except OSError: pass
+        win.destroy()
+    btn.config(command=ok); btn.pack(pady=12)
+    win.protocol("WM_DELETE_WINDOW", win.destroy)  # closing the window = decline
+    win.mainloop()
+    return out["ok"]
+
+
 if __name__ == "__main__":
-    App().mainloop()
+    if accept_terms_once():
+        App().mainloop()

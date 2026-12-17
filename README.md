@@ -282,6 +282,7 @@ This is a hardware recovery path, separate from everything else in this project:
 
 - **[PRIVACY.md](PRIVACY.md)** — the tool runs entirely in your browser; dumps, definitions and backups never leave your device, and there are no accounts, analytics, cookies or trackers.
 - **[DISCLAIMER.md](DISCLAIMER.md)** — provided "AS IS" with no warranty. The author and GT Drones are **not responsible for any damage** (bricked ECUs, EWS/immobiliser desync, hardware or data loss, vehicle damage, or legal/emissions compliance). You use this project at your own risk and only on hardware you own or are authorised to work on.
+- **Acceptance required.** The web page shows an accept screen on first use — two checkboxes (disclaimer + privacy) must be ticked and accepted before the tool can be used, and it reappears every time the page is opened. The command-line tool prints the terms and asks you to accept once on first run (stored in `~/.bmw_dme_toolbox_accepted`; set `ECUTOOL_ACCEPT_TERMS=1` to pre-accept for scripts); the desktop window shows the same two-checkbox dialog once.
 
 ## Safety notes
 

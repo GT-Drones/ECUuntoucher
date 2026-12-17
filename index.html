@@ -62,6 +62,38 @@
 </style>
 </head>
 <body>
+  <!-- ===== acceptance gate (must accept before using the app) ===== -->
+  <div id="gate" style="position:fixed;inset:0;z-index:99999;background:#1f2937;overflow:auto;display:flex;align-items:flex-start;justify-content:center;font-family:system-ui,-apple-system,Arial,sans-serif">
+    <div style="max-width:720px;margin:36px 18px;background:#fbfaf4;color:#1f2937;border-radius:12px;padding:26px 30px;box-shadow:0 12px 44px rgba(0,0,0,.45)">
+      <h1 style="margin:0 0 2px;font-size:24px">BMW DME Toolbox</h1>
+      <p style="color:#5b6472;margin:0 0 16px;font-size:14px">Please read and accept before using this tool.</p>
+      <h2 style="font-size:17px;margin:14px 0 6px">Disclaimer — use at your own risk</h2>
+      <p style="font-size:13.5px;line-height:1.55;margin:0">This software is provided <b>&ldquo;AS IS&rdquo;, with no warranty of any kind</b>. The author and GT&nbsp;Drones accept <b>no responsibility and no liability for any damage or loss</b> &mdash; including bricked or non-starting ECUs, a desynchronised immobiliser (EWS/ISN), damaged chips or hardware, lost or incorrect data, or vehicle damage. Several features are experimental and unverified on real hardware. Only work on hardware you own or are authorised to work on, keep verified backups, and comply with all applicable laws (including emissions and road-legality). Full text: <a href="DISCLAIMER.md" target="_blank" rel="noopener">DISCLAIMER.md</a>.</p>
+      <h2 style="font-size:17px;margin:16px 0 6px">Privacy</h2>
+      <p style="font-size:13.5px;line-height:1.55;margin:0">Everything runs locally in your browser. Your dumps, definitions and backups <b>never leave your device</b>; there are no accounts, analytics, cookies or trackers. Full text: <a href="PRIVACY.md" target="_blank" rel="noopener">PRIVACY.md</a>.</p>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin:18px 0 8px;font-size:14px;cursor:pointer">
+        <input type="checkbox" id="gateDisc" style="margin-top:3px;width:18px;height:18px;flex:0 0 auto">
+        <span>I have read and <b>accept the disclaimer</b> &mdash; I use this tool at my own risk, and the author / GT&nbsp;Drones are not responsible for any damage.</span>
+      </label>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;font-size:14px;cursor:pointer">
+        <input type="checkbox" id="gatePriv" style="margin-top:3px;width:18px;height:18px;flex:0 0 auto">
+        <span>I have read the <b>privacy statement</b>.</span>
+      </label>
+      <div><button id="gateAccept" disabled style="font-size:15px;padding:10px 22px;border-radius:8px;border:none;background:#9aa0aa;color:#fff;cursor:not-allowed">Accept &amp; continue</button></div>
+      <p style="font-size:12px;color:#5b6472;margin:14px 0 0">You cannot use the tool until both boxes are checked and you accept. This appears every time the page is opened.</p>
+    </div>
+  </div>
+  <script>
+  (function(){
+    // Shown every load — acceptance is NOT remembered; the gate reappears each visit/reload.
+    var gate=document.getElementById("gate");
+    var d=document.getElementById("gateDisc"), p=document.getElementById("gatePriv"), b=document.getElementById("gateAccept");
+    function upd(){ var ok=d.checked&&p.checked; b.disabled=!ok; b.style.background=ok?"#d97706":"#9aa0aa"; b.style.cursor=ok?"pointer":"not-allowed"; }
+    d.addEventListener("change",upd); p.addEventListener("change",upd);
+    b.addEventListener("click",function(){ if(d.checked&&p.checked){ gate.parentNode.removeChild(gate); } });
+  })();
+  </script>
+  <!-- ===== end acceptance gate ===== -->
 <div class="win">
   <h1 class="title">BMW DME Toolbox</h1>
   <div class="app">

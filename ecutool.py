@@ -698,6 +698,48 @@ x.add_argument("--chip", required=True, choices=EE_CHIPS)
 x.add_argument("--out"); x.add_argument("--in", dest="infile"); x.add_argument("--yes", action="store_true")
 x.set_defaults(f=cmd_eeprom)
 
+# ---- one-time terms acceptance (disclaimer + privacy) ----------------------
+ACCEPT_MARK = os.path.join(os.path.expanduser("~"), ".bmw_dme_toolbox_accepted")
+TERMS = """
+============================================================================
+ BMW DME Toolbox — please read before use (shown once)
+============================================================================
+DISCLAIMER — USE AT YOUR OWN RISK. This software is provided "AS IS", with no
+warranty of any kind. The author and GT Drones accept NO responsibility and NO
+liability for any damage or loss, including bricked or non-starting ECUs, a
+desynchronised immobiliser (EWS/ISN), damaged chips or hardware, lost or
+incorrect data, or vehicle damage. Several features are experimental and
+unverified on real hardware. Only work on hardware you own or are authorised to
+work on, keep verified backups, and comply with all applicable laws (emissions
+and road-legality included).  Full text: DISCLAIMER.md
+
+PRIVACY. This tool processes files locally and does not upload them anywhere.
+Files you supply at run time (e.g. .prg / .DA2) are read from your disk only and
+are never bundled or transmitted.  Full text: PRIVACY.md
+============================================================================
+"""
+
+def ensure_accepted():
+    if os.path.exists(ACCEPT_MARK) or os.environ.get("ECUTOOL_ACCEPT_TERMS") == "1":
+        return
+    sys.stderr.write(TERMS)
+    if not sys.stdin.isatty():
+        sys.exit("Terms not accepted. Run once in a terminal, or set "
+                 "ECUTOOL_ACCEPT_TERMS=1, to accept.")
+    try:
+        resp = input("Type 'accept' to agree and continue (shown once): ").strip().lower()
+    except EOFError:
+        sys.exit("Not accepted.")
+    if resp not in ("accept", "yes", "y"):
+        sys.exit("Not accepted. Exiting.")
+    try:
+        open(ACCEPT_MARK, "w").write("accepted\n")
+        sys.stderr.write("Accepted. This notice will not be shown again.\n\n")
+    except OSError:
+        pass  # can't persist (e.g. read-only home) — will prompt again next time
+
+
 if __name__ == "__main__":
     args = ap.parse_args()
+    ensure_accepted()
     args.f(args)
