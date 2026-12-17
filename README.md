@@ -43,7 +43,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 2. **Edit + save works, but no checksum is computed** — the page saves the file and warns; fix the checksum with another tool before flashing.
 3. Three CRC16 (boot `0x2D2D` / program `0x3030` / calibration `0x3936`) pinned and verified on 13 stock reads; ranges read from the file. The two 32-bit `_mon` additions (`0x6FDAE`, `0x72FFC`) are **preserved, not recomputed** — they only change if you edit monitoring parameters. (`findings/10`)
 4. Flash procedure is **decoded** (MS43 DS2 from `11MDS43.prg`, MS45 KWP2000 from `ms450ds0.prg`) but the writer stays disabled until field-encoding + checksum are **bench-verified** on a spare DME. No key, no RAM kernel.
-5. No S54 checksum ported on purpose (the CVN compensator); save warns and fixes nothing. Full erase/program would need an MSS54 programming SGBD, not yet in hand.
+5. No S54 checksum ported on purpose (the CVN compensator); save warns and fixes nothing. Full erase/program would need an MSS54 programming SGBD, not yet available.
 6. Only ~7 (EU) / 5 (US) items converted. ~30 fuel/ignition/idle tables use a cumulative `bosch_subtract` axis encoding that isn't pinned yet, so they're left out. One trusted reference axis would unlock the rest.
 7. Carried as a **cal-scoped flash driver only** — no map definitions yet.
 8. One **auto-generated** definition (174 maps); names/axes are machine guesses — a starting point, not curated.
@@ -62,7 +62,7 @@ Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other ver
 | S54 (MSS54 / MSS54HP / CSL) | E46 M3, Z3 M, Z4 M, CSL | 2000-2008 |
 | M5.2 (Bosch Motronic) | E36 318is/ti, Z3 1.9 (M44 4-cyl) | 1996-2000 |
 
-(These are the families this tool carries map definitions for. MS45 (late M54 / early N52, PowerPC) is now carried as a cal-scoped flash driver, though it ships no map definitions yet. Adjacent ECUs like MSV70 and the GS-series transmission units are not covered.)
+(These are the families this tool carries map definitions for. MS45 (late M54 / early N52, PowerPC) is carried as a cal-scoped flash driver (no map definitions yet). Adjacent ECUs like MSV70 and the GS-series transmission units are not covered.)
 
 Of this project's three cars: the **E46 328i runs MS42**, the **6-cyl E36 (M52) runs MS41** (MS43 only starts with the later M54 engine, which this car predates), and the **4-cyl E36** runs one of three separate, older DMEs depending on the engine and year — none of them Siemens MS4x:
 
@@ -138,7 +138,7 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 
 ## The Python tool (`ecutool.py`, `ecutool_gui.py`)
 
-The command-line tool and the desktop window now share one code path with the page's checks. Neither writes to an ECU over its diagnostic port; the new `eeprom` command writes an external EEPROM chip through the companion bench programmer (backup + `--yes` + verify), matching the page's EEPROM programmer. Both carry the full ECU list (MS43, MS42, MS41, S54, M5.2, M1.7).
+The command-line tool and the desktop window share one code path with the page's checks. Neither writes to an ECU over its diagnostic port; the new `eeprom` command writes an external EEPROM chip through the companion bench programmer (backup + `--yes` + verify), matching the page's EEPROM programmer. Both carry the full ECU list (MS43, MS42, MS41, S54, M5.2, M1.7).
 
 ```
 python ecutool.py inspect FILE.bin                 detect MS42/MS43, software ID, verify checksums
@@ -159,7 +159,7 @@ python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570    DME hardware numb
 
 Fault text comes from your own BMW `.prg` file at run time. It needs `decoderPrg.py` from the BimmerDaten project (GPL-3.0) placed next to `ecutool.py`; no BMW data is bundled. `--english` runs the text through a small word-by-word German->English glossary (about 170 terms); it is a rough gloss, not a translation. `hw-lookup` reads your own BMW `HWNR.DA2` the same way. Needs `pip install pyserial` for the K-line commands and `flashrom` for dumping. The window (`ecutool_gui.py`, needs Tk) has buttons for inspect, live values and faults, and must sit in the same folder as `ecutool.py`.
 
-Verified: `inspect` and `checksum` match the page. MS42 tested on 16 stock files; MS43 CRC16 verified on 13 stock `430069` reads, with a round-trip edit/fix test confirming only the edited byte and the CRC bytes change and the `_mon` additions are left intact. `fault-text` and `hw-lookup` were tested against the user's own `MS420DS0.prg` and `HWNR.DA2`. Not tested on a car: `live --all`, `faults`, `faults-clear` and `readmem`. The window has only been syntax-checked (no Tk in the build environment).
+Verified: `inspect` and `checksum` match the page. MS42 tested on 16 stock files; MS43 CRC16 verified on 13 stock `430069` reads, with a round-trip edit/fix test confirming only the edited byte and the CRC bytes change and the `_mon` additions are left intact. `fault-text` and `hw-lookup` were tested against user-provided `MS420DS0.prg` and `HWNR.DA2` files. Not tested on a car: `live --all`, `faults`, `faults-clear` and `readmem`. The desktop window has been syntax-checked only.
 
 ## Attempt to capture a real flash/diagnostic trace
 
@@ -167,7 +167,7 @@ An EDIABAS IfhTrace capture was attempted against a real E46 328i MS42 DME (`MS4
 
 That non-hardware run still confirmed the full 187-job list in `MS420DS0.PRG` matches what was extracted from the file's bytecode: `FS_LESEN`, `FS_LOESCHEN`, `SEED_KEY`, `SPEICHER_LIN_LESEN`, the `STATUS_*` live-value jobs and `STEUERN_*` actuator jobs. **No flash read or write job exists in that diagnostic list** — the flash jobs live in the separate WinKFP *programming* SGBDs (`MDSxx` naming: `10MDS42.prg`, `11MDS43.prg`, `ms450ds0.prg`), decoded in `findings/08`. It also confirmed the ECU identity string: `"MS 42.0 fuer M52 mit EWS 3"`, revision 1.32, dated 2001-01-15.
 
-A set of `.ipo` files (BMW/IFS WinKFP flash-interpreter scripts for other ECU families) were offered but not used: they are BMW's proprietary flash-programming bytecode, and decoding or building on them isn't something this project does, regardless of source or stated permission. Nothing from them appears here.
+BMW/IFS WinKFP flash-interpreter `.ipo` scripts (for other ECU families) are deliberately excluded: they are BMW's proprietary flash-programming bytecode, and this project does not decode or build on them. Nothing from them appears here.
 
 ## Multi-ECU flash writer (experimental)
 
@@ -256,21 +256,21 @@ The individual part STLs are in `docs/models/`; all six merged onto one ready-to
 
 **The EWS/ISN caution applies here too.** Writing this EEPROM is the same mechanism used both to legitimately restore a chip to the ECU it came from and to swap an ECU's identity onto a car it doesn't belong to. Only ever write an ISN/EWS value back to the exact ECU and car you read it from.
 
-**Firmware / protocol.** The firmware implements a small binary frame protocol (`0x02, cmd, len16, payload, sum8`) with four commands — PING, CONFIG, READ, WRITE — documented in the sketch header, with SPI (mode 0) and I2C back-ends, page-aware writes and WIP/ack polling. It has not been compiled in this environment; build it in the Arduino IDE for your board. Match the chip's logic level (a 3.3 V board such as a Pico for a 3.3 V EEPROM), and for in-circuit pogo reads keep the ECU otherwise unpowered or the main CPU held in reset so the two bus masters don't fight.
+**Firmware / protocol.** The firmware implements a small binary frame protocol (`0x02, cmd, len16, payload, sum8`) with four commands — PING, CONFIG, READ, WRITE — documented in the sketch header, with SPI (mode 0) and I2C back-ends, page-aware writes and WIP/ack polling. It is not pre-compiled; build it in the Arduino IDE for your board. Match the chip's logic level (a 3.3 V board such as a Pico for a 3.3 V EEPROM), and for in-circuit pogo reads keep the ECU otherwise unpowered or the main CPU held in reset so the two bus masters don't fight.
 
 ## Bootloader (BSL) recovery mode — for a bricked / unresponsive DME
 
 This is a hardware recovery path, separate from everything else in this project: it bypasses the DME's own firmware entirely and talks to the SAK-C167CR-LM microcontroller's built-in Bootstrap Loader (BSL), which ships in the chip's silicon from Infineon and is not BMW-specific code. Use it only when the DME won't respond over normal K-line at all (corrupted flash), not as a routine way to read or write.
 
-**Entry procedure (as supplied, not independently tested here):**
+**Entry procedure (documented, not independently verified):**
 1. With power off, ground pin 24 of the 29F400BB flash chip, or pin 104 / P0L.4 on the SAK-C167CR-LM processor.
 2. Apply +12V switched ignition power, wait roughly 3-6 seconds, then remove the ground jumper.
 3. The C167 enters BSL mode and listens on K-line (UART) for an auto-baud sync byte, then accepts a small primary loader into internal RAM.
 
 **What's verified and what isn't:**
 - The general mechanism (grounding a pin to force a boot-mode selection, then an auto-baud UART handshake) is how the whole Infineon C16x/C166 family's BSL works, and that part is public vendor documentation, not reverse-engineered BMW code.
-- The exact pin, timing and loader format for *this* board have not been tested here and are not in `ecutool.py`. I'm not implementing an automatic BSL handshake until it's verified against a real capture — guessing at the loader bytes or checksum on a one-time-programmable recovery path can turn a bricked ECU into a permanently dead one.
-- If you do this on real hardware, log the exchange and send it over; that's what would let me add real `bsl-read`/`bsl-write` support instead of guessed bytes.
+- The exact pin, timing and loader format for *this* board are unverified and are not in `ecutool.py`. An automatic BSL handshake is intentionally left out until it can be verified against a real capture — guessing at the loader bytes or checksum on a one-time-programmable recovery path can turn a bricked ECU into a permanently dead one.
+- A logged BSL exchange from real hardware would allow verified `bsl-read`/`bsl-write` support to be added in place of guessed bytes.
 
 **About the EWS/ISN area specifically:** BSL mode reads and writes the flash chip directly, with none of the application firmware's checks — including the EWS/ISN area the rest of this toolchain treats as off-limits. A raw write there is the same mechanism used to legitimately restore a backed-up dump to the ECU it came from, and also to swap a DME's identity for a car it doesn't belong to. Only ever write an ISN/EWS region back to the exact ECU and car you read it from. A mismatched value does not unlock anything — it desyncs the immobilizer and the car won't start until it's reprogrammed to match.
 
