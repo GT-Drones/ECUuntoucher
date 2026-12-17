@@ -248,6 +248,10 @@ A separate "Pogo-pin EEPROM programmer" section reads and writes the DME's **ext
 
 The clamshell lid presses the board onto the pins; the **probes' own springs** give the contact force. The base has a **built-in strain relief** — thread the ribbon through the side slot and cinch a zip-tie through the two holes.
 
+All the printable parts carry the **GT logo etched on top** (a tag tab on the holders, the lid/base face on the clamshell). The mark is raised (embossed) 0.6 mm on the print-up face of each part; regenerate it with the scripts in `docs/models/branding/`.
+
+The individual part STLs are in `docs/models/`; all six merged onto one ready-to-slice build plate (177 × 88 mm) are in `docs/models/print_plate/GT_jig_kit_plate.stl` (delete any you don't need in the slicer — the one-piece clamshell is an alternative to the base + lid pair).
+
 > ⚠️ **Pitch reality:** the **P100-E2** (1.5 mm head, 2.54 mm min interval) is for 0.1″ targets, **not** direct SOIC-8 legs — use the finer **P50** for those. Print the 1.27 mm parts in resin (or post-drill the bores), **measure your chip's lead-row spacing** and set it in `gen_p50_soic8.py` first, and print the living hinge in PETG/PP. Dimensioned drawing: [`docs/models/probe_holder_drawing.png`](docs/models/probe_holder_drawing.png).
 
 **The EWS/ISN caution applies here too.** Writing this EEPROM is the same mechanism used both to legitimately restore a chip to the ECU it came from and to swap an ECU's identity onto a car it doesn't belong to. Only ever write an ISN/EWS value back to the exact ECU and car you read it from.
