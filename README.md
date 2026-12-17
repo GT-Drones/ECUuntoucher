@@ -1,10 +1,12 @@
 # BMW DME Toolbox (web page)
 
-> **At a glance:** ✅ inspect · compare · map edit + save · MS42/MS43 checksums — working &nbsp;·&nbsp; 🟡 EEPROM programmer & K-line — bench / experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
+> **At a glance:** ✅ inspect · compare · map edit + save · MS42/MS43 checksums — working &nbsp;·&nbsp; 🟡 OBD flash read (backup), EEPROM programmer & K-line — experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
 
 A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs; MS45 (PowerPC) is carried as a flash driver. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43/MS45 over OBD) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until its procedure is bench-verified (no seed/key and no RAM kernel are needed for this generation — see below), the EEPROM programmer until you connect a bench programmer running the companion firmware.
 
 **Live page:** https://gt-drones.github.io/ECUuntoucher/ (served from the repo root; if you keep the files inside an `ecu-page/` subfolder it is https://gt-drones.github.io/ECUuntoucher/ecu-page/ instead).
+
+> ⚠️ **Use at your own risk** — see the [disclaimer](DISCLAIMER.md) (no warranty; the author and GT Drones accept no liability for damage). Your files never leave your device — see the [privacy statement](PRIVACY.md).
 
 ## What the tool can do
 
@@ -18,7 +20,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Save edited file (original never changed) | ✅ | checksums auto-fixed where supported (below) |
 | Checksum correction | 🟡 | ✅ MS42 & MS43 · ❌ all other families |
 | OBD flash **write** | ❌ | ships **inert**; MS43/MS45 decoded, pending bench verify |
-| OBD flash **read** | ❌ | not built |
+| OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
 | Bench EEPROM programmer | 🟡 | browser side done; you supply the programmer hardware |
 | K-line diagnostics | 🟡 | ✅ ident / battery · 🟡 live values & faults (experimental) |
 | Seed/key or login needed to flash? | ❌ none | proven across every family (see security table) |
@@ -134,7 +136,7 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 - **M5.2 (M44)** — converted from RomRaider (`ba114/M5.2`). Verified against a real dump: RPM limiter decodes to 6510 RPM, MAF curve smooth across 256 cells. The `bosch_subtract` axis tables (the actual fuel/ignition maps) are left out until the transform is pinned. A RomRaider live-data logger def exists but isn't wired in yet.
 - **M1.7** — auto-generated def (`0261203277`, 174 maps); rename/scale the maps you use.
 - **Older DMEs** — no real dumps, so scaling is as-written; checksums can't be computed (save warns and names the range); some groups are unnamed ("Group N").
-- **Flash / diagnostics** — OBD **read** not built; OBD **write** inert (decoded, pending bench verify). Fault memory and the full live-values table are **experimental and untested on a car**. Live values beyond battery voltage only decode on ECUs with the battery byte at position 20. ISN/VIN are shown as raw bytes only. For a turnkey OBD flash, use MS4x Flasher.
+- **Flash / diagnostics** — OBD **read (backup)** is available but **experimental**: the Flash tab reads the full image (or cal region) over the ECU's memory-read primitive (DS2 `12 09 06 …` for MS4x, KWP `0x23` for MS45), does it **twice and hash-compares**, and only offers the file if both passes match. Reading is non-destructive, but the memory-read's address mapping is unverified on a car — confirm against a bench read before trusting a backup for a restore. OBD **write** is inert (decoded, pending bench verify). Fault memory and the full live-values table are **experimental and untested on a car**. Live values beyond battery voltage only decode on ECUs with the battery byte at position 20. ISN/VIN are shown as raw bytes only. For a turnkey OBD flash, use MS4x Flasher.
 
 ## The Python tool (`ecutool.py`, `ecutool_gui.py`)
 
@@ -185,6 +187,8 @@ Enforced regardless of the driver:
 - An abort button that stops at the next safe point.
 
 The scaffolding uses standard, publicly documented KWP2000 (ISO 14230) service IDs — `0x10` session, `0x27` security access, `0x34`/`0x36`/`0x37` download/transfer/exit, `0x31` routine control, `0x23` read memory, `0x11` reset — not something extracted from any BMW file. There is **no** uploadable kernel and no `0x27` key for this generation.
+
+**Reading a backup (read-only).** Separate from writing, the Flash tab has a **Read ECU → backup** button that pulls the full image (or just the calibration region) over the ECU's memory-read primitive — DS2 `12 09 06 00 AH AM AL LEN` for the MS4x families, KWP `0x23` for MS45. Connect the cable in the K-line tab first. Reading cannot harm the ECU, so this is enabled whenever a cable is connected, but it is **experimental**: the read is done **twice and hash-compared**, and the file is only offered when both passes match. The memory-read's address→offset mapping is unverified on a car, so confirm a backup against a bench read before relying on it for a restore.
 
 ### Security access by ECU (what actually gates flashing)
 
@@ -273,6 +277,11 @@ This is a hardware recovery path, separate from everything else in this project:
 - A logged BSL exchange from real hardware would allow verified `bsl-read`/`bsl-write` support to be added in place of guessed bytes.
 
 **About the EWS/ISN area specifically:** BSL mode reads and writes the flash chip directly, with none of the application firmware's checks — including the EWS/ISN area the rest of this toolchain treats as off-limits. A raw write there is the same mechanism used to legitimately restore a backed-up dump to the ECU it came from, and also to swap a DME's identity for a car it doesn't belong to. Only ever write an ISN/EWS region back to the exact ECU and car you read it from. A mismatched value does not unlock anything — it desyncs the immobilizer and the car won't start until it's reprogrammed to match.
+
+## Privacy & disclaimer
+
+- **[PRIVACY.md](PRIVACY.md)** — the tool runs entirely in your browser; dumps, definitions and backups never leave your device, and there are no accounts, analytics, cookies or trackers.
+- **[DISCLAIMER.md](DISCLAIMER.md)** — provided "AS IS" with no warranty. The author and GT Drones are **not responsible for any damage** (bricked ECUs, EWS/immobiliser desync, hardware or data loss, vehicle damage, or legal/emissions compliance). You use this project at your own risk and only on hardware you own or are authorised to work on.
 
 ## Safety notes
 

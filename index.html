@@ -204,6 +204,15 @@
     <button id="flPrep" disabled style="display:none">Prepare image (bench)</button>
     <button id="flAbort" disabled>Abort</button>
   </div>
+  <div style="margin-top:10px;border-top:1px solid #d7d2c0;padding-top:8px">
+    <label>Backup (read-only):</label>
+    <select id="flReadScope" style="max-width:200px">
+      <option value="full">Full image</option>
+      <option value="cal">Calibration region</option>
+    </select>
+    <button id="flRead" disabled>Read ECU &rarr; backup</button>
+    <span class="note" style="display:inline">non-destructive &middot; experimental &middot; reads twice and compares</span>
+  </div>
   <p class="note" id="flStatus"></p>
 </fieldset>
     </section>
@@ -1597,6 +1606,7 @@ function flRefresh() {
   const prep = $("flPrep"); if (prep) prep.disabled = !(chk.bench && flFw && !flBusy);
   $("flWrite").style.display = chk.bench ? "none" : "";
   if (prep) prep.style.display = chk.bench ? "" : "none";
+  const rd = $("flRead"); if (rd) rd.disabled = !(port && obdReadProto(drv) && !flBusy);
   return chk;
 }
 
@@ -1783,6 +1793,78 @@ async function flRun() {
 }
 $("flWrite").onclick = flRun;
 $("flAbort").onclick = () => { flAbort = true; say("Abort requested; will stop at the next safe point."); };
+
+// ---- OBD flash READ (backup) — non-destructive, experimental ----------------
+// Reading can never brick an ECU; the risk is only an incomplete/garbled dump,
+// so every read is done TWICE and the two copies are hashed. A dump is only
+// offered as good when both passes match. The DS2 diagnostic memory-read job
+// (12 09 06 00 AH AM AL LEN) and its address->offset mapping are not yet
+// verified on a car, so this stays labelled experimental.
+function obdReadProto(drv) {
+  if (drv.kwpFlash) return "kwp";
+  if (drv.ds2Flash) return "ds2";
+  const p = PROFILES[$("flEcu").value];
+  return (p && p.proto === "ds2") ? "ds2" : null;
+}
+async function ds2MemRead(ecuAddr, addr, len) {
+  const out = new Uint8Array(len); let off = 0;
+  while (off < len) {
+    if (flAbort) throw new Error("aborted");
+    const n = Math.min(0xE0, len - off), a = addr + off;
+    const req = ds2Frame(ecuAddr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n]);
+    const rep = await ds2Transact(req);
+    if (!rep.length) throw new Error("no reply at " + hx(a) + " — the diagnostic memory-read job may not be supported on this ECU");
+    if (rep[0] === 0xFF || (rep.length >= 4 && rep[2] === 0x7F)) throw new Error("ECU refused the read at " + hx(a));
+    let pay = rep.slice(2, rep.length - 1);          // strip [addr,len] header and trailing xor checksum
+    if (pay.length === n + 1) pay = pay.slice(1);     // drop a leading status/echo byte if present
+    else if (pay.length > n) pay = pay.slice(pay.length - n);
+    if (pay.length < n) throw new Error("short reply at " + hx(a) + " (" + pay.length + "/" + n + ")");
+    out.set(pay.slice(0, n), off);
+    off += n; status(`Reading ${off}/${len}`);
+  }
+  return out;
+}
+async function obdReadRange(drv, addr, len) {
+  const proto = obdReadProto(drv);
+  if (proto === "kwp") return flReadMem(addr, len);                     // KWP2000 0x23 ReadMemoryByAddress (MS45)
+  if (proto === "ds2") return ds2MemRead(drv.ds2Flash ? drv.ds2Flash.addr : 0x12, addr, len);
+  throw new Error("no documented OBD read primitive for " + drv.name + " — read it on the bench");
+}
+async function flReadBackup() {
+  const drv = activeDriver();
+  if (!port) { say("Connect the K-line cable first (Connect in the K-line tab), then read here."); return; }
+  const proto = obdReadProto(drv);
+  if (!proto) { say(`${drv.name}: no OBD read primitive — this ECU is read on the bench, not over the cable.`); return; }
+  let a = 0, b = drv.size - 1;
+  if ($("flReadScope").value === "cal" && drv.regions.cal) [a, b] = drv.regions.cal;
+  const len = b - a + 1;
+  if (!ask(`READ ${drv.name}  ${hx(a)}-${hx(b)}  (${len} bytes) over ${proto.toUpperCase()}.\n\n` +
+           `This is READ-ONLY — it cannot harm the ECU — but it is EXPERIMENTAL: the diagnostic memory-read and its address mapping are not yet verified on a car, and a full read is slow.\n\n` +
+           `Ignition ON, engine OFF, battery/charger on. The image is read TWICE and the two copies compared before any file is offered.\n\nStart the read?`)) { say("Cancelled."); return; }
+  flBusy = true; flAbort = false; $("flAbort").disabled = false; flRefresh();
+  const dl = (name, bin) => { const u = URL.createObjectURL(new Blob([bin], { type: "application/octet-stream" })); const an = document.createElement("a"); an.href = u; an.download = name; an.click(); URL.revokeObjectURL(u); };
+  try {
+    say(`--- Reading ${drv.name} ${hx(a)}-${hx(b)} over ${proto.toUpperCase()} (pass 1 of 2) ---`);
+    const r1 = await obdReadRange(drv, a, len), h1 = await sha256Bytes(r1);
+    say("Pass 1 SHA-256: " + h1);
+    if (flAbort) throw new Error("aborted");
+    say("--- Reading again (pass 2 of 2) to verify ---");
+    const r2 = await obdReadRange(drv, a, len), h2 = await sha256Bytes(r2);
+    say("Pass 2 SHA-256: " + h2);
+    if (h1 === h2) {
+      say("Both passes match — the backup reads consistently.");
+      dl(`${$("flEcu").value}_read_${hx(a)}-${hx(b)}_${Date.now()}.bin`, r1);
+      say("Saved to downloads. Still verify against a bench read before trusting it for a restore — this read path is unproven.");
+      status("Read OK");
+    } else {
+      say("WARNING: the two passes DIFFER — this dump is NOT reliable (link noise, an unsupported read job, or a paged region). It is not marked good.");
+      if (ask("Download the first (UNVERIFIED) read anyway, for inspection only?")) dl(`${$("flEcu").value}_read_UNVERIFIED_${Date.now()}.bin`, r1);
+      status("Read unverified");
+    }
+  } catch (e) { say("READ ERROR: " + e.message); status("Read failed"); }
+  finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
+}
+$("flRead").onclick = flReadBackup;
 flRefresh();
 
 // ====================== pogo-pin EEPROM programmer ======================
