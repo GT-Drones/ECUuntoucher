@@ -1,0 +1,103 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+ :root{--bg:#f2efe2;--panel:#fbfaf4;--ink:#1f2937;--mut:#5b6472;--acc:#d97706;--line:#cdc8b5;--dim:#374151;--probe:#b8860b}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:"DejaVu Sans",Arial,sans-serif}
+ #sheet{width:1680px;padding:40px 44px}
+ h1{font-size:30px;margin:0 0 2px} .sub{color:var(--mut);font-size:16px;margin:0 0 20px}
+ h2{font-size:19px;margin:0 0 10px;border-bottom:2px solid var(--line);padding-bottom:5px}
+ .row{display:flex;gap:26px;align-items:stretch}
+ .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+ table{border-collapse:collapse;font-size:14px;width:100%} th,td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+ th{background:#efe9d6;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#4b5563}
+ td.v{font-family:"DejaVu Sans Mono",monospace;text-align:right;width:92px}
+ .note{background:#fff8e6;border:1px solid #e7cf86;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.55;margin-top:18px}
+ .note b{color:#9a6b00}
+ .small{font-size:12.5px;color:var(--mut)} .mono{font-family:"DejaVu Sans Mono",monospace}
+ text{font-family:"DejaVu Sans",Arial} .dl{stroke:var(--dim);stroke-width:1} .dt{fill:var(--dim);font-size:13px}
+</style></head><body><div id="sheet">
+ <h1>P100-E2 probe holder — printable models</h1>
+ <p class="sub">Dimensions driven by the P100-E2 spec. Stepped through-hole per probe; grid at the probe's 2.54&nbsp;mm minimum interval. Parametric source: <span class="mono">gen_holders.py</span>.</p>
+
+ <div class="row">
+  <!-- SECTION -->
+  <div class="card" style="flex:0 0 560px">
+   <h2>Section through one hole</h2>
+   <svg width="500" height="540" viewBox="0 0 500 540" xmlns="http://www.w3.org/2000/svg">
+    <!-- block cross-section (hatched) : block from y=120 (top/DUT) to y=420 (bottom), 10mm -> 300px (30px/mm) -->
+    <!-- left solid, right solid, hole in middle -->
+    <defs><pattern id="h" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="8" stroke="#c9c2ad" stroke-width="1.4"/></pattern></defs>
+    <!-- block outline -->
+    <rect x="150" y="120" width="200" height="300" fill="url(#h)" stroke="#1f2937" stroke-width="1.6"/>
+    <!-- hole: head counterbore 1.65 x1.2 (top), barrel 1.40 through, tail 2.30 x1.8 (bottom). scale 30px/mm; center x=250 -->
+    <!-- counterbore width 1.65mm ->49.5px half 24.75 ; depth1.2mm=36px -->
+    <path d="M225.25,120 v36 h17.25 v228 h-?" fill="var(--bg)" stroke="none"/>
+    <!-- draw hole as one polygon (symmetric). half-widths: cb=24.75, bore=21, tail=34.5 ; depths: cb 36, tail 54 -->
+    <polygon points="225.25,120 274.75,120 274.75,156 271,156 271,366 284.5,366 284.5,420 215.5,420 215.5,366 229,366 229,156 225.25,156"
+             fill="#efe9db" stroke="#b45309" stroke-width="1.6"/>
+    <!-- probe overlay (schematic, centered): cone tip up above block, head 1.5, barrel 1.36 inside, rod -->
+    <g stroke="#7a5c00" fill="#d9a441" stroke-width="1.2">
+      <!-- cone tip above top face -->
+      <polygon points="250,70 243,96 257,96" />
+      <!-- head shoulder 1.5mm (22.5px wide) at top face -->
+      <rect x="239" y="96" width="22" height="18"/>
+      <!-- barrel 1.36mm (20.4px) down into bore -->
+      <rect x="240" y="114" width="20" height="250"/>
+    </g>
+    <!-- dimensions -->
+    <g class="dt">
+      <!-- thickness 10 -->
+      <line class="dl" x1="360" y1="120" x2="360" y2="420"/><line class="dl" x1="356" y1="120" x2="364" y2="120"/><line class="dl" x1="356" y1="420" x2="364" y2="420"/>
+      <text x="368" y="275">THICK 10.0</text>
+      <!-- counterbore depth 1.2 -->
+      <line class="dl" x1="138" y1="120" x2="138" y2="156"/><text x="86" y="142">cb 1.2</text>
+      <!-- tail depth 1.8 -->
+      <line class="dl" x1="138" y1="366" x2="138" y2="420"/><text x="78" y="398">tail 1.8</text>
+      <!-- Ø labels -->
+      <text x="300" y="112" fill="#b45309">⌀1.65 head seat</text>
+      <text x="300" y="250" fill="#b45309">⌀1.40 barrel bore</text>
+      <text x="300" y="410" fill="#b45309">⌀2.30 tail relief</text>
+      <text x="196" y="64" fill="#7a5c00">P100-E2 probe</text>
+      <text x="150" y="455" class="small">DUT side = top; tip protrudes, solder the tail below. Press 1.36 barrel into the 1.40 bore (1.70 for receptacles).</text>
+    </g>
+   </svg>
+  </div>
+
+  <!-- PLAN + PARAMS -->
+  <div class="card" style="flex:1">
+   <h2>Plan — 2×4 grid @ 2.54 mm</h2>
+   <svg width="470" height="250" viewBox="0 0 470 250" xmlns="http://www.w3.org/2000/svg">
+    <!-- block 13.62 x 8.54 mm, scale ~22px/mm -> 300 x 188 ; origin 60,30 -->
+    <rect x="60" y="40" width="300" height="188" rx="6" fill="#efe9db" stroke="#1f2937" stroke-width="1.4"/>
+    <!-- holes 2 rows x 4 cols at 2.54 pitch (56px). edge 3mm=66px -->
+    <g fill="#fbfaf4" stroke="#b45309" stroke-width="1.3">
+     <!-- row y: edge 66? use centers -->
+     <!-- cols x: 60+66, +56 each -->
+     <circle cx="126" cy="106" r="15"/><circle cx="182" cy="106" r="15"/><circle cx="238" cy="106" r="15"/><circle cx="294" cy="106" r="15"/>
+     <circle cx="126" cy="162" r="15"/><circle cx="182" cy="162" r="15"/><circle cx="238" cy="162" r="15"/><circle cx="294" cy="162" r="15"/>
+    </g>
+    <!-- corner M3 -->
+    <g fill="#d1d5db" stroke="#6b7280" stroke-width="1"><circle cx="95" cy="75" r="8"/><circle cx="325" cy="75" r="8"/><circle cx="95" cy="193" r="8"/><circle cx="325" cy="193" r="8"/></g>
+    <!-- pitch dim -->
+    <line class="dl" x1="126" y1="30" x2="182" y2="30"/><line class="dl" x1="126" y1="26" x2="126" y2="34"/><line class="dl" x1="182" y1="26" x2="182" y2="34"/>
+    <text x="140" y="22" class="dt">2.54</text>
+    <text x="210" y="246" class="dt" text-anchor="middle">overall 13.62 × 8.54 mm · ⌀3.2 corners (M3)</text>
+   </svg>
+   <h2 style="margin-top:14px">Key dimensions</h2>
+   <table>
+    <tr><th>Feature</th><th>Value</th><th>From</th></tr>
+    <tr><td>Grid pitch</td><td class="v">2.54 mm</td><td>probe min test interval</td></tr>
+    <tr><td>Barrel bore ⌀</td><td class="v">1.40 mm</td><td>tube 1.36 + fit (→1.70 for receptacle)</td></tr>
+    <tr><td>Head seat counterbore ⌀×d</td><td class="v">1.65×1.2</td><td>head 1.5</td></tr>
+    <tr><td>Tail relief ⌀×d</td><td class="v">2.30×1.8</td><td>solder tail + wire</td></tr>
+    <tr><td>Block thickness</td><td class="v">10.0 mm</td><td>grip / guide length</td></tr>
+    <tr><td>Edge margin</td><td class="v">3.0 mm</td><td>wall strength</td></tr>
+    <tr><td>Corner holes</td><td class="v">⌀3.2</td><td>M3 to a backer plate</td></tr>
+   </table>
+   <p class="small" style="margin-top:8px">Supplied: <span class="mono">probe_holder_2x4_2.54mm.stl</span> (8 probes) and <span class="mono">probe_holder_1x8_2.54mm.stl</span> (inline). Change rows/cols/pitch/fit at the top of <span class="mono">gen_holders.py</span> and re-run.</p>
+  </div>
+ </div>
+
+ <div class="note">
+  <b>Pitch reality — read before you aim these at an EEPROM.</b> The P100-E2 has a <b>1.5 mm cone head</b> and a <b>2.54 mm minimum test interval</b>. A SOIC-8 EEPROM has <b>1.27 mm</b> leg pitch — half that — so these probes <b>cannot land on adjacent chip legs</b> (the heads overlap). Use them on <b>2.54 mm / 0.1″ targets</b>: ISP/JTAG headers, breakout-board pads, or a chip you've reflowed onto a 0.1″ breakout. For contacting SOIC-8 legs directly, use the finer <b>P50</b> series (on your other screen); send me its dimensions and I'll generate a matching 1.27 mm holder.
+ </div>
+ <p class="small" style="margin-top:12px">Printing: FDM at 0.12–0.16 mm layers, or resin for cleanest holes. The 1.40 mm bore may need a 1.4 mm drill pass after printing for a clean press-fit. Verify the first hole on a one-hole test print before committing a full block.</p>
+</div></body></html>

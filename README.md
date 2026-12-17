@@ -238,6 +238,33 @@ A separate "Pogo-pin EEPROM programmer" section reads and writes the DME's **ext
 
 **Flow and guards.** Read & back up first (the `.bin` is downloaded and SHA-256 hashed — that's your only undo), then optionally load a `.bin` and Write & verify. Writing needs a size match against the selected chip profile and an explicit arm checkbox confirming you hold a verified backup of that chip, then reads every byte back and compares. Chip profiles cover M95040/080/160/320 (the 95040's 9-bit-address quirk handled) and 24C02/04.
 
+**Jig pin map.** A printable pin map for building a pogo-pin jig — SOIC-8 pinouts for both families, the pin→signal→programmer wiring (Pico and Uno/Nano), jig geometry and probing cautions — is in [`docs/jig/eeprom_jig_pinmap.png`](docs/jig/eeprom_jig_pinmap.png) (PDF and HTML source alongside it).
+
+![EEPROM jig pin map](docs/jig/eeprom_jig_pinmap.png)
+
+### Using it on the ECU
+
+![How to use the jig/clamshell on the ECU](docs/wiring/eeprom_usage.png)
+
+**Wiring, board & cable.** Use a **Raspberry Pi Pico (RP2040)** — native 3.3 V, so no level-shifting, and the firmware's default pins are its hardware SPI0/I²C0. Wire 8 chip pins + 3V3 + GND with **28–30 AWG** stranded, kept **≤ 15–20 cm**; join the jig to the board with a 2×5 IDC header or a JST-XH. Full schematic (SPI primary, I²C alternate), connector and gauge tables: [`docs/wiring/eeprom_wiring.png`](docs/wiring/eeprom_wiring.png).
+
+![EEPROM programmer wiring](docs/wiring/eeprom_wiring.png)
+
+### 3D-printable jig models (`docs/models/`)
+
+Parametric probe holders, dimensioned to the probes and ready to slice. Edit the variables at the top of each `gen_*.py` and re-run (needs `trimesh` + `manifold3d`).
+
+| Model | For | Pitch |
+|-------|-----|-------|
+| `probe_holder_P50_SOIC8_1.27mm.stl` | **SOIC-8 EEPROM legs** with P50-J1/B1 probes; has a chip-locating pocket | 1.27 mm |
+| `probe_holder_2x4_2.54mm.stl`, `probe_holder_1x8_2.54mm.stl` | P100-E2 probes on 0.1″ pads (ISP/breakout) | 2.54 mm |
+| `clamshell_base_P50_SOIC8.stl` + `clamshell_lid_P50_SOIC8.stl` | hands-free clamp (two-piece, 2 mm hinge pin) — hinged lid presses the board onto the pins; the probe springs give the force | 1.27 mm |
+| `clamshell_onepiece_P50_SOIC8.stl` | same clamp as a **one-piece living hinge** — prints flat, fold the lid over (no pin) | 1.27 mm |
+
+The clamshell **base has a built-in strain relief**: thread the ribbon through the side slot and cinch a zip-tie through the two holes so a tug can't pull the solder joints off the probe tails.
+
+Note the pitch reality: the **P100-E2** (1.5 mm head, 2.54 mm min interval) is for 0.1″ targets, **not** direct SOIC-8 legs — use the finer **P50** for those. Dimensioned drawing: [`docs/models/probe_holder_drawing.png`](docs/models/probe_holder_drawing.png). Print the 1.27 mm parts in resin (or post-drill the bores), and **measure your chip's lead-row spacing** and set it in `gen_p50_soic8.py` before printing. The **one-piece living hinge** prints best in PETG or PP (flex a few times to work it in); the two-piece is sturdier if you print in PLA.
+
 **The EWS/ISN caution applies here too** (see Safety notes and the BSL section): writing this EEPROM is the same mechanism used both to legitimately restore a chip to the ECU it came from and to swap an ECU's identity onto a car it doesn't belong to. Only ever write an ISN/EWS value back to the exact ECU and car you read it from.
 
 **Firmware / protocol.** The firmware implements a small binary frame protocol (`0x02, cmd, len16, payload, sum8`) with four commands — PING, CONFIG, READ, WRITE — documented in the sketch header, with SPI (mode 0) and I2C back-ends, page-aware writes and WIP/ack polling. It has not been compiled in this environment; build it in the Arduino IDE for your board. Voltage matters: match the chip's logic level (a 3.3 V board such as a Pico for a 3.3 V EEPROM), and for in-circuit pogo reads the ECU is normally otherwise unpowered or the main CPU held in reset so the two bus masters don't fight — see the sketch header.

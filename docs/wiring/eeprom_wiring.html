@@ -1,0 +1,110 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+ :root{--bg:#f2efe2;--panel:#fbfaf4;--ink:#1f2937;--mut:#5b6472;--acc:#d97706;--line:#cdc8b5;--vcc:#c0392b;--gnd:#374151;--sig:#1d4ed8;--tie:#6d28d9}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:"DejaVu Sans",Arial,sans-serif}
+ #sheet{width:1760px;padding:40px 44px}
+ h1{font-size:30px;margin:0 0 2px} .sub{color:var(--mut);font-size:16px;margin:0 0 20px}
+ h2{font-size:19px;margin:0 0 10px;border-bottom:2px solid var(--line);padding-bottom:5px}
+ .row{display:flex;gap:26px;align-items:stretch}
+ .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+ table{border-collapse:collapse;font-size:14px;width:100%} th,td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+ th{background:#efe9d6;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#4b5563}
+ .mono{font-family:"DejaVu Sans Mono",monospace} .small{font-size:12.5px;color:var(--mut)}
+ .note{background:#fff8e6;border:1px solid #e7cf86;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.55;margin-top:18px}
+ .note b{color:#9a6b00} ul{margin:7px 0 0 18px;padding:0} li{margin:5px 0}
+ .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+ .legend{font-size:13px;color:var(--mut);margin:10px 0 0} .legend span{margin-right:16px}
+</style></head><body><div id="sheet">
+ <h1>EEPROM programmer — wiring, board, connectors &amp; cable</h1>
+ <p class="sub">For the BMW DME Toolbox pogo-pin programmer. Pin names and GPIOs match <span class="mono">firmware/eeprom_programmer/eeprom_programmer.ino</span>.</p>
+
+ <div class="row">
+  <!-- SCHEMATIC -->
+  <div class="card" style="flex:0 0 900px">
+   <h2>Wiring — SPI (M95xxx), primary</h2>
+   <svg width="760" height="430" viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans" font-size="13">
+    <!-- Pico -->
+    <rect x="50" y="70" width="190" height="300" rx="12" fill="#16321f" stroke="#000"/>
+    <rect x="80" y="56" width="130" height="20" rx="5" fill="#3a3a3a"/><text x="145" y="71" fill="#ddd" font-size="11" text-anchor="middle">USB-C</text>
+    <text x="145" y="215" fill="#8fdfae" font-size="15" text-anchor="middle" font-family="DejaVu Sans Mono">Pi Pico</text>
+    <text x="145" y="233" fill="#6f9f84" font-size="10" text-anchor="middle">RP2040 · 3.3 V</text>
+    <!-- Pico pads (right) terminal at x=250 -->
+    <g>
+     <rect x="230" y="94"  width="20" height="11" fill="#c0c0c0"/><text x="225" y="104" text-anchor="end" fill="#c0392b" font-weight="bold">3V3</text>
+     <rect x="230" y="134" width="20" height="11" fill="#c0c0c0"/><text x="225" y="144" text-anchor="end" fill="#374151" font-weight="bold">GND</text>
+     <rect x="230" y="174" width="20" height="11" fill="#c0c0c0"/><text x="225" y="184" text-anchor="end" fill="#1d4ed8" font-weight="bold">GP10 CS</text>
+     <rect x="230" y="214" width="20" height="11" fill="#c0c0c0"/><text x="225" y="224" text-anchor="end" fill="#1d4ed8" font-weight="bold">GP16 MISO</text>
+     <rect x="230" y="254" width="20" height="11" fill="#c0c0c0"/><text x="225" y="264" text-anchor="end" fill="#1d4ed8" font-weight="bold">GP19 MOSI</text>
+     <rect x="230" y="294" width="20" height="11" fill="#c0c0c0"/><text x="225" y="304" text-anchor="end" fill="#1d4ed8" font-weight="bold">GP18 SCK</text>
+    </g>
+    <!-- probe-block tails as an 8-way header; terminals at x=585 -->
+    <rect x="600" y="80" width="118" height="306" rx="8" fill="#2b2f36" stroke="#000"/>
+    <text x="659" y="398" fill="#9aa0aa" font-size="11" text-anchor="middle">probe tails (M95xxx)</text>
+    <g>
+     <!-- pin y: 1..8 step 38 from 100 -->
+     <rect x="585" y="95"  width="15" height="10" fill="#9aa0aa"/><text x="580" y="104" text-anchor="end" font-size="12">1</text><text x="612" y="104" fill="#1d4ed8" font-weight="bold">/CS</text>
+     <rect x="585" y="133" width="15" height="10" fill="#9aa0aa"/><text x="580" y="142" text-anchor="end" font-size="12">2</text><text x="612" y="142" fill="#1d4ed8" font-weight="bold">DO</text>
+     <rect x="585" y="171" width="15" height="10" fill="#9aa0aa"/><text x="580" y="180" text-anchor="end" font-size="12">3</text><text x="612" y="180" fill="#6d28d9" font-weight="bold">/WP</text>
+     <rect x="585" y="209" width="15" height="10" fill="#9aa0aa"/><text x="580" y="218" text-anchor="end" font-size="12">4</text><text x="612" y="218" fill="#374151" font-weight="bold">GND</text>
+     <rect x="585" y="247" width="15" height="10" fill="#9aa0aa"/><text x="580" y="256" text-anchor="end" font-size="12">5</text><text x="612" y="256" fill="#1d4ed8" font-weight="bold">DI</text>
+     <rect x="585" y="285" width="15" height="10" fill="#9aa0aa"/><text x="580" y="294" text-anchor="end" font-size="12">6</text><text x="612" y="294" fill="#1d4ed8" font-weight="bold">CLK</text>
+     <rect x="585" y="323" width="15" height="10" fill="#9aa0aa"/><text x="580" y="332" text-anchor="end" font-size="12">7</text><text x="612" y="332" fill="#6d28d9" font-weight="bold">/HOLD</text>
+     <rect x="585" y="361" width="15" height="10" fill="#9aa0aa"/><text x="580" y="370" text-anchor="end" font-size="12">8</text><text x="612" y="370" fill="#c0392b" font-weight="bold">Vcc</text>
+    </g>
+    <!-- wires: Pico(250) -> header(585) -->
+    <g fill="none" stroke-width="2.3">
+     <path d="M250,179 H330 V100 H585" stroke="#1d4ed8"/>   <!-- CS -> 1 -->
+     <path d="M250,219 H360 V138 H585" stroke="#1d4ed8"/>   <!-- MISO -> 2 DO -->
+     <path d="M250,259 H308 V252 H585" stroke="#1d4ed8"/>   <!-- MOSI -> 5 DI -->
+     <path d="M250,299 H322 V290 H585" stroke="#1d4ed8"/>   <!-- SCK -> 6 CLK -->
+     <path d="M250,139 H345 V214 H585" stroke="#374151"/>   <!-- GND -> 4 -->
+     <path d="M250,99  H290 V366 H585" stroke="#c0392b"/>   <!-- 3V3 rail -> 8 Vcc -->
+    </g>
+    <!-- 3V3 rail taps to /WP(3) and /HOLD(7) -->
+    <g fill="none" stroke="#c0392b" stroke-width="2.0" stroke-dasharray="5 4">
+     <path d="M290,176 H585"/><path d="M290,328 H585"/>
+    </g>
+    <text x="300" y="414" fill="#c0392b" font-size="12">dashed = 3V3 rail (ties Vcc, /HOLD, /WP high)</text>
+   </svg>
+   <div class="legend">
+    <span><i class="sw" style="background:#1d4ed8"></i>SPI signal</span>
+    <span><i class="sw" style="background:#c0392b"></i>3V3</span>
+    <span><i class="sw" style="background:#374151"></i>GND</span>
+    <span><i class="sw" style="background:#6d28d9"></i>tie to Vcc (dashed)</span>
+   </div>
+   <p class="small" style="margin-top:8px"><b>I²C (24Cxx) instead:</b> use <span class="mono">GP4=SDA</span>, <span class="mono">GP5=SCL</span> with <b>4.7 kΩ pull-ups to 3V3</b>; tie chip <span class="mono">A0/A1/A2</span> and <span class="mono">WP</span> to GND; Vcc→3V3, Vss→GND. (CS/SCK/MOSI/MISO unused.)</p>
+  </div>
+
+  <!-- BOARD + CONNECTORS -->
+  <div class="card" style="flex:1">
+   <h2>Board</h2>
+   <p style="font-size:14px;margin:0 0 8px"><b>Use a Raspberry Pi Pico (RP2040).</b> Native <b>3.3 V</b> logic matches these EEPROMs with no level-shifting, USB CDC serial for the page, cheap, and the firmware's default pins are its hardware SPI0/I²C0.</p>
+   <p class="small" style="margin:0 0 6px"><b>OK alternates:</b> any 3.3 V MCU with USB — Pico 2, XIAO RP2040/SAMD21, 3.3 V Pro Micro.</p>
+   <p class="small" style="margin:0 0 12px"><b>Avoid</b> a 5 V Arduino (Uno/Nano) on a 3.3 V chip unless you add a level shifter on every line — a 5 V bus can damage the EEPROM.</p>
+   <h2>Connectors / plugs</h2>
+   <table>
+    <tr><th>Link</th><th>Use</th></tr>
+    <tr><td>Probe tails → cable</td><td>solder directly, heat-shrink each</td></tr>
+    <tr><td>Jig → board (detachable)</td><td><b>2×5 (10-pin) 2.54 mm IDC</b> header + ribbon, or a <b>JST-XH</b> 8–10 way</td></tr>
+    <tr><td>Board header</td><td>solder male 2.54 mm pins; <b>Dupont</b> jumpers for quick bench use</td></tr>
+   </table>
+   <p class="small" style="margin-top:8px">10 lines = 8 chip pins + 3V3 + GND. Put the 4.7 kΩ I²C pull-ups on a tiny proto board at the Pico end, not out at the probes.</p>
+   <h2 style="margin-top:14px">Cable / wire size</h2>
+   <table>
+    <tr><th>Run</th><th>Gauge</th><th>Type</th></tr>
+    <tr><td>All signals, 3V3, GND</td><td class="mono">28–30 AWG</td><td>stranded, silicone insulation</td></tr>
+    <tr><td>Ribbon option</td><td class="mono">28 AWG</td><td>1.27 mm-pitch flat ribbon → IDC</td></tr>
+   </table>
+   <p class="small" style="margin-top:8px">Currents are tiny (reads are mA; the probe's 3 A rating is irrelevant here). <b>Keep leads short — ≤ 15–20 cm</b> — so 1 MHz SPI stays clean. 30 AWG is easiest to solder to the thin probe tails.</p>
+  </div>
+ </div>
+
+ <div class="note">
+  <ul>
+   <li><b>Power the chip from the Pico's 3V3 only.</b> In-circuit, read with the <b>ECU otherwise unpowered</b> (chip sipping power through your probe) or the main CPU held in reset — don't back-power the whole ECU.</li>
+   <li><b>Common ground:</b> tie the Pico GND to the target/EEPROM GND (probe pin 4) — without it the bus won't read.</li>
+   <li><b>SPI vs I²C is a wiring choice, not both at once</b> — wire for the family your chip is (read the part number), and pick that chip in the page.</li>
+   <li><b>Read &amp; back up first</b> in the page before any write.</li>
+  </ul>
+ </div>
+ <p class="small" style="margin-top:12px">Pin map for the probe end (SOIC-8 pinouts, tie-high/low detail): see <span class="mono">docs/jig/eeprom_jig_pinmap.png</span>.</p>
+</div></body></html>

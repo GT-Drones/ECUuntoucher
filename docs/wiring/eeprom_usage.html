@@ -1,0 +1,86 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+ :root{--bg:#f2efe2;--panel:#fbfaf4;--ink:#1f2937;--mut:#5b6472;--acc:#d97706;--line:#cdc8b5}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:"DejaVu Sans",Arial,sans-serif}
+ #sheet{width:1680px;padding:40px 44px}
+ h1{font-size:29px;margin:0 0 2px} .sub{color:var(--mut);font-size:16px;margin:0 0 22px}
+ .row{display:flex;gap:18px;align-items:stretch}
+ .panel{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;position:relative}
+ .num{display:inline-block;width:30px;height:30px;line-height:30px;border-radius:50%;background:var(--acc);color:#fff;font-weight:bold;text-align:center;margin-right:9px;font-size:16px}
+ .ptitle{font-size:18px;font-weight:bold;vertical-align:middle}
+ .pdesc{font-size:13.5px;color:#374151;margin:12px 2px 0;line-height:1.5}
+ .arrow{display:flex;align-items:center;font-size:34px;color:var(--acc)}
+ .note{background:#fff8e6;border:1px solid #e7cf86;border-radius:10px;padding:13px 18px;font-size:14px;line-height:1.55;margin-top:20px}
+ .note b{color:#9a6b00} .mono{font-family:"DejaVu Sans Mono",monospace}
+</style></head><body><div id="sheet">
+ <h1>Using the jig / clamshell on the ECU</h1>
+ <p class="sub">Reading or rewriting the DME's external serial EEPROM with the pogo-pin programmer.</p>
+
+ <div class="row">
+  <!-- 1 -->
+  <div class="panel">
+   <div><span class="num">1</span><span class="ptitle">Find the EEPROM</span></div>
+   <svg width="100%" viewBox="0 0 420 240" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="20" width="380" height="200" rx="8" fill="#1f5134" stroke="#123"/>
+    <rect x="40" y="40" width="70" height="46" rx="3" fill="#2b2f36"/><rect x="330" y="150" width="54" height="54" rx="3" fill="#444"/>
+    <circle cx="300" cy="55" r="16" fill="#6b7280"/><rect x="60" y="150" width="90" height="26" rx="3" fill="#7a5c2a"/>
+    <!-- SOIC-8 EEPROM highlighted -->
+    <rect x="186" y="96" width="60" height="48" rx="4" fill="#111" stroke="#d97706" stroke-width="3"/>
+    <g fill="#c0c0c0"><rect x="174" y="100" width="12" height="5"/><rect x="174" y="113" width="12" height="5"/><rect x="174" y="126" width="12" height="5"/><rect x="174" y="139" width="12" height="5"/>
+      <rect x="246" y="100" width="12" height="5"/><rect x="246" y="113" width="12" height="5"/><rect x="246" y="126" width="12" height="5"/><rect x="246" y="139" width="12" height="5"/></g>
+    <circle cx="193" cy="103" r="2.5" fill="#d97706"/>
+    <text x="216" y="170" fill="#f2b45e" font-size="13" text-anchor="middle">8-pin EEPROM</text>
+   </svg>
+   <p class="pdesc">Open the DME. The 8-pin serial EEPROM is a small SOIC near the processor — <b>read the number printed on it</b> (95-series = SPI, 24-series = I²C) and pick that chip in the page.</p>
+  </div>
+  <div class="arrow">➜</div>
+  <!-- 2 -->
+  <div class="panel">
+   <div><span class="num">2</span><span class="ptitle">Clamp the probes on</span></div>
+   <svg width="100%" viewBox="0 0 420 240" xmlns="http://www.w3.org/2000/svg">
+    <!-- PCB -->
+    <rect x="20" y="170" width="380" height="40" rx="4" fill="#1f5134"/>
+    <rect x="186" y="150" width="60" height="22" rx="3" fill="#111" stroke="#d97706" stroke-width="2"/>
+    <!-- clamshell base -->
+    <rect x="120" y="120" width="190" height="24" rx="4" fill="#c79a3a" stroke="#8a6a1f"/>
+    <!-- probes down onto chip legs -->
+    <g stroke="#9aa0aa" stroke-width="2"><line x1="150" y1="144" x2="150" y2="150"/><line x1="170" y1="144" x2="170" y2="150"/><line x1="258" y1="144" x2="258" y2="150"/><line x1="278" y1="144" x2="278" y2="150"/></g>
+    <!-- lid (hinged) -->
+    <rect x="120" y="70" width="190" height="20" rx="4" fill="#5b6472" stroke="#3a3f47"/>
+    <circle cx="120" cy="100" r="6" fill="#374151"/><text x="104" y="104" font-size="11" fill="#5b6472" text-anchor="end">hinge</text>
+    <!-- presser boss -->
+    <rect x="195" y="90" width="40" height="18" fill="#6b7280"/>
+    <!-- rubber band -->
+    <path d="M305,78 q22,30 0,62" fill="none" stroke="#b91c1c" stroke-width="3"/>
+    <text x="330" y="112" font-size="11" fill="#b91c1c">band</text>
+    <text x="216" y="40" font-size="13" fill="#1f2937" text-anchor="middle">lid clamps · probe springs make contact</text>
+    <line x1="216" y1="48" x2="216" y2="66" stroke="#1f2937" stroke-dasharray="3 3"/>
+   </svg>
+   <p class="pdesc">Drop the chip into the jig's pocket (bench) or lower the <b>clamshell</b> over it, probes on the 8 legs. The lid clamps the board down; the <b>probes' own springs</b> give the contact force — no soldering to the chip.</p>
+  </div>
+  <div class="arrow">➜</div>
+  <!-- 3 -->
+  <div class="panel">
+   <div><span class="num">3</span><span class="ptitle">Connect &amp; read</span></div>
+   <svg width="100%" viewBox="0 0 420 240" xmlns="http://www.w3.org/2000/svg">
+    <!-- pico -->
+    <rect x="30" y="150" width="70" height="40" rx="6" fill="#16321f"/><text x="65" y="174" fill="#8fdfae" font-size="10" text-anchor="middle">Pico</text>
+    <!-- usb cable -->
+    <path d="M100,170 C160,170 170,120 230,120" fill="none" stroke="#333" stroke-width="3"/>
+    <text x="150" y="150" font-size="11" fill="#5b6472">USB</text>
+    <!-- laptop -->
+    <rect x="230" y="70" width="160" height="100" rx="6" fill="#2b2f36"/>
+    <rect x="240" y="80" width="140" height="80" rx="3" fill="#f7f6ef"/>
+    <text x="310" y="98" font-size="11" fill="#1d4ed8" text-anchor="middle" font-weight="bold">BMW DME Toolbox</text>
+    <text x="310" y="116" font-size="10" fill="#1f2937" text-anchor="middle">EEPROM tab</text>
+    <rect x="256" y="124" width="48" height="16" rx="3" fill="#d97706"/><text x="280" y="136" font-size="9" fill="#fff" text-anchor="middle">Connect</text>
+    <rect x="312" y="124" width="56" height="16" rx="3" fill="#1f5134"/><text x="340" y="136" font-size="9" fill="#fff" text-anchor="middle">Read+back up</text>
+    <rect x="215" y="170" width="190" height="10" rx="3" fill="#3a3f47"/>
+   </svg>
+   <p class="pdesc">Plug the Pico into USB. In Chrome/Edge open the page → <b>EEPROM</b> tab → <b>Connect</b> → <b>Read &amp; back up</b> (saves a <span class="mono">.bin</span>). Edit if needed, then <b>Write &amp; verify</b>.</p>
+  </div>
+ </div>
+
+ <div class="note">
+  <b>On the car, two rules keep it safe:</b> read with the <b>ECU otherwise unpowered</b> (the chip sips power through your probes) or the main CPU held in reset, so it doesn't fight you for the bus — and <b>don't back-power the whole ECU</b> through the programmer. Tie the <b>Pico GND to the ECU/EEPROM ground</b>, and always <b>Read &amp; back up before any write</b>. Wiring + pinouts: <span class="mono">docs/wiring/eeprom_wiring.png</span> and <span class="mono">docs/jig/eeprom_jig_pinmap.png</span>.
+ </div>
+</div></body></html>

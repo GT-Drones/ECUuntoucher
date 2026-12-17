@@ -1,0 +1,153 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+  :root{--bg:#f2efe2;--panel:#fbfaf4;--ink:#1f2937;--mut:#5b6472;--acc:#d97706;--line:#cdc8b5;--vcc:#c0392b;--gnd:#374151;--sig:#1d4ed8;--tie:#6d28d9;--na:#9aa0aa}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:"DejaVu Sans",Arial,sans-serif}
+  #sheet{width:1820px;padding:40px 44px}
+  h1{font-size:30px;margin:0 0 2px} .sub{color:var(--mut);font-size:16px;margin:0 0 22px}
+  h2{font-size:20px;margin:26px 0 12px;border-bottom:2px solid var(--line);padding-bottom:5px}
+  .row{display:flex;gap:30px;align-items:flex-start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+  .cap{font-weight:bold;font-size:17px;margin:0 0 4px} .capsub{color:var(--mut);font-size:13px;margin:0 0 12px}
+  svg{display:block}
+  table{border-collapse:collapse;font-size:14px;width:100%} th,td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+  th{background:#efe9d6;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:#4b5563}
+  td.pin{font-weight:bold;text-align:center;width:38px} .mono{font-family:"DejaVu Sans Mono",monospace}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .legend{font-size:13px;color:var(--mut);margin:10px 0 0} .legend span{margin-right:16px}
+  .note{background:#fff8e6;border:1px solid #e7cf86;border-radius:10px;padding:14px 18px;font-size:14px;line-height:1.55}
+  .note b{color:#9a6b00} ul{margin:7px 0 0 18px;padding:0} li{margin:4px 0}
+  .small{font-size:12.5px;color:var(--mut)}
+</style></head><body><div id="sheet">
+  <h1>Pogo-pin jig — serial EEPROM pin map</h1>
+  <p class="sub">BMW DME Toolbox · bench EEPROM programmer. 8-pin SOIC, top view, pin&nbsp;1 at the dot. Signal names are as the firmware drives them.</p>
+
+  <div class="row">
+    <!-- SPI CHIP -->
+    <div class="card">
+      <p class="cap">M95xxx — SPI</p>
+      <p class="capsub">95040 · 95080 · 95160 · 95320 · 95P08</p>
+      <svg width="490" height="330" viewBox="0 0 490 330" xmlns="http://www.w3.org/2000/svg">
+        <!-- body -->
+        <rect x="150" y="40" width="140" height="250" rx="10" fill="#2b2f36" stroke="#000"/>
+        <circle cx="172" cy="66" r="7" fill="#e5e7eb"/>
+        <text x="220" y="170" fill="#9aa0aa" font-size="13" text-anchor="middle" font-family="DejaVu Sans Mono">M95xxx</text>
+        <!-- pins left 1-4, right 8-5 -->
+        <!-- helper: each pin a lead rect + label pill -->
+        <!-- LEFT -->
+        <g font-size="14" font-family="DejaVu Sans">
+          <!-- 1 CS -->
+          <rect x="110" y="62" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="69" r="9" fill="#1d4ed8"/><text x="104" y="74" fill="#fff" font-size="12" text-anchor="middle">1</text><text x="88" y="73" text-anchor="end" fill="#1d4ed8" font-weight="bold">/S (CS)</text>
+          <rect x="110" y="122" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="129" r="9" fill="#1d4ed8"/><text x="104" y="134" fill="#fff" font-size="12" text-anchor="middle">2</text><text x="88" y="133" text-anchor="end" fill="#1d4ed8" font-weight="bold">Q (DO)</text>
+          <rect x="110" y="182" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="189" r="9" fill="#6d28d9"/><text x="104" y="194" fill="#fff" font-size="12" text-anchor="middle">3</text><text x="88" y="193" text-anchor="end" fill="#6d28d9" font-weight="bold">/W → Vcc</text>
+          <rect x="110" y="242" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="249" r="9" fill="#374151"/><text x="104" y="254" fill="#fff" font-size="12" text-anchor="middle">4</text><text x="88" y="253" text-anchor="end" fill="#374151" font-weight="bold">Vss (GND)</text>
+        </g>
+        <!-- RIGHT -->
+        <g font-size="14" font-family="DejaVu Sans">
+          <rect x="290" y="62" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="69" r="9" fill="#c0392b"/><text x="336" y="74" fill="#fff" font-size="12" text-anchor="middle">8</text><text x="352" y="73" fill="#c0392b" font-weight="bold">Vcc (3V3)</text>
+          <rect x="290" y="122" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="129" r="9" fill="#6d28d9"/><text x="336" y="134" fill="#fff" font-size="12" text-anchor="middle">7</text><text x="352" y="133" fill="#6d28d9" font-weight="bold">/HOLD → Vcc</text>
+          <rect x="290" y="182" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="189" r="9" fill="#1d4ed8"/><text x="336" y="194" fill="#fff" font-size="12" text-anchor="middle">6</text><text x="352" y="193" fill="#1d4ed8" font-weight="bold">C (SCK)</text>
+          <rect x="290" y="242" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="249" r="9" fill="#1d4ed8"/><text x="336" y="254" fill="#fff" font-size="12" text-anchor="middle">5</text><text x="352" y="253" fill="#1d4ed8" font-weight="bold">D (DI)</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- I2C CHIP -->
+    <div class="card">
+      <p class="cap">24Cxx — I²C</p>
+      <p class="capsub">24C02 · 24C04 &nbsp;(device addr 0x50)</p>
+      <svg width="490" height="330" viewBox="0 0 490 330" xmlns="http://www.w3.org/2000/svg">
+        <rect x="150" y="40" width="140" height="250" rx="10" fill="#2b2f36" stroke="#000"/>
+        <circle cx="172" cy="66" r="7" fill="#e5e7eb"/>
+        <text x="220" y="170" fill="#9aa0aa" font-size="13" text-anchor="middle" font-family="DejaVu Sans Mono">24Cxx</text>
+        <g font-size="14" font-family="DejaVu Sans">
+          <rect x="110" y="62" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="69" r="9" fill="#374151"/><text x="104" y="74" fill="#fff" font-size="12" text-anchor="middle">1</text><text x="88" y="73" text-anchor="end" fill="#374151" font-weight="bold">A0 → GND</text>
+          <rect x="110" y="122" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="129" r="9" fill="#374151"/><text x="104" y="134" fill="#fff" font-size="12" text-anchor="middle">2</text><text x="88" y="133" text-anchor="end" fill="#374151" font-weight="bold">A1 → GND</text>
+          <rect x="110" y="182" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="189" r="9" fill="#374151"/><text x="104" y="194" fill="#fff" font-size="12" text-anchor="middle">3</text><text x="88" y="193" text-anchor="end" fill="#374151" font-weight="bold">A2 → GND</text>
+          <rect x="110" y="242" width="40" height="14" fill="#9aa0aa"/><circle cx="104" cy="249" r="9" fill="#374151"/><text x="104" y="254" fill="#fff" font-size="12" text-anchor="middle">4</text><text x="88" y="253" text-anchor="end" fill="#374151" font-weight="bold">Vss (GND)</text>
+        </g>
+        <g font-size="14" font-family="DejaVu Sans">
+          <rect x="290" y="62" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="69" r="9" fill="#c0392b"/><text x="336" y="74" fill="#fff" font-size="12" text-anchor="middle">8</text><text x="352" y="73" fill="#c0392b" font-weight="bold">Vcc (3V3)</text>
+          <rect x="290" y="122" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="129" r="9" fill="#6d28d9"/><text x="336" y="134" fill="#fff" font-size="12" text-anchor="middle">7</text><text x="352" y="133" fill="#6d28d9" font-weight="bold">WP → GND</text>
+          <rect x="290" y="182" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="189" r="9" fill="#1d4ed8"/><text x="336" y="194" fill="#fff" font-size="12" text-anchor="middle">6</text><text x="352" y="193" fill="#1d4ed8" font-weight="bold">SCL</text>
+          <rect x="290" y="242" width="40" height="14" fill="#9aa0aa"/><circle cx="336" cy="249" r="9" fill="#1d4ed8"/><text x="336" y="254" fill="#fff" font-size="12" text-anchor="middle">5</text><text x="352" y="253" fill="#1d4ed8" font-weight="bold">SDA</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- DIMENSIONS -->
+    <div class="card" style="flex:1">
+      <p class="cap">Jig geometry (SOIC-8, 150-mil)</p>
+      <p class="capsub">Lay the pogo pins on this grid</p>
+      <svg width="420" height="300" viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans" font-size="13">
+        <!-- two columns of 4 pads -->
+        <g fill="#d97706">
+          <circle cx="120" cy="70" r="8"/><circle cx="120" cy="120" r="8"/><circle cx="120" cy="170" r="8"/><circle cx="120" cy="220" r="8"/>
+          <circle cx="300" cy="70" r="8"/><circle cx="300" cy="120" r="8"/><circle cx="300" cy="170" r="8"/><circle cx="300" cy="220" r="8"/>
+        </g>
+        <g fill="#1f2937" text-anchor="middle">
+          <text x="120" y="74" fill="#fff" font-size="11">1</text><text x="120" y="124" fill="#fff" font-size="11">2</text><text x="120" y="174" fill="#fff" font-size="11">3</text><text x="120" y="224" fill="#fff" font-size="11">4</text>
+          <text x="300" y="74" fill="#fff" font-size="11">8</text><text x="300" y="124" fill="#fff" font-size="11">7</text><text x="300" y="174" fill="#fff" font-size="11">6</text><text x="300" y="224" fill="#fff" font-size="11">5</text>
+        </g>
+        <!-- pitch dim -->
+        <line x1="150" y1="70" x2="150" y2="120" stroke="#1f2937"/><line x1="146" y1="70" x2="154" y2="70" stroke="#1f2937"/><line x1="146" y1="120" x2="154" y2="120" stroke="#1f2937"/>
+        <text x="158" y="99" fill="#1f2937">1.27 mm pitch</text>
+        <!-- column span dim -->
+        <line x1="120" y1="255" x2="300" y2="255" stroke="#1f2937"/><line x1="120" y1="250" x2="120" y2="260" stroke="#1f2937"/><line x1="300" y1="250" x2="300" y2="260" stroke="#1f2937"/>
+        <text x="210" y="278" fill="#1f2937" text-anchor="middle">≈ 5.2–6.0 mm across (measure your chip)</text>
+        <text x="210" y="28" fill="#5b6472" text-anchor="middle">pin 1 = top-left ● · same orientation as the chips at left</text>
+      </svg>
+      <p class="small">TSSOP-8 parts use <b>0.65&nbsp;mm</b> pitch instead of 1.27&nbsp;mm — check the package before drilling. Column span is the lead-tip-to-lead-tip distance where the pogo lands; confirm with calipers on the actual chip.</p>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:#1d4ed8"></i>signal (to programmer)</span>
+    <span><i class="sw" style="background:#c0392b"></i>Vcc 3.3 V</span>
+    <span><i class="sw" style="background:#374151"></i>GND</span>
+    <span><i class="sw" style="background:#6d28d9"></i>tie to a fixed level</span>
+  </div>
+
+  <h2>Pin → signal → programmer</h2>
+  <div class="row">
+    <div class="card" style="flex:1">
+      <p class="cap">SPI — M95xxx</p>
+      <table>
+        <tr><th>Pin</th><th>Name</th><th>Connect to</th><th>Pico (RP2040)</th><th>Uno/Nano (AVR)</th></tr>
+        <tr><td class="pin">1</td><td>/S (CS)</td><td>Chip select</td><td class="mono">GP10</td><td class="mono">D10</td></tr>
+        <tr><td class="pin">2</td><td>Q (DO)</td><td>MISO</td><td class="mono">GP16</td><td class="mono">D12</td></tr>
+        <tr><td class="pin">3</td><td>/W (WP)</td><td><b>tie to Vcc</b></td><td class="mono">3V3</td><td class="mono">3V3*</td></tr>
+        <tr><td class="pin">4</td><td>Vss</td><td>GND</td><td class="mono">GND</td><td class="mono">GND</td></tr>
+        <tr><td class="pin">5</td><td>D (DI)</td><td>MOSI</td><td class="mono">GP19</td><td class="mono">D11</td></tr>
+        <tr><td class="pin">6</td><td>C (SCK)</td><td>SCK</td><td class="mono">GP18</td><td class="mono">D13</td></tr>
+        <tr><td class="pin">7</td><td>/HOLD</td><td><b>tie to Vcc</b></td><td class="mono">3V3</td><td class="mono">3V3*</td></tr>
+        <tr><td class="pin">8</td><td>Vcc</td><td>+3.3 V</td><td class="mono">3V3</td><td class="mono">3V3*</td></tr>
+      </table>
+      <p class="small">Firmware default <span class="mono">CS_PIN = 10</span>, SPI 1 MHz, mode 0. SCK/MOSI/MISO are the board's hardware-SPI pins — change CS in the sketch if you wire it elsewhere.</p>
+    </div>
+    <div class="card" style="flex:1">
+      <p class="cap">I²C — 24Cxx</p>
+      <table>
+        <tr><th>Pin</th><th>Name</th><th>Connect to</th><th>Pico (RP2040)</th><th>Uno/Nano (AVR)</th></tr>
+        <tr><td class="pin">1</td><td>A0</td><td>GND</td><td class="mono">GND</td><td class="mono">GND</td></tr>
+        <tr><td class="pin">2</td><td>A1</td><td>GND</td><td class="mono">GND</td><td class="mono">GND</td></tr>
+        <tr><td class="pin">3</td><td>A2</td><td>GND</td><td class="mono">GND</td><td class="mono">GND</td></tr>
+        <tr><td class="pin">4</td><td>Vss</td><td>GND</td><td class="mono">GND</td><td class="mono">GND</td></tr>
+        <tr><td class="pin">5</td><td>SDA</td><td>SDA + 4.7k↑</td><td class="mono">GP4</td><td class="mono">A4</td></tr>
+        <tr><td class="pin">6</td><td>SCL</td><td>SCL + 4.7k↑</td><td class="mono">GP5</td><td class="mono">A5</td></tr>
+        <tr><td class="pin">7</td><td>WP</td><td>GND (writes on)</td><td class="mono">GND</td><td class="mono">GND</td></tr>
+        <tr><td class="pin">8</td><td>Vcc</td><td>+3.3 V</td><td class="mono">3V3</td><td class="mono">3V3*</td></tr>
+      </table>
+      <p class="small">4.7 kΩ pull-ups from SDA and SCL to 3.3 V if your board doesn't already fit them. Device address 0x50 (A0–A2 = 0).</p>
+    </div>
+  </div>
+
+  <h2>Before you probe</h2>
+  <div class="note">
+    <ul>
+      <li><b>Match the chip's logic level.</b> Most of these sit on 3.3 V (and some 5 V) rails — use a <b>3.3 V board (Pico)</b> for pogo work. A 5 V Arduino driving a 3.3 V chip can damage it; <span class="mono">*</span>the 3V3 column assumes a 3.3 V target — level-shift otherwise.</li>
+      <li><b>In-circuit:</b> the EEPROM shares its bus with the ECU's CPU. Read reliably only with the <b>ECU otherwise unpowered</b> (chip sipping power through your probe) or the main CPU held in reset. <b>Do not back-power the whole ECU</b> through the programmer.</li>
+      <li><b>Read &amp; back up first</b> in the page — that <span class="mono">.bin</span> is your only undo. Then write &amp; verify.</li>
+      <li><b>Identify the chip by the number printed on it</b> and pick that part in the page/CLI. This jig covers the M95xxx (SPI) and 24Cxx (I²C) families the tool supports; pin 1 is the dotted/bevelled corner.</li>
+    </ul>
+  </div>
+  <p class="small" style="margin-top:14px">Pinouts are the standard ST M95-series and 24C-series SOIC-8 assignments, matched to <span class="mono">firmware/eeprom_programmer/eeprom_programmer.ino</span>. Always confirm against your chip's own datasheet.</p>
+</div></body></html>
