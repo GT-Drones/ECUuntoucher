@@ -801,7 +801,7 @@ const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
 function reportVersion(v) {
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
-    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. This page does not compute M5.2 checksums, and the flash writer is MS43-only, so it will not write these images.");
+    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. This page does not compute M5.2 checksums; its DS2 flash is decoded (findings/03) but kept inert, so it will not write these images. Note: M5.2.1 units flash over K-line only if the program sits in in-system flash — an OTP chip (no window) needs a bench chip-swap.");
     return;
   }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
@@ -1599,9 +1599,9 @@ const FLASH_DRIVERS = {
     note: "DS2 ECU. Read/edit here, write on the bench. Checksum method not implemented — fix with your bench tool."
   },
 
-  // ---- Bosch M5.2 : M44. Different CPU, no OBD flash path at all. -----------
+  // ---- Bosch M5.2 / M5.2.1 (M44). DS2 flash IS decoded; kept bench + inert. --
   "m5.2": {
-    name: "Bosch Motronic M5.2 (M44)",
+    name: "Bosch Motronic M5.2 / M5.2.1 (M44)",
     transport: "bench",
     size: 0x20000,                                   // 128 KB full read
     regions: { full: [0x00000, 0x1FFFF], cal: [0x08000, 0x0BFFF] },  // 16 KB cal region at 0x8000
@@ -1609,9 +1609,13 @@ const FLASH_DRIVERS = {
     writeModes: { cal: ["cal"], full: ["full"] },
     canComputeChecksum: false,
     identMustBe: null,
-    note: "Bosch Motronic — not a C167, no KWP/DS2 flash path. Read/write the " +
-          "chip on the bench (BDM or socketed EPROM). The page edits + lays " +
-          "out the image only; it computes no M5.2 checksum."
+    note: "A DS2 flash procedure IS decoded (findings/03, from FLASH053: erase " +
+          "0x06 / write 0x07 / read 0x0D, no seed/key) and tuning tools flash " +
+          "these over K-line — but only units whose program/cal sits in in-system " +
+          "FLASH. If it sits in an OTP EPROM (no window under the label) it can't " +
+          "be reflashed over the wire; swap the chip on the bench. Kept bench + " +
+          "inert here: the page edits and lays out the image only and computes no " +
+          "M5.2 checksum (correct it with a Motronic checksum tool before flashing)."
   }
 };
 
