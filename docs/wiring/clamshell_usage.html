@@ -1,0 +1,58 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+ body{margin:0;background:#f2efe2;font-family:-apple-system,"Segoe UI",Arial,sans-serif;color:#1f2937}
+ #sheet{width:1180px;padding:36px 42px}
+ h1{font-size:27px;margin:0 0 2px}
+ .sub{color:#5b6472;font-size:15px;margin:0 0 22px}
+ .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+ .step{background:#fbfaf4;border:1px solid #d7d2c0;border-radius:14px;padding:16px 18px;position:relative}
+ .n{position:absolute;top:-12px;left:-10px;width:32px;height:32px;line-height:32px;border-radius:50%;background:#d97706;color:#fff;font-weight:700;text-align:center;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+ .t{font-weight:700;font-size:16px;margin:4px 0 8px}
+ .d{font-size:13.5px;line-height:1.5;color:#374151}
+ svg{display:block;margin:0 auto 8px}
+ .ic path,.ic rect,.ic line,.ic circle,.ic polyline,.ic polygon{stroke:#1f4e79;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+ .note{background:#fff8e6;border:1px solid #e7cf86;border-radius:10px;padding:13px 18px;font-size:13.5px;line-height:1.55;margin-top:20px}
+ .note b{color:#9a6b00}
+ .key{background:#eef4ff;border:1px solid #b9ccea;border-radius:10px;padding:12px 16px;font-size:13.5px;margin-top:16px;line-height:1.5}
+ .key b{color:#1f4e79}
+</style></head><body><div id="sheet">
+ <h1>Using the clamshell on the ECU</h1>
+ <p class="sub">A hands-free way to read / back up the DME's external EEPROM with pogo pins — no soldering to the chip.</p>
+
+ <div class="grid">
+  <div class="step"><div class="n">1</div>
+   <svg class="ic" width="86" height="60" viewBox="0 0 86 60"><rect x="18" y="30" width="50" height="16" rx="3"/><line x1="26" y1="30" x2="26" y2="18"/><line x1="36" y1="30" x2="36" y2="14"/><line x1="50" y1="30" x2="50" y2="14"/><line x1="60" y1="30" x2="60" y2="18"/><line x1="18" y1="46" x2="10" y2="54"/><line x1="68" y1="46" x2="76" y2="54"/></svg>
+   <div class="t">Fit the probes</div>
+   <div class="d">Press the P50 pogo pins into the base. Solder the tails to a ribbon, thread it through the side <b>strain-relief slot</b> and cinch a zip-tie so a tug can't pull the joints.</div></div>
+
+  <div class="step"><div class="n">2</div>
+   <svg class="ic" width="86" height="60" viewBox="0 0 86 60"><rect x="26" y="14" width="34" height="32" rx="3"/><circle cx="33" cy="21" r="2.4" fill="#1f4e79" stroke="none"/><line x1="18" y1="20" x2="26" y2="20"/><line x1="18" y1="30" x2="26" y2="30"/><line x1="18" y1="40" x2="26" y2="40"/><line x1="60" y1="20" x2="68" y2="20"/><line x1="60" y1="30" x2="68" y2="30"/><line x1="60" y1="40" x2="68" y2="40"/></svg>
+   <div class="t">Find pin 1</div>
+   <div class="d">On the EEPROM, the <b>dot / notch marks pin 1</b>. On the clamshell, the <b>chamfered (cut) corner</b> and the raised arrow are your pin-1 reference.</div></div>
+
+  <div class="step"><div class="n">3</div>
+   <svg class="ic" width="86" height="60" viewBox="0 0 86 60"><polygon points="20,46 20,22 28,14 66,14 66,46"/><line x1="20" y1="22" x2="28" y2="14"/><rect x="36" y="24" width="18" height="14" rx="2"/></svg>
+   <div class="t">Seat the board</div>
+   <div class="d">Open the lid and lay the ECU board (or chip) so its <b>pin-1 corner meets the chamfered corner</b>. Base and lid chamfers only line up one way — if they don't match, the board is the wrong way round.</div></div>
+
+  <div class="step"><div class="n">4</div>
+   <svg class="ic" width="86" height="60" viewBox="0 0 86 60"><rect x="20" y="30" width="46" height="10" rx="2"/><rect x="20" y="16" width="46" height="9" rx="2"/><path d="M66 16 q10 14 0 28" /><circle cx="24" cy="20" r="2.2" fill="#1f4e79" stroke="none"/><circle cx="24" cy="36" r="2.2" fill="#1f4e79" stroke="none"/></svg>
+   <div class="t">Clamp it shut</div>
+   <div class="d">Close the lid and loop a <b>rubber band</b> over the posts. The probe springs press onto the 8 legs — the springs give the contact force, nothing is soldered to the chip.</div></div>
+
+  <div class="step"><div class="n">5</div>
+   <svg class="ic" width="86" height="60" viewBox="0 0 86 60"><rect x="14" y="26" width="22" height="14" rx="3"/><path d="M36 33 C48 33 50 20 62 20"/><rect x="60" y="10" width="20" height="20" rx="3"/></svg>
+   <div class="t">Connect</div>
+   <div class="d">Plug the <b>Pico into USB</b>, open the page in Chrome/Edge, go to the <b>EEPROM</b> tab and press <b>Connect</b>.</div></div>
+
+  <div class="step"><div class="n">6</div>
+   <svg class="ic" width="86" height="60" viewBox="0 0 86 60"><path d="M24 14h30l10 10v22a2 2 0 0 1-2 2H24a2 2 0 0 1-2-2V16a2 2 0 0 1 2-2z"/><rect x="30" y="30" width="24" height="12"/><polyline points="40,18 40,26 36,26"/></svg>
+   <div class="t">Back up first</div>
+   <div class="d"><b>Read &amp; back up</b> (saves a <code>.bin</code> — your only undo). Edit if you need to, then <b>Write &amp; verify</b>.</div></div>
+ </div>
+
+ <div class="key">🔑 <b>The corner key.</b> One corner of the clamshell is cut at 45° on both halves (like a CPU's chamfer and its socket). It only mates one way, so the lid can't close rotated and your chip orientation is fixed — pin 1 always sits at the cut corner.</div>
+
+ <div class="note">
+  <b>On the car, keep it safe:</b> read with the <b>ECU otherwise unpowered</b> (the chip sips power through the probes) or the main CPU held in reset, <b>tie the Pico ground to the ECU/EEPROM ground</b>, and <b>never back-power the whole ECU</b> through the programmer. Always <b>read &amp; back up before any write</b>. Pinouts &amp; wiring: <code>docs/jig/eeprom_jig_pinmap.png</code>, <code>docs/wiring/eeprom_wiring.png</code>.
+ </div>
+</div></body></html>

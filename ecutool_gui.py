@@ -57,7 +57,7 @@ class App(tk.Tk):
         b2 = tk.Frame(self, bg=bg)
         b2.grid(row=3, column=0, columnspan=2, pady=2)
         for text, cmd in [("Inspect File...", self.inspect), ("Live Values", self.live),
-                          ("Read Faults", self.faults)]:
+                          ("Read Faults", self.faults), ("Patch File...", self.patch)]:
             tk.Button(b2, text=text, width=14, command=cmd).pack(side="left", padx=3)
 
         # --- Log ---
@@ -163,6 +163,9 @@ class App(tk.Tk):
         a = types.SimpleNamespace(port=self.port.get().strip())
         self.run_bg(lambda: self._capture(ecutool.cmd_faults, a))
 
+    def patch(self):
+        PatchDialog(self)
+
     def diff(self):
         a = filedialog.askopenfilename(title="First file")
         b = a and filedialog.askopenfilename(title="Second file")
@@ -182,6 +185,142 @@ class App(tk.Tk):
                 found += 1
                 start = None
         self.say("Files identical." if not found and len(x) == len(y) else f"{found} difference block(s).")
+
+
+class PatchDialog(tk.Toplevel):
+    """Checkbox binary-patcher. Uses the same engine as the CLI and the web page:
+    version-locked, expected-original guard, program/boot checksum auto-fix,
+    calibration bypass, template/unverified refusal, _mon acknowledgement."""
+    BG = "#d4d0c8"
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.parent = parent
+        self.title("Apply binary patches")
+        self.configure(bg=self.BG)
+        self.resizable(False, False)
+        self.binpath = self.pspath = self.ps = self.d = None
+        self.vars = {}
+
+        ff = tk.Frame(self, bg=self.BG)
+        ff.pack(fill="x", padx=8, pady=6)
+        self.binlbl = tk.Label(ff, text="Bin: (none)", bg=self.BG, anchor="w", width=48)
+        self.binlbl.grid(row=0, column=0, sticky="w")
+        tk.Button(ff, text="Browse bin...", command=self.pick_bin).grid(row=0, column=1, padx=4)
+        self.pslbl = tk.Label(ff, text="Patchset: (none)", bg=self.BG, anchor="w", width=48)
+        self.pslbl.grid(row=1, column=0, sticky="w")
+        tk.Button(ff, text="Browse patchset...", command=self.pick_ps).grid(row=1, column=1, padx=4)
+
+        self.listf = tk.LabelFrame(self, text=" Patches ", bg=self.BG, padx=6, pady=6)
+        self.listf.pack(fill="x", padx=8)
+
+        of = tk.Frame(self, bg=self.BG)
+        of.pack(fill="x", padx=8, pady=4)
+        self.force, self.mon = tk.IntVar(), tk.IntVar()
+        tk.Checkbutton(of, text="Allow unverified patches (your own bench-tested bytes only)",
+                       variable=self.force, bg=self.BG, anchor="w").pack(fill="x", anchor="w")
+        tk.Checkbutton(of, text="I understand a patch may touch the un-recomputable _mon region",
+                       variable=self.mon, bg=self.BG, anchor="w").pack(fill="x", anchor="w")
+
+        bf = tk.Frame(self, bg=self.BG)
+        bf.pack(pady=6)
+        self.applybtn = tk.Button(bf, text="Apply selected...", command=self.apply, state="disabled")
+        self.applybtn.pack(side="left", padx=4)
+        tk.Button(bf, text="Close", command=self.destroy).pack(side="left", padx=4)
+        self.status = tk.Label(self, text="", bd=1, relief="sunken", anchor="w", bg=self.BG)
+        self.status.pack(fill="x")
+
+        dp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "patches", "ms43_patches.json")
+        if os.path.exists(dp):
+            self.load_ps(dp)
+        else:
+            self.render()
+
+    def pick_bin(self):
+        f = filedialog.askopenfilename(title="Target bin", filetypes=[("Binary", "*.bin"), ("All", "*.*")])
+        if f:
+            self.binpath, self.d = f, open(f, "rb").read()
+            self.binlbl.config(text="Bin: " + os.path.basename(f))
+            self.render()
+
+    def pick_ps(self):
+        f = filedialog.askopenfilename(title="Patchset JSON", filetypes=[("JSON", "*.json"), ("All", "*.*")])
+        if f:
+            self.load_ps(f)
+
+    def load_ps(self, f):
+        try:
+            self.ps, self.pspath = ecutool.load_patchset(f), f
+            self.pslbl.config(text="Patchset: " + os.path.basename(f))
+            self.render()
+        except Exception as e:
+            messagebox.showerror("Patchset", str(e))
+
+    def render(self):
+        for w in self.listf.winfo_children():
+            w.destroy()
+        self.vars = {}
+        if not self.ps:
+            tk.Label(self.listf, text="Load a bin and a patchset.", bg=self.BG).pack(anchor="w")
+            return
+        d = self.d
+        if d:
+            v = ecutool.detect_version(d)
+            hdr = f"Target: {v['family']} / {v['cal_ver']} ({len(d)} bytes)"
+        else:
+            hdr = "No bin loaded - load one above."
+        tk.Label(self.listf, text=hdr, bg=self.BG, anchor="w").pack(fill="x", anchor="w")
+        for p in self.ps.get("patches", []):
+            comp = ecutool.patch_complete(p)
+            applicable = True
+            tags = []
+            if d:
+                ok, why = ecutool.patch_applies_to(d, p)
+                tags.append("applies" if ok else "N/A: " + why)
+                applicable = ok
+            tags.append("verified" if p.get("verified") else "UNVERIFIED")
+            tags.append("payload set" if comp else "TEMPLATE (no bytes)")
+            if d and applicable and comp:
+                bad = ecutool.patch_check_originals(d, p)
+                tags.append("originals OK" if not bad else "ORIGINAL-MISMATCH @0x%X" % bad[0][0]["_off"])
+            var = tk.IntVar()
+            self.vars[p["id"]] = var
+            state = "normal" if (comp and (not d or applicable)) else "disabled"
+            tk.Checkbutton(self.listf, variable=var, state=state, bg=self.BG, anchor="w", justify="left",
+                           wraplength=470,
+                           text="%s  [%s]\n    %s" % (p["name"], " · ".join(tags), p.get("description", ""))
+                           ).pack(fill="x", anchor="w")
+        self.applybtn.config(state=("normal" if d else "disabled"))
+
+    def apply(self):
+        if not (self.d and self.ps):
+            return
+        sel = [pid for pid, var in self.vars.items() if var.get()]
+        if not sel:
+            return messagebox.showwarning("Patch", "Tick at least one patch.")
+        try:
+            new, report = ecutool.apply_patchset(self.d, self.ps, sel,
+                                                 bool(self.force.get()), bool(self.mon.get()))
+        except ValueError as e:
+            self.parent.say("PATCH ABORT: " + str(e))
+            self.status.config(text="Aborted")
+            return messagebox.showerror("Patch aborted", str(e))
+        out = filedialog.asksaveasfilename(
+            title="Save patched bin", defaultextension=".bin",
+            initialfile=os.path.splitext(os.path.basename(self.binpath))[0] + "_patched.bin",
+            filetypes=[("Binary", "*.bin")])
+        if not out:
+            return
+        if os.path.abspath(out) == os.path.abspath(self.binpath):
+            return messagebox.showerror("Patch", "Output must differ from the input; the original is your backup.")
+        open(out, "wb").write(new)
+        self.parent.say("PATCH %s:" % os.path.basename(self.binpath))
+        for line in report:
+            self.parent.say("  " + line)
+        self.parent.say("Saved " + out + "  SHA-256 " + hashlib.sha256(new).hexdigest())
+        self.status.config(text="Patched OK")
+        messagebox.showinfo("Patched", "Wrote:\n%s\n\nProgram/boot checksums fixed. Flashing stays a "
+                            "separate bench/OBD step; keep your original as the backup." % out)
 
 
 def accept_terms_once():

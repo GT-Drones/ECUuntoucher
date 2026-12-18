@@ -19,6 +19,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Map viewer — edit calibration tables | ✅ | "Find best match" ranks the built-in definitions |
 | Save edited file (original never changed) | ✅ | checksums auto-fixed where supported (below) |
 | Checksum correction | 🟡 | ✅ MS42 & MS43 · ❌ all other families |
+| Binary patches (checkbox) | 🟡 | engine done & tested (version-lock, original-byte guard, auto program/boot checksum fix); EWS/checksum patches ship as blank, version-locked templates you populate |
 | OBD flash **write** | ❌ | ships **inert**; MS43/MS45 decoded, pending bench verify |
 | OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
 | Bench EEPROM programmer | 🟡 | browser side done; you supply the programmer hardware |
@@ -154,14 +155,17 @@ python ecutool.py faults --port COM3 [--prg MS420DS0.prg] [--english]   experime
 python ecutool.py fault-text --prg MS420DS0.prg 1 2 7 [--english]      look up fault location numbers offline
 python ecutool.py faults-clear --port COM3 --yes     asks for --yes first
 python ecutool.py readmem --port COM3 --addr 0x48000 --len 64   experimental, read-only
+python ecutool.py patch-list FILE.bin --patches patches/ms43_patches.json          list patches and whether they apply to this bin
+python ecutool.py patch-apply FILE.bin --patches patches/ms43_patches.json --select ews_bypass,cs_bypass --out patched.bin   apply, fix program/boot checksums, verify
+python ecutool.py virginize                        (bootmode-only) explains EWS-clear requirements; does not write
 python ecutool.py eeprom read  --port COM3 --chip 95160 --out eeprom_backup.bin   bench EEPROM read
 python ecutool.py eeprom write --port COM3 --chip 95160 --in new.bin --yes        bench EEPROM write (see warning)
 python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570    DME hardware number -> BMW family, from your own file
 ```
 
-Fault text comes from your own BMW `.prg` file at run time. It needs `decoderPrg.py` from the BimmerDaten project (GPL-3.0) placed next to `ecutool.py`; no BMW data is bundled. `--english` runs the text through a small word-by-word German->English glossary (about 170 terms); it is a rough gloss, not a translation. `hw-lookup` reads your own BMW `HWNR.DA2` the same way. Needs `pip install pyserial` for the K-line commands and `flashrom` for dumping. The window (`ecutool_gui.py`, needs Tk) has buttons for inspect, live values and faults, and must sit in the same folder as `ecutool.py`.
+Fault text comes from your own BMW `.prg` file at run time. It needs `decoderPrg.py` from the BimmerDaten project (GPL-3.0) placed next to `ecutool.py`; no BMW data is bundled. `--english` runs the text through a small word-by-word German->English glossary (about 170 terms); it is a rough gloss, not a translation. `hw-lookup` reads your own BMW `HWNR.DA2` the same way. Needs `pip install pyserial` for the K-line commands and `flashrom` for dumping. The window (`ecutool_gui.py`, needs Tk) has buttons for inspect, live values, faults and **Patch File…** (the checkbox binary-patcher, same engine as the CLI and the page), and must sit in the same folder as `ecutool.py`.
 
-Verified: `inspect` and `checksum` match the page. MS42 tested on 16 stock files; MS43 CRC16 verified on 13 stock `430069` reads, with a round-trip edit/fix test confirming only the edited byte and the CRC bytes change and the `_mon` additions are left intact. `fault-text` and `hw-lookup` were tested against user-provided `MS420DS0.prg` and `HWNR.DA2` files. Not tested on a car: `live --all`, `faults`, `faults-clear` and `readmem`. The desktop window has been syntax-checked only.
+Verified: `inspect` and `checksum` match the page. MS42 tested on 16 stock files; MS43 CRC16 verified on 13 stock `430069` reads, with a round-trip edit/fix test confirming only the edited byte and the CRC bytes change and the `_mon` additions are left intact. `fault-text` and `hw-lookup` were tested against user-provided `MS420DS0.prg` and `HWNR.DA2` files. Not tested on a car: `live --all`, `faults`, `faults-clear` and `readmem`. The binary **patch engine** (`patch-list` / `patch-apply`, the web Patches tab, and the desktop **Patch File…** dialog) was tested on a synthetic MS43 image: version-lock, template refusal, unverified refusal, expected-original mismatch abort, atomic apply, program/boot CRC16 recompute (verified OK on read-back) and calibration bypass. All three front-ends produce byte-identical results; the desktop dialog was exercised under a real Tk display. The rest of the desktop window is syntax-checked only.
 
 ## Attempt to capture a real flash/diagnostic trace
 
@@ -187,6 +191,21 @@ Enforced regardless of the driver:
 - An abort button that stops at the next safe point.
 
 The scaffolding uses standard, publicly documented KWP2000 (ISO 14230) service IDs — `0x10` session, `0x27` security access, `0x34`/`0x36`/`0x37` download/transfer/exit, `0x31` routine control, `0x23` read memory, `0x11` reset — not something extracted from any BMW file. There is **no** uploadable kernel and no `0x27` key for this generation.
+
+## Binary patches (checkbox patching)
+
+The **Patches** tab (and `ecutool.py patch-list` / `patch-apply`) applies named byte-patches to a bin so you don't hand-edit hex: tick a patch, apply, and the tool edits the image, corrects the **program and boot** checksums, and writes out a new file. Patches live in a small JSON *patchset* (`patches/ms43_patches.json`); each entry carries a name, the firmware version it applies to, and one or more edits with an **expected original** and a **new** value.
+
+How the safety rules map to the spec:
+- **Version lock + original-byte guard** — a patch is applied only if the bin's ident/calibration matches *and* every expected-original matches the file. Any mismatch aborts before a single byte is written, so a patch can't be applied to the wrong build.
+- **Program + boot checksums are always recomputed** after patching (reusing the verified MS43 CRC16 engine); they are never bypassed, because a wrong program/boot CRC means the engine won't start.
+- **Only the calibration checks are bypassed**, and only by an explicit "Checksum Bypass" patch that disables them in-image — the tool never silently recomputes a cal checksum.
+- **Program and calibration edits of one patch are atomic** — all of a patch's edits are verified first, then written together, so you can't leave one section patched and the other not (which would throw a permanent checksum error).
+- **The original read is your backup** — `patch-apply` never overwrites the input and prints its hash; keep it.
+- **`_mon` guard** — a patch that touches the program `_mon` region is flagged, because the 32-bit `_mon` addition can't be recomputed here; you must acknowledge it.
+- **Virginize / clear EWS data is kept separate** and is **bootmode-only** — it rewrites the bootloader/EEPROM area, can't be done over normal flashing, and the tool deliberately does not perform it.
+
+The two shipped patches — **Immobilizer (EWS) Bypass** (program-side) and **Checksum Bypass** (calibration-side) — ship as **version-locked templates with blank payloads and `verified:false`**. The engine refuses to apply a template or an unverified patch: fill the offsets/bytes you've derived and bench-tested on your *own* dump into the patchset JSON, set `verified:true`, and it will then apply them (an explicit override is required for unverified bytes). This is the same stance as the rest of the toolbox — it never fabricates offsets or checksum bytes — and it keeps an EWS-delete to a car you own rather than shipping a turnkey immobiliser defeat. Writing a patched image to the ECU still goes through the Flash tab, which stays **inert**.
 
 **Reading a backup (read-only).** Separate from writing, the Flash tab has a **Read ECU → backup** button that pulls the full image (or just the calibration region) over the ECU's memory-read primitive — DS2 `12 09 06 00 AH AM AL LEN` for the MS4x families, KWP `0x23` for MS45. Connect the cable in the K-line tab first. Reading cannot harm the ECU, so this is enabled whenever a cable is connected, but it is **experimental**: the read is done **twice and hash-compared**, and the file is only offered when both passes match. The memory-read's address→offset mapping is unverified on a car, so confirm a backup against a bench read before relying on it for a restore.
 
@@ -231,6 +250,15 @@ A separate "Pogo-pin EEPROM programmer" section reads and writes the DME's **ext
 | [`docs/jig/eeprom_jig_pinmap.png`](docs/jig/eeprom_jig_pinmap.png) | SOIC-8 pinouts (SPI + I²C), pin→signal→programmer wiring, jig geometry |
 | [`docs/wiring/eeprom_wiring.png`](docs/wiring/eeprom_wiring.png) | full schematic, board choice, connectors and cable gauge |
 | [`docs/wiring/eeprom_usage.png`](docs/wiring/eeprom_usage.png) | how to use the jig/clamshell on the ECU (below) |
+| [`docs/wiring/clamshell_usage.png`](docs/wiring/clamshell_usage.png) | step-by-step: applying the clamshell to the ECU (corner key, pin 1, clamp, read) |
+| [`docs/models/clamshell_ikea.png`](docs/models/clamshell_ikea.png) | IKEA-style exploded assembly sheet (parts list + build steps) |
+| [`docs/models/steps/`](docs/models/steps/) | Per-step assembly cards — `_w` (with captions) and `_nw` (wordless) sets |
+| [`docs/models/clamshell_solid.png`](docs/models/clamshell_solid.png) | Solid-body assembly sheet — colour-coded parts, shaded 3D |
+| [`docs/models/steps_solid/`](docs/models/steps_solid/) | Solid-body per-step cards — `_w` (captioned) and `_nw` (wordless) sets |
+| [`docs/models/cards/`](docs/models/cards/) | Labelled part cards (base, lid, one-piece, P50) — dimensions, features, print settings |
+| [`docs/models/clip_soic8_150mil_incircuit.stl`](docs/models/clip_soic8_150mil_incircuit.stl) | **In-circuit** SOIC-8 probe clip — narrow (150-mil) package; reads the chip without desoldering |
+| [`docs/models/clip_soic8_208mil_incircuit.stl`](docs/models/clip_soic8_208mil_incircuit.stl) | **In-circuit** SOIC-8 probe clip — wide (208-mil) package |
+| [`docs/models/clip_incircuit_card.png`](docs/models/clip_incircuit_card.png) | Cross-section + print notes for the in-circuit clip |
 | `docs/models/*.stl` | 3D-printable holders and clamshell (below) |
 
 **Using it on the ECU**
@@ -250,7 +278,7 @@ A separate "Pogo-pin EEPROM programmer" section reads and writes the DME's **ext
 | `clamshell_base_P50_SOIC8.stl` + `clamshell_lid_P50_SOIC8.stl` | hands-free clamp, two-piece (2 mm hinge pin) | 1.27 mm |
 | `clamshell_onepiece_P50_SOIC8.stl` | same clamp as a one-piece **living hinge** — prints flat, fold over | 1.27 mm |
 
-The clamshell lid presses the board onto the pins; the **probes' own springs** give the contact force. The base has a **built-in strain relief** — thread the ribbon through the side slot and cinch a zip-tie through the two holes.
+The clamshell lid presses the board onto the pins; the **probes' own springs** give the contact force. A **45° corner key** (chamfered on both halves, CPU-and-socket style) makes the lid close only one way and fixes chip orientation — pin 1 sits at the cut corner. The base has a **built-in strain relief** — thread the ribbon through the side slot and cinch a zip-tie through the two holes.
 
 All the printable parts carry the **GT logo etched on top** (a tag tab on the holders, the lid/base face on the clamshell). The mark is raised (embossed) 0.6 mm on the print-up face of each part; regenerate it with the scripts in `docs/models/branding/`.
 

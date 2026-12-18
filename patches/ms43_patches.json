@@ -1,0 +1,42 @@
+{
+  "format": "bmw-dme-patchset/1",
+  "target": "Siemens MS43 (software 430069 and relatives)",
+  "notes": [
+    "These are TEMPLATES. 'offset', 'original' and 'patched' are intentionally blank.",
+    "Fill them with bytes you have derived and VERIFIED on your own dump, then set",
+    "'verified' to true. The tool refuses to apply a patch while the payload is blank",
+    "or 'verified' is false (unless you pass --force-unverified for your own bytes).",
+    "'original' is the exact bytes expected at 'offset' in a stock bin of this version.",
+    "If they do not match the file, the patch is rejected - that is the wrong-version guard.",
+    "Offsets are file offsets into the 512 KB (0x80000) image. Bytes are hex, e.g. \"3E 75 20\"."
+  ],
+  "patches": [
+    {
+      "id": "ews_bypass",
+      "name": "Immobilizer (EWS) Bypass",
+      "description": "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. Effect: starts with no EWS module / any key. For an engine swap or track car you own.",
+      "applies_to": { "family": "MS43", "cal_ver": "430069" },
+      "verified": false,
+      "touches_mon": true,
+      "comment_touches_mon": "Set to false only if your EWS offset is outside the program _mon-summed parameter set.",
+      "edits": [
+        { "section": "program", "offset": null, "original": "", "patched": "", "note": "EWS-check branch / enable flag (fill from your dump)" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "cs_bypass",
+      "name": "Checksum Bypass",
+      "description": "Calibration-side edit that disables the two calibration checksum checks, so edited maps do not trip a fault. Boot and program checksums are still corrected normally - only the calibration check is disabled.",
+      "applies_to": { "family": "MS43", "cal_ver": "430069" },
+      "verified": false,
+      "touches_mon": false,
+      "edits": [
+        { "section": "calibration", "offset": null, "original": "", "patched": "", "note": "cal checksum verify routine -> skip/return-ok (fill from your dump)" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": ["calibration"]
+    }
+  ]
+}

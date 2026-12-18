@@ -28,7 +28,7 @@ have NOT been tested on a car. This tool never writes to an ECU over its diagnos
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
 matching the page's EEPROM programmer.
 """
-import argparse, hashlib, os, stat, struct, subprocess, sys
+import argparse, hashlib, json, os, stat, struct, subprocess, sys
 
 PROFILES = {
     "MS43": {"cars": "E46/E39 M54, Z3/Z4", "proto": "ds2", "addr": 0x12,
@@ -240,6 +240,222 @@ def cmd_checksum(a):
     open(a.out, "wb").write(bytes(d))
     print(f"Saved {a.out}  SHA-256 {hashlib.sha256(bytes(d)).hexdigest()}")
     print(WRITE_CHECKLIST)
+
+
+# ---------------------------------------------------------------- binary patches
+# A "patchset" is a JSON file listing named patches. Each patch is version-locked
+# (matched against the bin's ident/cal string) and carries a list of byte edits,
+# each with an EXPECTED ORIGINAL and a NEW value. A patch is applied only if the
+# firmware matches AND every expected-original matches the bytes in the file -
+# that is the guard against corrupting the wrong build.
+#
+# This tool ships the EWS/checksum patches as TEMPLATES (offset/bytes blank,
+# verified=false). It will not fabricate offsets, and it refuses to apply a patch
+# whose payload is blank or whose verified flag is false (override is explicit and
+# intended only for bytes you derived and bench-tested on your own dump).  After
+# patching it recomputes the boot and program CRC16 (never bypassed); calibration
+# checks are only ever disabled in-image by an explicit "bypass" patch, never
+# silently recomputed. The 32-bit _mon addition checksums cannot be recomputed by
+# this tool, so a patch that touches that region must be acknowledged.
+PATCH_FORMAT = "bmw-dme-patchset/1"
+
+
+def _parse_hexbytes(s):
+    if s is None:
+        return None
+    h = "".join(ch for ch in str(s) if ch in "0123456789abcdefABCDEF")
+    if len(h) % 2:
+        raise ValueError("hex byte string has an odd number of nibbles")
+    return bytes.fromhex(h)
+
+
+def _parse_off(v):
+    if v is None or v == "":
+        return None
+    return v if isinstance(v, int) else int(str(v), 0)
+
+
+def load_patchset(path):
+    with open(path) as fh:
+        ps = json.load(fh)
+    if ps.get("format") != PATCH_FORMAT:
+        raise ValueError(f"{path}: not a {PATCH_FORMAT} file")
+    for p in ps.get("patches", []):
+        for e in p.get("edits", []):
+            e["_off"] = _parse_off(e.get("offset"))
+            e["_orig"] = _parse_hexbytes(e.get("original"))
+            e["_new"] = _parse_hexbytes(e.get("patched"))
+    return ps
+
+
+def patch_complete(p):
+    """True only if every edit has an offset and equal-length, non-empty bytes."""
+    if not p.get("edits"):
+        return False
+    for e in p["edits"]:
+        if e["_off"] is None or not e["_orig"] or not e["_new"]:
+            return False
+        if len(e["_orig"]) != len(e["_new"]):
+            return False
+    return True
+
+
+def patch_applies_to(d, p):
+    v = detect_version(d)
+    a = p.get("applies_to", {})
+    if a.get("family") and a["family"] != v["family"]:
+        return False, f"firmware family is {v['family']}, patch wants {a['family']}"
+    if a.get("cal_ver") and a["cal_ver"] != v["cal_ver"]:
+        return False, f"calibration is {v['cal_ver']}, patch wants {a['cal_ver']}"
+    return True, "ok"
+
+
+def patch_check_originals(d, p):
+    """Return list of (edit, actual_bytes) where the file does not match expected."""
+    bad = []
+    for e in p["edits"]:
+        cur = bytes(d[e["_off"]:e["_off"] + len(e["_orig"])])
+        if cur != e["_orig"]:
+            bad.append((e, cur))
+    return bad
+
+
+def apply_patchset(d, patchset, select, force_unverified=False, ack_mon=False):
+    """Return (new_bytes, report_lines). Raises ValueError on any safety stop."""
+    buf = bytearray(d)
+    chosen = [p for p in patchset.get("patches", []) if p.get("id") in select]
+    missing = set(select) - {p.get("id") for p in chosen}
+    if missing:
+        raise ValueError(f"unknown patch id(s): {', '.join(sorted(missing))}")
+    if not chosen:
+        raise ValueError("no patches selected")
+
+    bypass, edited_sections, mon_touch = set(), set(), False
+    # ---- pre-flight: nothing is written until every selected patch passes ----
+    for p in chosen:
+        ok, why = patch_applies_to(bytes(buf), p)
+        if not ok:
+            raise ValueError(f"[{p['id']}] wrong firmware: {why} - aborting (no bytes written)")
+        if not patch_complete(p):
+            raise ValueError(f"[{p['id']}] payload is a TEMPLATE (offset/bytes not filled in). "
+                             "Populate 'original' and 'patched' with values you verified on your "
+                             "own dump before this patch can be applied.")
+        if not p.get("verified") and not force_unverified:
+            raise ValueError(f"[{p['id']}] verified=false. Refusing to apply an unverified patch. "
+                             "Use --force-unverified only for bytes you derived and bench-tested "
+                             "yourself; a wrong patch bricks the DME.")
+        bad = patch_check_originals(bytes(buf), p)
+        if bad:
+            e, cur = bad[0]
+            raise ValueError(f"[{p['id']}] expected-original mismatch at 0x{e['_off']:X}: file has "
+                             f"{cur.hex()}, patch expects {e['_orig'].hex()}. Wrong version/build - "
+                             "aborting so the image is not corrupted.")
+        if p.get("touches_mon"):
+            mon_touch = True
+        bypass |= {x.lower() for x in p.get("bypass_checksums", [])}
+        for e in p["edits"]:
+            edited_sections.add(str(e.get("section", "")).lower())
+
+    if mon_touch and not ack_mon:
+        raise ValueError("a selected patch edits the program _mon region. The 32-bit _mon addition "
+                         "checksum cannot be recomputed by this tool and the DME may fault on it. "
+                         "Re-run with --i-understand-mon to proceed anyway.")
+
+    report = []
+    # ---- apply (all edits already verified above) ----
+    for p in chosen:
+        for e in p["edits"]:
+            buf[e["_off"]:e["_off"] + len(e["_new"])] = e["_new"]
+            report.append(f"[{p['id']}] wrote {len(e['_new'])} byte(s) at 0x{e['_off']:X} "
+                          f"({e.get('section', '?')})")
+
+    # ---- checksum correction ----
+    # boot + program are ALWAYS recomputed (never bypassed). calibration is
+    # recomputed only if a cal edit happened and no patch bypassed it.
+    want = {"boot", "program"}
+    if "calibration" in edited_sections and "calibration" not in bypass:
+        want.add("calibration")
+    blocks = {b["name"].lower(): b for b in cs_blocks_for(bytes(buf))}
+    for name in ("boot", "program", "calibration"):
+        if name in bypass:
+            report.append(f"checksum[{name}] BYPASSED by patch (check disabled in-image; not recomputed)")
+            continue
+        if name not in want:
+            continue
+        blk = blocks.get(name)
+        if not blk:
+            continue
+        if not cs_layout_ok(bytes(buf), blk):
+            raise ValueError(f"checksum[{name}] block table is not in the known layout; refusing to "
+                             "guess. Image left unwritten.")
+        was = cs_entry(bytes(buf), blk["at"])[0]
+        calc = cs_compute(bytes(buf), blk)
+        struct.pack_into("<H", buf, blk["at"], calc)
+        report.append(f"checksum[{name}] 0x{was:04X} -> 0x{calc:04X}"
+                      + ("  (unchanged)" if was == calc else ""))
+    if mon_touch:
+        report.append("NOTE: program _mon 32-bit addition (0x6FDAE) was NOT recomputed - correct it "
+                      "with a bench-verified tool or the DME may still fault.")
+    return bytes(buf), report
+
+
+def cmd_patch_list(a):
+    d = open(a.file, "rb").read()
+    ps = load_patchset(a.patches)
+    v = detect_version(d)
+    print(f"{a.file}: family {v['family']} calibration {v['cal_ver']}")
+    print(f"patchset: {a.patches} ({len(ps.get('patches', []))} patches)\n")
+    for p in ps.get("patches", []):
+        ok, why = patch_applies_to(d, p)
+        comp = patch_complete(p)
+        tags = ["applies" if ok else f"N/A ({why})",
+                "verified" if p.get("verified") else "UNVERIFIED",
+                "payload-set" if comp else "TEMPLATE (no bytes yet)"]
+        if ok and comp:
+            bad = patch_check_originals(d, p)
+            tags.append("originals-OK" if not bad else f"ORIGINAL-MISMATCH @0x{bad[0][0]['_off']:X}")
+        print(f"  [{p['id']}] {p['name']}")
+        print(f"      {p.get('description', '')}")
+        print(f"      {', '.join(tags)}")
+        if p.get("touches_mon"):
+            print("      touches the program _mon region (needs --i-understand-mon)")
+    print("\nNothing here is applied. Use `patch-apply --select <id,...> --out patched.bin`.")
+
+
+def cmd_patch_apply(a):
+    d = open(a.file, "rb").read()
+    if os.path.abspath(a.out) == os.path.abspath(a.file):
+        sys.exit("--out must differ from the input; originals are never overwritten.")
+    ps = load_patchset(a.patches)
+    select = [s.strip() for s in a.select.split(",") if s.strip()]
+    try:
+        new, report = apply_patchset(d, ps, select, a.force_unverified, a.i_understand_mon)
+    except ValueError as ex:
+        sys.exit("ABORT: " + str(ex))
+    open(a.out, "wb").write(new)
+    print(f"Input  {a.file}  SHA-256 {hashlib.sha256(d).hexdigest()}  (unchanged - keep as backup)")
+    for line in report:
+        print("  " + line)
+    print("Resulting checksums:")
+    for blk, stored, calc, ok in cs_status(new):
+        state = "OK" if ok else ("BYPASSED/edited" if blk["name"].lower() in
+                                 {x.lower() for pid in select for p in ps["patches"]
+                                  if p.get("id") == pid for x in p.get("bypass_checksums", [])}
+                                 else "MISMATCH")
+        print(f"  {blk['name']:12} stored 0x{stored:04X} calc 0x{calc:04X}  {state}")
+    print(f"Saved  {a.out}  SHA-256 {hashlib.sha256(new).hexdigest()}")
+    print(WRITE_CHECKLIST)
+
+
+def cmd_virginize(a):
+    print("VIRGINIZE / clear immobiliser (EWS) data - BOOTMODE-ONLY, not a normal flash.")
+    print("This writes the bootloader/EEPROM area. It CANNOT be done over ordinary flashing and")
+    print("is deliberately NOT performed by this tool as a live action.")
+    print("To do it you need: the boot pin grounded (bootmode), a full verified backup first,")
+    print("and a recovery plan if the write fails. It is kept separate from `patch-apply` on")
+    print("purpose - patching the running firmware and rewriting the bootloader are different and")
+    print("carry different brick risks.")
+    sys.exit(2)
 
 
 # ---------------------------------------------------------------- chip dump / diff
@@ -681,6 +897,17 @@ sub.add_parser("profiles").set_defaults(f=cmd_profiles)
 x = sub.add_parser("inspect"); x.add_argument("file"); x.set_defaults(f=cmd_inspect)
 x = sub.add_parser("checksum"); x.add_argument("file"); x.add_argument("--out", required=True)
 x.add_argument("--fix-all", action="store_true"); x.add_argument("--yes", action="store_true"); x.set_defaults(f=cmd_checksum)
+x = sub.add_parser("patch-list", help="list patches in a patchset and whether they apply to this bin")
+x.add_argument("file"); x.add_argument("--patches", required=True); x.set_defaults(f=cmd_patch_list)
+x = sub.add_parser("patch-apply", help="apply selected binary patches, fix program/boot checksums, write a new bin")
+x.add_argument("file"); x.add_argument("--patches", required=True); x.add_argument("--select", required=True,
+    help="comma-separated patch ids, e.g. ews_bypass,cs_bypass")
+x.add_argument("--out", required=True)
+x.add_argument("--force-unverified", action="store_true", help="apply a patch whose verified flag is false (your own bench-tested bytes only)")
+x.add_argument("--i-understand-mon", action="store_true", dest="i_understand_mon", help="proceed although a patch touches the un-recomputable _mon region")
+x.set_defaults(f=cmd_patch_apply)
+x = sub.add_parser("virginize", help="(bootmode-only) clear EWS/immobiliser data - explains requirements, does not write")
+x.set_defaults(f=cmd_virginize)
 x = sub.add_parser("dump"); x.add_argument("profile", choices=PROFILES); x.add_argument("--chip"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_dump)
 x = sub.add_parser("diff"); x.add_argument("a"); x.add_argument("b"); x.set_defaults(f=cmd_diff)
 x = sub.add_parser("ident"); x.add_argument("--port", required=True); x.set_defaults(f=cmd_ident)

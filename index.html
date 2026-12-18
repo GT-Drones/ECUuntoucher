@@ -116,6 +116,7 @@
       <button class="tab-btn" data-tab="maps">Maps</button>
       <button class="tab-btn" data-tab="kline" data-ecu="ms43 ms42 ms41">K-line</button>
       <button class="tab-btn" data-tab="flash" data-ecu="ms43 ms42 ms41 m5_2 ms45">Flash</button>
+      <button class="tab-btn" data-tab="patches" data-ecu="ms43 ms42 ms41">Patches</button>
       <button class="tab-btn" data-tab="eeprom" data-ecu="ms43 ms42 ms41 m5_2 ms45">EEPROM</button>
       <button class="tab-btn" data-tab="notes">Notes</button>
     </nav>
@@ -247,6 +248,27 @@
   </div>
   <p class="note" id="flStatus"></p>
 </fieldset>
+    </section>
+    <section class="tab" id="tab-patches">
+      <fieldset>
+      <legend>Binary patches &mdash; checkbox patching (version-locked)</legend>
+      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The two shipped patches are <b>templates</b> (no bytes yet): fill the offsets/bytes you've verified on your own dump into the patchset JSON and set <code>verified:true</code>. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (which stays inert) or on the bench.</p>
+      <div><label>Patchset JSON:</label><input type="file" id="pFile" accept=".json">
+        <button id="pBuiltin">Load built-in MS43 template</button></div>
+      <div style="margin-top:4px"><label>Target bin:</label><input type="file" id="pFw">
+        <span class="note" id="pFwNote" style="display:inline">or uses the dump from the Inspect tab</span></div>
+      <div id="patchList" style="margin-top:8px"></div>
+      <div style="margin-top:6px">
+        <label style="min-width:0"><input type="checkbox" id="pForce" style="width:auto;min-width:0;margin-right:5px">Allow <b>unverified</b> patches (your own bench-tested bytes only)</label></div>
+      <div><label style="min-width:0"><input type="checkbox" id="pMon" style="width:auto;min-width:0;margin-right:5px">I understand a selected patch may touch the un-recomputable <b>_mon</b> region</label></div>
+      <div style="margin-top:6px">
+        <button id="pApply" disabled>Apply selected &amp; fix checksums</button>
+        <a id="pDl" style="display:none;margin-left:8px">Download patched .bin</a></div>
+      <p class="note" id="pStatus"></p>
+      <details style="margin-top:6px"><summary>Virginize / clear EWS data (bootmode only)</summary>
+        <p class="note">Clearing the immobiliser (EWS) data is a <b>bootmode-only</b> operation that rewrites the bootloader/EEPROM area &mdash; it <b>cannot</b> be done over normal flashing, and this page deliberately does <b>not</b> perform it. It needs the boot pin grounded, a full verified backup, and a recovery plan. It is kept separate from the patcher on purpose: patching the running firmware and rewriting the bootloader carry different brick risks.</p>
+      </details>
+      </fieldset>
     </section>
     <section class="tab" id="tab-eeprom">
       <fieldset>
@@ -1898,6 +1920,140 @@ async function flReadBackup() {
 }
 $("flRead").onclick = flReadBackup;
 flRefresh();
+
+// ====================== binary patch engine ======================
+// Checkbox patching. Mirrors ecutool.py: version-locked, expected-original guard,
+// program+boot CRC always recomputed, calibration only ever disabled by an explicit
+// bypass patch (never silently recomputed), _mon region flagged, templates refused.
+const PATCH_FORMAT = "bmw-dme-patchset/1";
+const PATCH_BUILTIN = {
+  format: PATCH_FORMAT,
+  target: "Siemens MS43 (software 430069 and relatives)",
+  patches: [
+    { id: "ews_bypass", name: "Immobilizer (EWS) Bypass",
+      description: "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. For an engine swap or track car you own.",
+      applies_to: { family: "MS43", cal_ver: "430069" }, verified: false, touches_mon: true,
+      edits: [{ section: "program", offset: null, original: "", patched: "", note: "EWS-check branch / enable flag (fill from your dump)" }],
+      fix_checksums: ["boot", "program"], bypass_checksums: [] },
+    { id: "cs_bypass", name: "Checksum Bypass",
+      description: "Calibration-side edit that disables the two calibration checksum checks so edited maps don't fault. Boot/program checksums are still corrected; only the calibration check is disabled.",
+      applies_to: { family: "MS43", cal_ver: "430069" }, verified: false, touches_mon: false,
+      edits: [{ section: "calibration", offset: null, original: "", patched: "", note: "cal checksum verify routine -> skip (fill from your dump)" }],
+      fix_checksums: ["boot", "program"], bypass_checksums: ["calibration"] }
+  ]
+};
+let pPatchset = null, patchFw = null, patchFwName = "";
+const pSay = m => { $("pStatus").textContent = m; };
+function pHexBytes(s) {
+  if (s == null) return null;
+  const h = String(s).replace(/[^0-9a-fA-F]/g, "");
+  if (h.length % 2) throw new Error("hex byte string has an odd number of nibbles");
+  const o = new Uint8Array(h.length / 2);
+  for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16);
+  return o;
+}
+function pPrep(ps) {               // attach parsed offset/bytes to each edit
+  (ps.patches || []).forEach(p => (p.edits || []).forEach(e => {
+    e._off = (e.offset == null || e.offset === "") ? null : (typeof e.offset === "number" ? e.offset : parseInt(String(e.offset), 0) || parseInt(String(e.offset).replace(/^0x/i, ""), 16));
+    e._orig = pHexBytes(e.original); e._new = pHexBytes(e.patched);
+  }));
+  return ps;
+}
+function pComplete(p) {
+  if (!p.edits || !p.edits.length) return false;
+  return p.edits.every(e => e._off != null && e._orig && e._orig.length && e._new && e._new.length && e._orig.length === e._new.length);
+}
+function pApplies(d, p) {
+  const v = detectVersion(d), a = p.applies_to || {};
+  if (a.family && a.family !== v.family) return [false, `firmware is ${v.family}, patch wants ${a.family}`];
+  if (a.cal_ver && a.cal_ver !== v.calVer) return [false, `calibration is ${v.calVer}, patch wants ${a.cal_ver}`];
+  return [true, "ok"];
+}
+function pBadOriginals(d, p) {
+  const bad = [];
+  for (const e of p.edits) {
+    const cur = d.slice(e._off, e._off + e._orig.length);
+    if (![...cur].every((b, i) => b === e._orig[i])) bad.push([e, cur]);
+  }
+  return bad;
+}
+function pApply(d, ps, select, force, ackMon) {
+  const buf = d.slice();                       // copy; original untouched
+  const chosen = (ps.patches || []).filter(p => select.includes(p.id));
+  const miss = select.filter(id => !chosen.some(p => p.id === id));
+  if (miss.length) throw new Error("unknown patch id(s): " + miss.join(", "));
+  if (!chosen.length) throw new Error("no patches selected");
+  const bypass = new Set(), edited = new Set(); let monTouch = false;
+  for (const p of chosen) {                     // pre-flight: write nothing until all pass
+    const [ok, why] = pApplies(buf, p);
+    if (!ok) throw new Error(`[${p.id}] wrong firmware: ${why} — aborting`);
+    if (!pComplete(p)) throw new Error(`[${p.id}] payload is a TEMPLATE (offset/bytes blank). Fill in values verified on your own dump first.`);
+    if (!p.verified && !force) throw new Error(`[${p.id}] verified=false. Tick "allow unverified" only for your own bench-tested bytes.`);
+    const bad = pBadOriginals(buf, p);
+    if (bad.length) { const [e, cur] = bad[0]; throw new Error(`[${p.id}] expected-original mismatch at 0x${e._off.toString(16)}: file has ${[...cur].map(b=>b.toString(16).padStart(2,"0")).join("")}, patch expects ${[...e._orig].map(b=>b.toString(16).padStart(2,"0")).join("")}. Wrong build — aborting.`); }
+    if (p.touches_mon) monTouch = true;
+    (p.bypass_checksums || []).forEach(x => bypass.add(x.toLowerCase()));
+    p.edits.forEach(e => edited.add(String(e.section || "").toLowerCase()));
+  }
+  if (monTouch && !ackMon) throw new Error("a selected patch touches the program _mon region; its 32-bit addition checksum can't be recomputed here. Tick the _mon box to proceed.");
+  const rep = [];
+  for (const p of chosen) for (const e of p.edits) { buf.set(e._new, e._off); rep.push(`[${p.id}] wrote ${e._new.length} byte(s) at 0x${e._off.toString(16)} (${e.section})`); }
+  const want = new Set(["boot", "program"]);
+  if (edited.has("calibration") && !bypass.has("calibration")) want.add("calibration");
+  const blocks = {}; csBlocksFor(buf).forEach(b => blocks[b.name.toLowerCase()] = b);
+  for (const name of ["boot", "program", "calibration"]) {
+    if (bypass.has(name)) { rep.push(`checksum[${name}] BYPASSED by patch (check disabled in-image; not recomputed)`); continue; }
+    if (!want.has(name)) continue;
+    const blk = blocks[name]; if (!blk) continue;
+    if (!csLayoutOk(buf, blk)) throw new Error(`checksum[${name}] block table not in the known layout; refusing to guess.`);
+    const was = csEntry(buf, blk.at).stored, calc = csCompute(buf, blk);
+    buf[blk.at] = calc & 0xFF; buf[blk.at + 1] = calc >>> 8;
+    rep.push(`checksum[${name}] ${h16(was)} -> ${h16(calc)}${was === calc ? " (unchanged)" : ""}`);
+  }
+  if (monTouch) rep.push("NOTE: program _mon 32-bit addition (0x6FDAE) NOT recomputed — correct it with a bench-verified tool.");
+  return [buf, rep];
+}
+function patchSource() { return patchFw || dump; }
+function renderPatchList() {
+  const box = $("patchList"); box.innerHTML = "";
+  if (!pPatchset) { box.innerHTML = '<p class="note">Load a patchset JSON, or the built-in MS43 template.</p>'; $("pApply").disabled = true; return; }
+  const d = patchSource();
+  const hdr = document.createElement("p"); hdr.className = "note";
+  hdr.textContent = d ? `Target: ${detectVersion(d).family || "?"} / ${detectVersion(d).calVer || "?"} (${d.length} bytes)` : "No target bin loaded — load one above or inspect a dump.";
+  box.appendChild(hdr);
+  for (const p of pPatchset.patches || []) {
+    const row = document.createElement("div"); row.style.margin = "4px 0";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "pk_" + p.id; cb.dataset.id = p.id;
+    cb.style.width = "auto"; cb.style.minWidth = "0"; cb.style.marginRight = "6px";
+    const tags = [];
+    let applicable = true;
+    if (d) { const [ok, why] = pApplies(d, p); if (!ok) { tags.push("N/A: " + why); applicable = false; } else tags.push("applies"); }
+    tags.push(p.verified ? "verified" : "UNVERIFIED");
+    const comp = pComplete(p); tags.push(comp ? "payload set" : "TEMPLATE (no bytes)");
+    if (d && applicable && comp) { const bad = pBadOriginals(d, p); tags.push(bad.length ? ("ORIGINAL-MISMATCH @0x" + bad[0][0]._off.toString(16)) : "originals OK"); }
+    if (!comp || (d && !applicable)) cb.disabled = true;
+    const lab = document.createElement("label"); lab.style.minWidth = "0"; lab.htmlFor = cb.id;
+    lab.innerHTML = `<b>${p.name}</b> &mdash; <span class="note" style="display:inline">${tags.join(" · ")}</span><br><span class="note" style="display:inline">${p.description || ""}</span>`;
+    row.appendChild(cb); row.appendChild(lab); box.appendChild(row);
+  }
+  $("pApply").disabled = !d;
+}
+$("pBuiltin").onclick = () => { pPatchset = pPrep(JSON.parse(JSON.stringify(PATCH_BUILTIN))); pSay("Loaded built-in MS43 template (patches are blank templates)."); renderPatchList(); };
+$("pFile").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const ps = JSON.parse(r.result); if (ps.format !== PATCH_FORMAT) throw new Error("not a " + PATCH_FORMAT + " file"); pPatchset = pPrep(ps); pSay(`Loaded ${f.name} (${(ps.patches||[]).length} patches).`); renderPatchList(); } catch (ex) { pSay("Patchset error: " + ex.message); } }; r.readAsText(f); };
+$("pFw").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { patchFw = new Uint8Array(r.result); patchFwName = f.name; renderPatchList(); }; r.readAsArrayBuffer(f); };
+$("pApply").onclick = () => {
+  const d = patchSource(); if (!d) { pSay("No target bin."); return; }
+  const sel = [...document.querySelectorAll('#patchList input[type=checkbox]:checked')].map(c => c.dataset.id);
+  if (!sel.length) { pSay("Tick at least one patch."); return; }
+  try {
+    const [out, rep] = pApply(d, pPatchset, sel, $("pForce").checked, $("pMon").checked);
+    say("PATCH " + (patchFwName || dumpName || "bin") + ":"); rep.forEach(l => say("  " + l));
+    const u = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+    const a = $("pDl"); a.href = u; a.download = (patchFwName || "dump").replace(/\.bin$/i, "") + "_patched.bin"; a.style.display = "inline"; a.textContent = "Download " + a.download;
+    pSay("Patched OK — " + rep.length + " step(s). Download ready. Flash from the Flash tab (inert) or on the bench; keep your original as backup.");
+  } catch (ex) { say("PATCH ABORT: " + ex.message); pSay("ABORT: " + ex.message); }
+};
+renderPatchList();
 
 // ====================== pogo-pin EEPROM programmer ======================
 // ============================================================================

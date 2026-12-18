@@ -11,6 +11,18 @@ def gt_prism(W,t):
 def emboss(m,cx,cy,W,h=0.6,topz=None):
     if topz is None: topz=m.bounds[1,2]
     pr=gt_prism(W,h+0.02); pr.apply_translation([cx-W/2,cy-AGT*W/2,topz-0.01]); return U([m,pr],engine=E)
+from shapely.geometry import Polygon
+from shapely.affinity import translate as stran
+# arrow pointing +Y (unit: x in [-0.5,0.5], y in [0,1])
+ARROW=Polygon([(-0.2,0),(-0.2,0.55),(-0.5,0.55),(0,1),(0.5,0.55),(0.2,0.55),(0.2,0)])
+def emboss_arrow(m,cx,cy,w,hh,topz,rise=0.6):
+    g=sscale(ARROW,xfact=w,yfact=hh,origin=(0,0)); b=g.bounds
+    g=stran(g,cx-(b[0]+b[2])/2, cy-(b[1]+b[3])/2)
+    pr=extrude_polygon(g,rise+0.02); pr.apply_translation([0,0,topz-0.01]); return U([m,pr],engine=E)
+from shapely.geometry import Polygon as SPoly
+CH=6.0  # 45-deg corner key size (mm)
+def corner_cut(m, pts, zlo=-1, zhi=30):
+    pr=extrude_polygon(SPoly(pts), zhi-zlo); pr.apply_translation([0,0,zlo]); return D([m,pr],engine=E)
 # --- gen_clamshell geometry ---
 PITCH_X=1.27;ROW_Y=5.40;BORE=0.75;LEADIN=0.95;LEADIN_D=0.5;TAIL=1.2;TAIL_D=1.0
 PX,PY=48.0,40.0;FLOOR=3.0;BLOCK_Z=7.0;SHELF_Z=11.5;OPEN_X,OPEN_Y=24.0,16.0;RING_X,RING_Y=34.0,26.0
@@ -55,24 +67,32 @@ def build_lid():
     lid=U(lp,engine=E);lid=D([lid,U([knuckle(15,23,True),knuckle(25,33,True)],engine=E)],engine=E)
     lid=U([lid,mushroom(8,PY-2.5,HINGE_Z+4.5),mushroom(PX-8,PY-2.5,HINGE_Z+4.5)],engine=E);return lid
 # base (tag front strip)
-base=emboss(build_base(),24,3.5,12,0.6,topz=3.0)
+base=corner_cut(build_base(),[(0,0),(CH,0),(0,CH)])
+base=emboss(base,24,3.5,12,0.6,topz=3.0)
+base=emboss_arrow(base,3.6,20,4.4,8.0,3.0)
 base.export(OUT+"clamshell_base_P50_SOIC8.stl");base.export(REPO+"clamshell_base_P50_SOIC8.stl");print("base",base.is_watertight)
 # lid: tag on outer plate face, then flip for print
 lid=build_lid()
+lid=corner_cut(lid,[(0,0),(CH,0),(0,CH)])
 PLATE_TOP=HINGE_Z+4.5  # outer plate face
 lid=emboss(lid,cx,cy-5,22,0.6,topz=PLATE_TOP)
+lid=emboss_arrow(lid,cx,33,4.4,8.0,PLATE_TOP)
 # print boss-DOWN so the raised GT (outer face) points up and prints cleanly
 lidP=lid.copy();lidP.apply_translation([0,0,-lidP.bounds[0,2]])
 lidP.export(OUT+"clamshell_lid_P50_SOIC8.stl");lidP.export(REPO+"clamshell_lid_P50_SOIC8.stl");print("lid",lidP.is_watertight,"zmax",round(lidP.bounds[1,2],2))
 # one-piece
 T=4.0;G=3.0
 bhalf=build_base(knuck=False,relief=True)
+bhalf=corner_cut(bhalf,[(0,0),(CH,0),(0,CH)])
 lp=[];pl=box(extents=[PX,PY,T]);pl.apply_translation([cx,cy,T/2]);lp.append(pl)
 boss=box(extents=[OPEN_X-2,OPEN_Y-2,3]);boss.apply_translation([cx,cy,T+1.5]);lp.append(boss)
 lidflat=U(lp,engine=E);lidflat=U([lidflat,mushroom(8,cy-14,T),mushroom(PX-8,cy-14,T)],engine=E);lidflat.apply_translation([PX+G,0,0])
+_lx=2*PX+G
+lidflat=corner_cut(lidflat,[(_lx,0),(_lx-CH,0),(_lx,CH)])
 ribs=[]
 for yy in (cy-12,cy,cy+12):
     rb=box(extents=[G+4,7,0.6]);rb.apply_translation([PX+G/2,yy,1.5]);ribs.append(rb)
 onep=U([bhalf,lidflat,U(ribs,engine=E)],engine=E)
 onep=emboss(onep,24,3.5,12,0.6,topz=3.0)   # GT on base-half front strip (visible, prints up)
+onep=emboss_arrow(onep,3.6,20,4.4,8.0,3.0)
 onep.export(OUT+"clamshell_onepiece_P50_SOIC8.stl");onep.export(REPO+"clamshell_onepiece_P50_SOIC8.stl");print("onepiece",onep.is_watertight)
