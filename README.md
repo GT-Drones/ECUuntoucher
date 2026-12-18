@@ -1,6 +1,6 @@
 # BMW DME Toolbox (web page)
 
-> **At a glance:** ✅ inspect · compare · map edit + save · MS42/MS43 checksums — working &nbsp;·&nbsp; 🟡 OBD flash read (backup), EEPROM programmer & K-line — experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
+> **At a glance:** ✅ inspect · compare · map edit + save · MS42/MS43 checksums — working &nbsp;·&nbsp; 🟡 binary patches (engine done; EWS/checksum payloads ship as blank templates), OBD flash read (backup), EEPROM programmer & K-line — experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
 
 A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs; MS45 (PowerPC) is carried as a flash driver. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43/MS45 over OBD) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until its procedure is bench-verified (no seed/key and no RAM kernel are needed for this generation — see below), the EEPROM programmer until you connect a bench programmer running the companion firmware.
 
@@ -20,7 +20,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Save edited file (original never changed) | ✅ | checksums auto-fixed where supported (below) |
 | Checksum correction | 🟡 | ✅ MS42 & MS43 · ❌ all other families |
 | Binary patches (checkbox) | 🟡 | engine done & tested (version-lock, original-byte guard, auto program/boot checksum fix); EWS/checksum patches ship as blank, version-locked templates you populate |
-| OBD flash **write** | ❌ | ships **inert**; MS43/MS45 decoded, pending bench verify |
+| OBD flash **write** | ❌ | ships **inert**; MS43/MS45 + M5.2 (M44) decoded, pending bench verify |
 | OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
 | Bench EEPROM programmer | 🟡 | browser side done; you supply the programmer hardware |
 | K-line diagnostics | 🟡 | ✅ ident / battery · 🟡 live values & faults (experimental) |
@@ -35,7 +35,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | MS43X001 firmware | ✅ | 🟡 ¹ | ✅ boot | 🟡 | ❌ |
 | MS41 | ✅ | ✅ | ❌ | 🟡 ² | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ❌ ⁵ | 🟡 ² | ❌ ⁵ |
-| M5.2 (M44) | ✅ | 🟡 ⁶ | ❌ | 🟡 ² | ❌ bench |
+| M5.2 (M44) | ✅ | 🟡 ⁶ | ❌ | 🟡 ² | ❌ inert ¹¹ |
 | MS45 (PowerPC) | 🟡 ⁷ | ❌ | ❌ | ❌ | ❌ inert ⁴ |
 | M1.7 | ✅ | 🟡 ⁸ | ❌ | 🟡 ² | ❌ |
 | M43 (BMS43/46) | ❌ | ❌ ⁹ | ❌ | ❌ | ❌ |
@@ -52,6 +52,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 8. One **auto-generated** definition (174 maps); names/axes are machine guesses — a starting point, not curated.
 9. No usable public XDF source exists — a genuine gap.
 10. Definitions load but byte order/scaling are untested (no real dumps); 72 tables with non-linear scaling are shown unsupported on purpose.
+11. **M44 is not bench-only hardware.** BMW's "Programming FLASH Control Modules" TSB (M44/M52/M62) confirms a **soldered-in flash/EEPROM** reprogrammable over the **K-line** (BMW's MODIC did it; nominal ~13 reflash cycles). A DS2 flash procedure is decoded (`findings/03`, from the **M62/M52** `FLASH053`: erase `0x06` / write `0x07` / read `0x0D`, no seed/key), but the **M44-specific** job and checksum are unverified, so the writer stays **inert**. **Version-locked:** a `0261203667` (EU) image flashes only a 667 DME — the `…668` (US) differs and cross-flashing bricks it. There is **no M5.2 checksum engine** yet. (`findings/03_flash_DS2/M5_2_memory_and_kline_notes.md`)
 
 Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other versions load but are warned about, not checked. Depth for every line is in `findings/`.
 
@@ -88,11 +89,12 @@ M42 is already covered in the catalog (`BMW_175_318i_soft378`, `BMW_990_318i_sof
 - `findings/` - the BMW DME reverse-engineering package behind the security and flash notes: `best2dis.py` (the BEST/2 disassembler), the seed/key and flash-job disassemblies, the job catalogues, `FINDINGS.md`, `05_MS45/` (the full MS45.0 PowerPC write-up), `08_MS42_MS43_flash_authoritative.md` (the DS2 flash procedures from the `MDSxx` programming SGBDs), `09_S54_flash/` (the MSS54 DS2 memory primitives), and `10_MS43_checksums.md` (the empirically pinned MS43 CRC16 start values and the `_mon` addition-checksum analysis, with verification scripts in `10_MS43_checksums_scripts/`). Reference material, not used by the page.
 - `docs/` - build docs for the pogo-pin hardware: `ui/` (annotated UI walkthrough), `jig/` (SOIC-8 pin map), `wiring/` (programmer wiring + on-ECU usage), `models/` (3D-printable jig and clamshell STLs + parametric sources).
 - `firmware/eeprom_programmer/eeprom_programmer.ino` - companion MCU firmware (Arduino / RP2040) for the pogo-pin EEPROM programmer. Flash it to a Pico/Arduino; the page talks to it over Web Serial. Only needed if you use the EEPROM programmer.
-- `ecutool.py` / `ecutool_gui.py` - the older command-line and desktop versions. They are behind the page and do not have the map viewer or the safety checks.
+- `ecutool.py` / `ecutool_gui.py` - command-line and desktop versions. They share the page's checksum and binary-patch engine — same version-lock and original-byte safety checks — but have no map viewer.
+- `patches/ms43_patches.json` - the binary-patch definitions (version-locked templates; see the Binary patches section).
 
 ## How to use it
 
-The page is organised into tabs down the left sidebar (Inspect, Compare, Maps, K-line, Flash, EEPROM, Notes). The ECU-type selector, the pre-write checklist and the log/status console stay visible on every tab. Pick your ECU at the top of the sidebar and only the tabs relevant to it are shown — K-line, Flash and EEPROM hide for ECUs they don't apply to — and the Flash tab's driver follows your selection.
+The page is organised into tabs down the left sidebar (Inspect, Compare, Maps, K-line, Flash, Patches, EEPROM, Notes). The ECU-type selector, the pre-write checklist and the log/status console stay visible on every tab. Pick your ECU at the top of the sidebar and only the tabs relevant to it are shown — K-line, Flash, Patches and EEPROM hide for ECUs they don't apply to — and the Flash tab's driver follows your selection.
 
 ### Visual guide
 
@@ -124,8 +126,9 @@ Annotated screenshots of the main tabs (all five in one file: [`docs/ui/BMW_ECU_
 4. **Checksums (MS42 and MS43).** Verify boot / calibration / program CRC16. "Fix all checksums" corrects them, asks before touching the program or boot checksum, and shows the pre-write checklist. For MS43 the two 32-bit `_mon` additions are preserved, not recomputed (see per-ECU note 3).
 5. **Map viewer.** **Find best match** ranks the built-in definitions (a clear winner scores 97%+); or pick one under **Built-in** and Load, or load your own `.xdf`. Edit values in the grid, then **Save edited file** → a new `_edited.bin`; your original is never changed.
 6. **Before any save** the page runs its safety checks, shows warnings and the pre-write checklist, and asks you to confirm.
-7. **K-line (Chrome/Edge only).** Connect a K-line cable over Web Serial to read ident, battery voltage, and (experimental) live values and fault memory. Clearing faults asks you to confirm first.
-8. **Notes and log.** Notes are saved in your browser per ECU type; the log can be copied.
+7. **Patches (MS4x).** On the **Patches** tab, load a patchset JSON (or the built-in MS43 template) and your bin, tick the patches that apply, and **Apply** — the page checks the version and the expected-original bytes, edits the image, fixes the program/boot checksums, and offers the patched `.bin`. The shipped EWS/checksum patches are **blank templates you populate first**.
+8. **K-line (Chrome/Edge only).** Connect a K-line cable over Web Serial to read ident, battery voltage, and (experimental) live values and fault memory. Clearing faults asks you to confirm first.
+9. **Notes and log.** Notes are saved in your browser per ECU type; the log can be copied.
 
 ## Details & caveats
 
