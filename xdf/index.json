@@ -1431,7 +1431,7 @@
     "name": "MS45_4570LO00S_ZHP",
     "binSize": 118784,
     "mask": "E46 330i ZHP M54 (MS45.1, 4570LO00S)",
-    "app": "MS45.1 457LO02S (ZHP) calibration: speed + RPM limiters, verified here; 116 KB and 1 MB reads",
+    "app": "MS45.1 457LO02S (ZHP) calibration: speed + RPM limiters, ignition base and intake/exhaust VANOS target maps, all verified here; 116 KB and 1 MB reads",
     "version": "4570LO00S",
     "ms45": "4570LO00S",
     "checked": true
