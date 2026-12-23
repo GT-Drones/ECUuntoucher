@@ -18,12 +18,12 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py eeprom read  --port COM3 --chip 95160 --out eeprom_backup.bin
   python ecutool.py eeprom write --port COM3 --chip 95160 --in new.bin --yes   (bench; see warning)
 
-Profiles: MS43, MS42, MS41, S54 (MSS54), M5.2 (Bosch M44), BMS43 and BMS46 (M43), M1.7.
+Profiles: MS43, MS42, MS41, MS40, S54 (MSS54), M5.2 (Bosch M44), BMS43 and BMS46 (M43), M1.x, M3.x.
 Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only).
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
-MS43 430069 detection/checksums, and M5.2, MS41, BMS43, BMS46 and M1.7 checksums, were checked against real files; the K-line fault,
+MS43 430069 detection/checksums, and M5.2, MS40, MS41, BMS43, BMS46, M1.x and M3.x checksums, were checked against real files; the K-line fault,
 all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
 have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
@@ -53,6 +53,15 @@ PROFILES = {
     "M1.7": {"cars": "E30/E36 4-cyl M40/M42/M43 (Motronic 1.7)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
              "notes": "32 KB EPROM; confirm protocol and chip"},
+    "M1.x": {"cars": "E28/E30/E32/E34 M20, M30 and M70 (Motronic 1.1, 1.2, 1.3, V12 1.7)", "proto": None, "addr": None,
+             "programmer": "ch341a_spi", "chip": None,
+             "notes": "32 KB EPROM (27C256); needs an EPROM programmer"},
+    "M3.x": {"cars": "E34/E36 M50, M60 V8, E36 M3 (Motronic 3.1, 3.3, 3.3.1)", "proto": None, "addr": None,
+             "programmer": "ch341a_spi", "chip": None,
+             "notes": "32 or 64 KB EPROM; needs an EPROM programmer"},
+    "MS40": {"cars": "E36 320i, E34 520i M50TU (Siemens MS40)", "proto": None, "addr": None,
+             "programmer": "ch341a_spi", "chip": None,
+             "notes": "64 KB EPROM; checksums only, no maps known"},
 }
 
 WRITE_CHECKLIST = """BEFORE YOU WRITE THIS TO A DME:
@@ -91,28 +100,82 @@ def ms41_layout(d):
     return None
 
 
-# Bosch M1.7 and M1.3 (8051 family, 32 KB EPROM). The label at 0x1F02 holds the Bosch
-# hardware, Bosch software and BMW numbers, each written backwards.
-M17_SIZE, M17_ROM_SUM = 0x8000, 0xB51F
-M17_HW = ("0261200175", "0261200520", "0261200522", "0261200950", "0261203276", "0261203277", "0261203281",
-          "0261203357", "0261203590")
-M13_HW = ("0261200157", "0261200173", "0261200178", "0261200380")
+# Bosch Motronic M1.x (8051 family, 32 KB EPROM). The checksum and a label stand together at 0x1F00, on the
+# V12 units at 0x1E00. The label holds the Bosch hardware, Bosch software and BMW numbers, each written
+# backwards. The sum covers the ROM inside the processor, which is not in a read, so it needs that ROM's
+# own sum: 0xB51F, or 0xDF85 on the oldest units.
+M17_SIZE, M17_ROM_SUM, M11_ROM_SUM = 0x8000, 0xB51F, 0xDF85
+M17_HW = ("0261200175", "0261200352", "0261200520", "0261200522", "0261200950", "0261200990", "0261203069", "0261203276",
+          "0261203277", "0261203281", "0261203282", "0261203357", "0261203590")
+M13_HW = ("0261200157", "0261200172", "0261200173", "0261200178", "0261200179", "0261200380", "0261200381")
+M11_HW = ("0261200150", "0261200152", "0261200153", "0261200156", "0261200164")
 
 
 def m17_ident(d):
     """Numbers and coding byte of an M1.x EPROM read, or None if this isn't one."""
     if len(d) != M17_SIZE:
         return None
-    hw, sw, bmw = (ascii_at(d, a, n)[::-1] for a, n in ((0x1F02, 10), (0x1F0C, 10), (0x1F16, 7)))
-    if not re.fullmatch(r"0261\d{6}", hw) or not re.fullmatch(r"1267\d{6}", sw):
+    for at in (0x1F00, 0x1E00):
+        hw, sw, bmw = (ascii_at(d, at + a, n)[::-1] for a, n in ((2, 10), (12, 10), (22, 7)))
+        if re.fullmatch(r"0261\d{6}", hw) and re.fullmatch(r"1267\d{6}", sw):
+            break
+    else:
         return None
     coding = None               # 6-byte records, each byte stored three times; the last one written counts
-    for a in range(0x1F48, 0x1F90, 6):
+    for a in range(at + 0x48, at + 0x90, 6):
         if d[a:a + 6] == b"\xff" * 6:
             break
         coding = d[a] & d[a + 1] | d[a] & d[a + 2] | d[a + 1] & d[a + 2]
-    return {"hw": hw, "sw": sw, "bmw": bmw if re.fullmatch(r"\d{7}", bmw) else None, "coding": coding,
-            "type": "M1.7" if hw in M17_HW else "M1.3" if hw in M13_HW else "M1.x"}
+    return {"hw": hw, "sw": sw, "bmw": bmw if re.fullmatch(r"\d{7}", bmw) else None, "coding": coding, "at": at,
+            "type": "M1.7" if hw in M17_HW else "M1.3" if hw in M13_HW else "M1.2" if hw == "0261200156"
+            else "M1.1" if hw in M11_HW else "M1.x"}
+
+
+# Bosch Motronic M3.x (80C196). A 32 KB EPROM sits at CPU 0x8000, a 64 KB one at 0. Near its end the
+# program holds five big-endian addresses: calibration start, two parts of it, the list of maps, and the
+# calibration end. See findings/18.
+M3_TYPES = {"0261200400": "M3.1", "0261200402": "M3.1", "0261200403": "M3.1", "0261200405": "M3.1", "0261200404": "M3.3",
+            "0261203484": "M3.3", "0261200412": "M3.3", "0261203075": "M3.3", "0261200413": "M3.3.1", "0261203506": "M3.3.1"}
+M3_TABLES = {0x8000: ((0x7DD6, 8), (0x7DF6, 8), (0x7E20, 8)), 0x10000: ((0xFE04, 8), (0xFE14, 8), (0xFDAE, 20))}
+
+
+def m3_ident(d):
+    """Numbers and calibration addresses (as file offsets) of an M3.x EPROM read, or None if this isn't one."""
+    base = 0x8000 if len(d) == 0x8000 else 0
+    be = lambda a: (d[a] << 8 | d[a + 1]) - base
+    for at, end in M3_TABLES.get(len(d), ()):
+        t = [be(at + a) for a in (0, 2, 4, 6, end)]
+        if 0x4000 < t[0] < t[1] < t[2] < t[3] and t[2] + 0x202 < t[4] <= at and be(at + 6) < at:
+            break
+    else:
+        return None
+    tail = bytes(d[-0x280:])
+    m = re.search(rb"(\d{6}1620)(\d{6}7621)(\d{7})?", tail)      # backwards, like M1.x
+    hw, sw, bmw = (x.decode()[::-1] if x else None for x in m.groups()) if m else (None, None, None)
+    alpina = re.search(rb"(\d{6}1620)(\d-\d{3})", tail)
+    if alpina:                                                    # Alpina's own number, e.g. SW677-1
+        hw, sw = alpina[1].decode()[::-1], "SW" + alpina[2].decode()[::-1]
+    elif not m:
+        m = re.search(rb"(0261\d{6})\D{0,4}(1267\d{6})\D{0,4}(\d{7})?", tail)
+        if not m:
+            return None
+        hw, sw, bmw = (x.decode() if x else None for x in m.groups())
+    return {"hw": hw, "sw": sw, "bmw": bmw, "table": t, "base": base, "type": M3_TYPES.get(hw, "M3.x")}
+
+
+# Siemens MS40 (80C196, 64 KB). See findings/18.
+def ms40_ident(d):
+    """Texts of an MS40 EPROM read, or None if this isn't one."""
+    if len(d) != 0x10000 or not re.fullmatch(rb"\d{6}", bytes(d[0xCDAC:0xCDB2])):
+        return None
+    m = re.search(rb"(MS40\d)\d{10}(\d{7})E", bytes(d[0xFD00:0xFF00]))
+    return {"type": m[1].decode(), "bmw": m[2].decode(), "cal": d[0xCDAC:0xCDB2].decode()} if m else None
+
+
+def one_copy(d):
+    """The first half of an image that holds one 32 KB Motronic read twice, or the image itself."""
+    half = d[:0x8000]
+    return half if len(d) == 0x10000 and half == d[0x8000:] and (m17_ident(half) or m3_ident(half)) else d
 
 
 # BMS46 (M43, MC68336, 256 KB). Addresses are ECU addresses. A 32 KB read holds the calibration
@@ -147,6 +210,14 @@ def detect_version(d):
     m17 = m17_ident(d)
     if m17:
         r.update(family="M1.7", cal_ver=m17["sw"], ident=m17["hw"], m17=m17)
+        return r
+    m3 = m3_ident(d)
+    if m3:
+        r.update(family="M3.x", cal_ver=m3["sw"], ident=m3["hw"], m3=m3)
+        return r
+    ms40 = ms40_ident(d)
+    if ms40:
+        r.update(family="MS40", cal_ver=ms40["cal"], ident=ms40["bmw"], ms40=ms40)
         return r
     ms41 = ms41_layout(d)
     if ms41:
@@ -375,16 +446,56 @@ def cs_ms41_blocks(d):
     return out
 
 
-# Bosch M1.7 and M1.3: one 16-bit byte sum over the ECU's code space 0x0000-0x9EFF, stored
-# big-endian at EPROM 0x1F00. CPU 0x0000-0x1FFF is ROM inside the processor, not in an EPROM
-# read; its bytes add up to 0xB51F. CPU 0x8000-0x9EFF is EPROM 0x0000-0x1EFF. Reproduced on
-# 17 M1.7 and 8 M1.3 software versions; see findings/14. Some older units have another
-# internal ROM, so an unlisted part number only counts if its sum already fits.
+# Bosch M1.x: one 16-bit byte sum over the ECU's code space 0x0000-0x9EFF (V12: 0x9DFF), stored
+# big-endian straight after it, at EPROM 0x1F00 (V12: 0x1E00). CPU 0x0000-0x1FFF is ROM inside the
+# processor, not in an EPROM read; its bytes add up to 0xB51F, or 0xDF85 on the M1.1 and M1.2 units.
+# CPU 0x8000 is EPROM 0x0000. See findings/14 and 18. A part number that isn't listed only counts if
+# its sum already fits.
 def cs_m17_blocks(d):
-    b = {"name": "EPROM", "at": 0x1F00, "m52": True, "be": True, "sum": True, "cal": True, "init": M17_ROM_SUM,
-         "ranges": [(0x0000, 0x1EFF), (0x2000, 0x7FFF)], "note": "one byte sum over program and maps"}
-    b["layout_ok"] = m17_ident(d)["type"] != "M1.x" or cs_compute(d, b) == cs_stored(d, b)
+    m = m17_ident(d)
+    b = {"name": "EPROM", "at": m["at"], "m52": True, "be": True, "sum": True, "cal": True, "init": M17_ROM_SUM,
+         "ranges": [(0x0000, m["at"] - 1), (0x2000, 0x7FFF)], "note": "one byte sum over program and maps"}
+    if m["hw"] in M11_HW or m["type"] == "M1.x" and cs_compute(d, b) != cs_stored(d, b):
+        b["init"] = M11_ROM_SUM
+    b["layout_ok"] = m["type"] != "M1.x" or cs_compute(d, b) == cs_stored(d, b)
     return [b]
+
+
+# Bosch M3.x: plain 16-bit byte sums, found in the ECU's own code and on every clean read; see findings/18.
+#   Calibration  from its start up to its end - 2, stored there big-endian.
+#   Program      32 KB: 0 up to the calibration, stored little-endian at 0x7FFC.
+#                64 KB: 0x4000 up to the calibration at 0xFFFC, and 0x2080-0x3FFF at 0xFFFA.
+# Hardware 0261203484 stores its program sums big-endian. A part number that isn't listed only counts if its
+# program sums already fit.
+def cs_m3_blocks(d):
+    m = m3_ident(d)
+    start, end, be = m["table"][0], m["table"][4], m["hw"] == "0261203484"
+    blk = lambda name, at, a, b, **k: {"name": name, "at": at, "m52": True, "sum": True, "init": 0, "layout_ok": True,
+                                       "ranges": [(a, b)], "note": "byte sum", **k}
+    prog = ([blk("Program", 0x7FFC, 0, start - 1)] if len(d) == 0x8000 else
+            [blk("Program", 0xFFFC, 0x4000, start - 1, be=be), blk("Program 2", 0xFFFA, 0x2080, 0x3FFF, be=be)])
+    out = [blk("Calibration", end - 2, start, end - 3, be=True, cal=True)] + prog
+    if m["type"] == "M3.x" and any(cs_compute(d, b) != cs_stored(d, b) for b in prog):
+        for b in out:
+            b["layout_ok"] = False
+    return out
+
+
+# Siemens MS40: plain 16-bit byte sums, stored little-endian. All six known reads match; see findings/18.
+#   Program      0x1C00 up to the address held at 0xFCCA, stored there.
+#   Calibration  14 sections. The first word of each is the address of its checksum, which follows it.
+#   Index        list of those sections at 0xFC8E, built the same way.
+def cs_ms40_blocks(d):
+    le = lambda a: struct.unpack_from("<H", d, a)[0]
+    blk = lambda name, a, b, ok, **k: {"name": name, "at": b if ok else 0, "m52": True, "sum": True, "init": 0, "layout_ok": ok,
+                                       "ranges": [(a, b - 1)] if ok else [], "note": "byte sum", **k}
+    idx, end = le(0xFC8E), le(0xFCCA)
+    starts = sorted(le(a) - 2 for a in range(0xFC90, idx, 2))[:-1] if 0xFC94 <= idx <= 0xFCC8 and not idx & 1 else []
+    ok = bool(starts) and starts[0] >= 0xC000 and all(a + 2 < le(a) < b for a, b in zip(starts, starts[1:] + [0xFC8E]))
+    out = [blk(f"Calibration {i + 1}", a, le(a), True, cal=True) for i, a in enumerate(starts)] if ok else []
+    out.append(blk("Calibration index", 0xFC8E, idx, ok, cal=True))
+    out.append(blk("Program", 0x1C00, end, 0x8000 < end < (starts[0] if ok else 0)))
+    return out
 
 
 # BMS46. CRC-16 as on MS4x, start 0, stored big-endian. Reproduced on real reads; see findings/15.
@@ -451,6 +562,10 @@ def cs_blocks_for(d):
     f = detect_version(d)["family"]
     if f == "M1.7":
         return cs_m17_blocks(d)
+    if f == "M3.x":
+        return cs_m3_blocks(d)
+    if f == "MS40":
+        return cs_ms40_blocks(d)
     if f == "BMS43":
         return cs_bms43_blocks(d)
     if f == "BMS46":
@@ -529,7 +644,7 @@ def cs_status(d):
 
 def print_cs_status(d):
     status = cs_status(d)
-    if detect_version(d)["family"] == "MS41":            # up to 17 calibration checksums: list only the wrong ones
+    if detect_version(d)["family"] in ("MS40", "MS41"):  # up to 17 calibration checksums: list only the wrong ones
         cal = [x for x in status if x[0].get("cal")]
         if cal[0][1] is not None:
             good = sum(x[3] for x in cal)
@@ -560,6 +675,16 @@ def cmd_inspect(a):
         print(f"Bosch Motronic {m['type']}  Bosch no. {m['hw']}  software {m['sw']}" + (f"  BMW no. {m['bmw']}" if m["bmw"] else ""))
         print_cs_status(d)
         return
+    if v["family"] == "M3.x":
+        m = v["m3"]
+        print(f"Bosch Motronic {m['type']}  Bosch no. {m['hw']}  software {m['sw']}" + (f"  BMW no. {m['bmw']}" if m["bmw"] else ""))
+        print_cs_status(d)
+        return
+    if v["family"] == "MS40":
+        m = v["ms40"]
+        print(f"Siemens {m['type']} (BMW M50TU)  calibration {m['cal']}  BMW no. {m['bmw']}")
+        print_cs_status(d)
+        return
     if v["family"] == "MS41":
         print(f"Siemens MS41 (BMW M52)  calibration ID {v['cal_ver']}" + (f"  BMW no. {v['ident']}" if v["ident"] else ""))
         print_cs_status(d)
@@ -577,8 +702,8 @@ def cmd_inspect(a):
         if len(d) == BMS46_CAL:
             print(f"  32 KB calibration-only read starting at 0x{bms46_layout(d)[0]:X}: the program checksum is not in this file.")
         return
-    if len(d) == 0x10000 and d[:0x8000] == d[0x8000:] and m17_ident(d[:0x8000]):
-        print("Bosch Motronic M1.7 EPROM image: this 64 KB file holds the same 32 KB read twice. Cut it in half and use the first 32 KB.")
+    if one_copy(d) is not d:
+        print("Bosch Motronic EPROM image: this 64 KB file holds the same 32 KB read twice. Cut it in half and use the first 32 KB.")
         return
     if not v["ident"]:
         print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS4x dump.")
@@ -613,17 +738,18 @@ def cmd_checksum(a):
     v = detect_version(bytes(d))
     if not cs_blocks_for(bytes(d)):
         sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB), "
-                 "M5.2 (128 KB or 16 KB), BMS43 (128 KB), BMS46 (256 KB or 32 KB), both with bytes not swapped, and M1.7 (32 KB) files.")
+                 "M5.2 (128 KB or 16 KB), BMS43 (128 KB), BMS46 (256 KB or 32 KB), both with bytes not swapped, "
+                 "MS40 (64 KB), M1.x (32 KB) and M3.x (32 or 64 KB) files.")
     for blk, _, _, ok in cs_status(bytes(d)):
         if blk.get("read_only") and not ok:
             sys.exit(f"Refusing: the {blk['name']} checksum is wrong, so the address saying where the "
                      "calibration ends can't be trusted. Re-read the ECU instead of correcting this file.")
     before = {b["name"]: ok for b, _, _, ok in cs_status(bytes(d))}
-    names = ["Calibration"] + (["Boot", "Program"] if a.fix_all else [])
+    names = ["Calibration"] + (["Boot", "Program", "Program 2"] if a.fix_all else [])
     if a.fix_all and not a.yes:
         prog_note = ("" if v["family"] in ("MS43", "MS41") else
                      "The program method rests on one stock reference, and ")
-        if v["family"] in ("M5.2", "BMS43", "BMS46"):
+        if v["family"] in ("M5.2", "BMS43", "BMS46", "M3.x", "MS40"):
             sys.exit("--fix-all rewrites the program checksum too. If you did not change program code "
                      "yourself, a wrong value points to a bad read. Re-run with --yes to go ahead.")
         sys.exit("--fix-all rewrites the boot and program checksums too. " + prog_note +

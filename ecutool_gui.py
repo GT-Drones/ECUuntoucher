@@ -14,6 +14,9 @@ PROFILES = {
     "BMS43 - M43 4-cyl":       {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
     "BMS46 - M43 4-cyl":       {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
     "M1.7 - E30/E36 4-cyl":     {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
+    "M1.x - M20, M30, M70 V12": {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
+    "M3.x - M50, M60 V8, E36 M3": {"proto": None, "addr": None, "prog": "ch341a_spi", "chip": ""},
+    "MS40 - M50TU 2.0":         {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
 }
 
 
