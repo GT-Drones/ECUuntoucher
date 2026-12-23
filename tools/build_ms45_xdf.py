@@ -3,13 +3,18 @@
 
 A small, calibration-scoped TunerPro XDF for the MS45.1 ZHP (4570LO00S) family.
 Addresses are offsets into the 116 KiB calibration region; the page rebases for a
-1 MiB full read. See findings/17_MS45_checksums.md.
+1 MiB full read. Every table is verified in findings/17_MS45_checksums.md.
 """
 import gzip, json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SPEC = json.load(open(os.path.join(HERE, "ms45_maps.json")))
+
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
 
 HEAD = '''<!-- Built by tools/build_ms45_xdf.py from tools/ms45_maps.json -->
 <XDFFORMAT version="1.70">
@@ -25,57 +30,58 @@ HEAD = '''<!-- Built by tools/build_ms45_xdf.py from tools/ms45_maps.json -->
   </XDFHEADER>
 '''
 
-CONST = '''  <XDFCONSTANT uniqueid="{uid}">
-    <title>{title}</title>
-    <EMBEDDEDDATA mmedaddress="{addr}" mmedelementsizebits="{bits}" mmedmajorstridebits="0" mmedminorstridebits="0" />
-    <units>{unit}</units>
-    <datatype>0</datatype>
-    <unittype>0</unittype>
-    <min>{mn}</min>
-    <max>{mx}</max>
-    <DALINK index="0" />
-    <MATH equation="{eq}"><VAR id="X" /></MATH>
-  </XDFCONSTANT>
-'''
 
-TABLE = '''  <XDFTABLE uniqueid="{uid}" flags="0x0">
-    <title>{title}</title>
-    <XDFAXIS id="x" uniqueid="0x0">
-      <indexcount>{cols}</indexcount><datatype>0</datatype><unittype>0</unittype>
-      <DALINK index="0" /><MATH equation="X"><VAR id="X" /></MATH>
-    </XDFAXIS>
-    <XDFAXIS id="y" uniqueid="0x0">
-      <indexcount>{rows}</indexcount><datatype>0</datatype><unittype>0</unittype>
-      <DALINK index="0" /><MATH equation="X"><VAR id="X" /></MATH>
-    </XDFAXIS>
-    <XDFAXIS id="z">
-      <EMBEDDEDDATA mmedaddress="{addr}" mmedelementsizebits="{bits}" mmedrowcount="{rows}" mmedcolcount="{cols}" mmedmajorstridebits="0" mmedminorstridebits="0" />
-      <units>{unit}</units><decimalpl>0</decimalpl><outputtype>1</outputtype>
-      <min>{mn}</min><max>{mx}</max>
-      <MATH equation="{eq}"><VAR id="X" /></MATH>
-    </XDFAXIS>
-  </XDFTABLE>
-'''
+def constant(uid, t):
+    return (f'  <XDFCONSTANT uniqueid="{uid}">\n'
+            f'    <title>{esc(t["title"])}</title>\n'
+            f'    <EMBEDDEDDATA mmedaddress="{t["addr"]}" mmedelementsizebits="{t["bits"]}" mmedmajorstridebits="0" mmedminorstridebits="0" />\n'
+            f'    <units>{esc(t.get("unit",""))}</units>\n'
+            f'    <datatype>0</datatype>\n    <unittype>0</unittype>\n'
+            f'    <min>{t.get("min",0)}</min>\n    <max>{t.get("max",0)}</max>\n'
+            f'    <DALINK index="0" />\n'
+            f'    <MATH equation="{esc(t["equation"])}"><VAR id="X" /></MATH>\n'
+            f'  </XDFCONSTANT>\n')
+
+
+def bp_axis(axis_id, n, ax):
+    """A breakpoint axis: real addresses when given, else a plain index axis."""
+    if ax:
+        return (f'    <XDFAXIS id="{axis_id}">\n'
+                f'      <EMBEDDEDDATA mmedaddress="{ax["addr"]}" mmedelementsizebits="{ax["bits"]}" mmedmajorstridebits="0" mmedminorstridebits="0" />\n'
+                f'      <indexcount>{ax["n"]}</indexcount><datatype>0</datatype><unittype>0</unittype><units>{esc(ax.get("unit",""))}</units>\n'
+                f'      <DALINK index="0" /><MATH equation="{esc(ax.get("equation","X"))}"><VAR id="X" /></MATH>\n'
+                f'    </XDFAXIS>\n')
+    return (f'    <XDFAXIS id="{axis_id}" uniqueid="0x0">\n'
+            f'      <indexcount>{n}</indexcount><datatype>0</datatype><unittype>0</unittype>\n'
+            f'      <DALINK index="0" /><MATH equation="X"><VAR id="X" /></MATH>\n'
+            f'    </XDFAXIS>\n')
+
+
+def table(uid, t):
+    return (f'  <XDFTABLE uniqueid="{uid}" flags="0x0">\n'
+            f'    <title>{esc(t["title"])}</title>\n'
+            + bp_axis("x", t["cols"], t.get("xaxis"))
+            + bp_axis("y", t["rows"], t.get("yaxis"))
+            + f'    <XDFAXIS id="z">\n'
+            f'      <EMBEDDEDDATA mmedaddress="{t["addr"]}" mmedelementsizebits="{t["bits"]}" mmedrowcount="{t["rows"]}" mmedcolcount="{t["cols"]}" mmedmajorstridebits="0" mmedminorstridebits="0" />\n'
+            f'      <units>{esc(t.get("unit",""))}</units><decimalpl>1</decimalpl><outputtype>1</outputtype>\n'
+            f'      <min>{t.get("min",0)}</min><max>{t.get("max",0)}</max>\n'
+            f'      <MATH equation="{esc(t["equation"])}"><VAR id="X" /></MATH>\n'
+            f'    </XDFAXIS>\n  </XDFTABLE>\n')
 
 
 def main():
-    out = [HEAD.format(title=SPEC["name"], desc=SPEC["note"].replace("&", "&amp;").replace("<", "&lt;"))]
+    out = [HEAD.format(title=esc(SPEC["name"]), desc=esc(SPEC["note"]))]
     uid = 0x4000
     for t in SPEC["tables"]:
         uid += 1
-        common = dict(uid=hex(uid), title=t["title"], addr=t["addr"], bits=t["bits"],
-                      eq=t["equation"], unit=t.get("unit", ""),
-                      mn=t.get("min", 0), mx=t.get("max", 0))
-        if t["kind"] == "scalar":
-            out.append(CONST.format(**common))
-        else:
-            out.append(TABLE.format(rows=t["rows"], cols=t["cols"], **common))
+        out.append(constant(hex(uid), t) if t["kind"] == "scalar" else table(hex(uid), t))
     out.append("</XDFFORMAT>\n")
     xml = "".join(out).encode("utf-8")
     dst = os.path.join(ROOT, "xdf", "MS45_4570LO00S_ZHP.xdf.gz")
     with gzip.open(dst, "wb") as f:
         f.write(xml)
-    print(f"wrote {dst} ({len(xml)} bytes XML)")
+    print(f"wrote {dst} ({len(xml)} bytes XML, {len(SPEC['tables'])} tables)")
 
 
 if __name__ == "__main__":
