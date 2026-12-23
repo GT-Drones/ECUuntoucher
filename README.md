@@ -32,7 +32,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 |---|:--:|:--:|:--:|:--:|:--:|
 | **MS42** `0110C6` | ✅ | ✅ | ✅ | ✅ | ❌ bench |
 | **MS43** `430069` | ✅ | ✅ | ✅ ³ | ✅ | ❌ inert ⁴ |
-| MS43X001 firmware | ✅ | 🟡 ¹ | ✅ boot | 🟡 | ❌ |
+| MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ |
 | MS41 | ✅ | 🟡 ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ❌ ⁵ | 🟡 ² | ❌ ⁵ |
 | M5.2 (M44) | ✅ | 🟡 ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
@@ -42,7 +42,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Older DMEs (M1.x/M3.x/MSS50) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ |
 
 **Notes**
-1. MS43X boot checksum + calibration offset verified on 5 release bins; the patch tables themselves are not checked table-by-table.
+1. Checked entry by entry on the 5 release bins: every axis table matches the ECU's own length bytes, and maps shared with stock `430069` read the same values. Two mistakes in the published definition are corrected. All three CRC16 match on all 5 bins. An edited file has not been run on an ECU. (`findings/13`)
 2. **Edit + save works, but no checksum is computed** — the page saves the file and warns; fix the checksum with another tool before flashing.
 3. Three CRC16 (boot `0x2D2D` / program `0x3030` / calibration `0x3936`) pinned and verified on 13 stock reads; ranges read from the file. The two 32-bit `_mon` additions (`0x6FDAE`, `0x72FFC`) are **preserved, not recomputed** — they only change if you edit monitoring parameters. (`findings/10`)
 4. Flash procedure is **decoded** (MS43 DS2 from `11MDS43.prg`, MS45 KWP2000 from `ms450ds0.prg`) but the writer stays disabled until field-encoding + checksum are **bench-verified** on a spare DME. No key, no RAM kernel.
@@ -89,7 +89,7 @@ M42 is already covered in the catalog (`BMW_175_318i_soft378`, `BMW_990_318i_sof
 - `xdf/` - 50 built-in map definitions (gzip) and `index.json`. Keep this folder beside `index.html`.
 - `dumps/` - built-in sample reads and `index.json`, loadable from the inspector's **Sample dumps** picker: the 16-file MS42 `0110C6` stock reference set (E36/Z3/E38/E39/E46, M52TUB20/24/25/28) and four Bosch M5.2 (M44) reads. Keep this folder beside `index.html`. It also holds one deliberately corrupted M5.2 read, kept for reference and not listed as loadable.
 - `tools/build_m52_xdf.py` - builds the three M5.2 definitions in `xdf/` from the reads in `dumps/`. Not part of the page.
-- `findings/` - the BMW DME reverse-engineering package behind the security and flash notes: `best2dis.py` (the BEST/2 disassembler), the seed/key and flash-job disassemblies, the job catalogues, `FINDINGS.md`, `05_MS45/` (the full MS45.0 PowerPC write-up), `08_MS42_MS43_flash_authoritative.md` (the DS2 flash procedures from the `MDSxx` programming SGBDs), `09_S54_flash/` (the MSS54 DS2 memory primitives), and `10_MS43_checksums.md` (the empirically pinned MS43 CRC16 start values and the `_mon` addition-checksum analysis, with verification scripts in `10_MS43_checksums_scripts/`), and `11_M52_checksums.md` (the M5.2 checksums, with `verify_m52.py`), and `11_M52_maps.md` (the M5.2 map directory and axis format). Reference material, not used by the page.
+- `findings/` - the BMW DME reverse-engineering package behind the security and flash notes: `best2dis.py` (the BEST/2 disassembler), the seed/key and flash-job disassemblies, the job catalogues, `FINDINGS.md`, `05_MS45/` (the full MS45.0 PowerPC write-up), `08_MS42_MS43_flash_authoritative.md` (the DS2 flash procedures from the `MDSxx` programming SGBDs), `09_S54_flash/` (the MSS54 DS2 memory primitives), and `10_MS43_checksums.md` (the empirically pinned MS43 CRC16 start values and the `_mon` addition-checksum analysis, with verification scripts in `10_MS43_checksums_scripts/`), and `11_M52_checksums.md` (the M5.2 checksums, with `verify_m52.py`), `11_M52_maps.md` (the M5.2 map directory and axis format), and `13_MS43X001_definition.md` (the MS43X001 definition check and checksum start value). Reference material, not used by the page.
 - `docs/` - build docs for the pogo-pin hardware: `ui/` (annotated UI walkthrough), `jig/` (SOIC-8 pin map), `wiring/` (programmer wiring + on-ECU usage), `models/` (3D-printable jig and clamshell STLs + parametric sources).
 - `firmware/eeprom_programmer/eeprom_programmer.ino` - companion MCU firmware (Arduino / RP2040) for the pogo-pin EEPROM programmer. Flash it to a Pico/Arduino; the page talks to it over Web Serial. Only needed if you use the EEPROM programmer.
 - `ecutool.py` / `ecutool_gui.py` - command-line and desktop versions. They share the page's checksum and binary-patch engine — same version-lock and original-byte safety checks — but have no map viewer.

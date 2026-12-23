@@ -681,13 +681,16 @@ const CS_BLOCKS = [
 // for them. The three start values were pinned empirically against 13 stock
 // 430069 bins and verified to reproduce the stored CRC of every block on all
 // 13 (Boot 0x2D2D "--", Program 0x3030 "00", Calibration 0x3936 "96").
+// The calibration start value is the last two characters of the software ID, so
+// it changes with the version: "69" for 430069, "01" (0x3130) for 43X001, which
+// reproduces the stored CRC on all 5 MS43X001 release bins (findings/13).
 const CS_MS43 = [
   { name: "Boot",        at: 0x3C24, init: 0x2D2D, fileRanges: true, mask: 0x7FFFF,
     note: "start 0x2D2D (\"--\"); verified on 13 stock 430069 bins, same value as MS42" },
   { name: "Program",     at: 0x6FDE0, init: 0x3030, fileRanges: true, mask: 0x7FFFF,
     note: "start 0x3030 (\"00\"); ranges read from the file, verified on 13 stock bins" },
-  { name: "Calibration", at: 0x73FE0, init: 0x3936, fileRanges: true, mask: 0x7FFFF,
-    note: "start 0x3936 (\"96\"); ranges read from the file, verified on 13 stock bins" }
+  { name: "Calibration", at: 0x73FE0, init: 0x3936, initFromId: 0x7000C, fileRanges: true, mask: 0x7FFFF,
+    note: "start value is the last two characters of the software ID (0x3936 for 430069, 0x3130 for 43X001); ranges read from the file, verified on 13 stock and 5 MS43X001 bins" }
 ];
 // Two 32-bit addition checksums over the system-monitoring (_mon) parameters,
 // at program 0x6FDAE and calibration 0x72FFC. They sum a scattered,
@@ -879,8 +882,12 @@ function csLayoutOk(d, blk) {
   const e = csEntry(d, blk.at);
   return e.ranges.length === blk.ranges.length && e.ranges.every((r, i) => r[0] === blk.ranges[i][0] && r[1] === blk.ranges[i][1]);
 }
+function csInit(d, blk) {
+  const at = blk.initFromId; if (!at) return blk.init;
+  return [d[at], d[at + 1]].every(x => x >= 0x30 && x <= 0x39) ? d[at] | d[at + 1] << 8 : blk.init;
+}
 function csCompute(d, blk) {
-  let c = blk.init;
+  let c = csInit(d, blk);
   if (blk.m52) {
     c = 0;
     for (const [a, b] of blk.ranges) for (let i = a; i <= b; i++) c = blk.sum ? c + d[i] : (c << 8 & 0xFFFF) ^ CRC_CCITT[c >> 8 ^ d[i]];
@@ -900,7 +907,7 @@ $("csVerify").onclick = () => {
   say(`Checksum check (${v.family}, software ${v.calVer}):`);
   for (const t of csLines(csStatus(dump))) say("  " + t);
   if (v.family === "MS43") {
-    say("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock bins; ranges are read from each block's own table.");
+    say("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock and 5 MS43X001 bins; ranges are read from each block's own table.");
     for (const a of CS_MS43_ADD)
       say(`  ${a.name}: stored ${h32(csAddStored(dump, a.at))} — 32-bit addition over the _mon parameters; this page preserves it and does not recompute it.`);
   }
@@ -961,7 +968,7 @@ function detectVersion(d) {
   if (calStart !== null) r.calVer = asciiAt(d, calStart + 8, 6);
   return r;
 }
-const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
+const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069", "43X001"] };
 function reportVersion(v) {
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
@@ -1266,10 +1273,43 @@ function compileMath(eq) {
     const f0 = f(0), f1 = f(1), f2 = f(2);
     if (![f0, f1, f2].every(Number.isFinite)) return null;
     const a = f1 - f0;
-    return { f, a, b: f0, linear: Math.abs(a) > 1e-12 && Math.abs((f2 - f1) - a) < 1e-9 * Math.max(1, Math.abs(a)) };
+    return { f, inv: v => (v - f0) / a, linear: Math.abs(a) > 1e-12 && Math.abs((f2 - f1) - a) < 1e-9 * Math.max(1, Math.abs(a)) };
   } catch (e) { return null; }
 }
-function mathOf(el) { const m = kid(el, "MATH"); return compileMath(m ? m.getAttribute("equation") : null); }
+// The cell's variable is usually X but may have another name (X000...). A VAR of type "link" stands for the value of another constant in the definition.
+function mathOf(el, d) {
+  const m = kid(el, "MATH"); let eq = m ? m.getAttribute("equation") : null;
+  if (eq !== null) for (const v of kids(m, "VAR")) {
+    const id = v.getAttribute("id") || "";
+    if (!/^[A-Za-z]\w*$/.test(id) || /^x$/i.test(id)) continue;
+    let to = "X";
+    if (v.getAttribute("type") === "link") {
+      const k = constValue(v.getAttribute("linkid"), d);
+      if (!Number.isFinite(k)) return null;
+      to = "(" + k + ")";
+    }
+    eq = eq.replace(new RegExp("\\b" + id + "\\b", "g"), to);
+  }
+  return compileMath(eq);
+}
+function linkedEl(id) { return (xdf && xdf.byId && xdf.byId[num(id)]) || null; }
+function constValue(id, d) {
+  const el = linkedEl(id), emb = el && el.nodeName === "XDFCONSTANT" ? embOf(el) : null; if (!emb) return NaN;
+  const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(el, d);
+  return m && sp.addr !== null && !sp.isFloat ? m.f(readRaw(d, sp.addr, sp.bits, sp.signed, sp.lsb)) : NaN;
+}
+// An axis with <embedinfo type="3"> takes its breakpoints, scaling included, from another table; any address on the axis itself carries no usable size or scaling.
+function linkedAxis(ax, count, d) {
+  const info = ax ? kid(ax, "embedinfo") : null;
+  if (!info || info.getAttribute("type") !== "3") return null;
+  const el = linkedEl(info.getAttribute("linkobjid")), z = el && el.nodeName === "XDFTABLE" ? kids(el, "XDFAXIS").find(a => a.getAttribute("id") === "z") : null;
+  const emb = z ? embOf(z) : null; if (!emb) return null;
+  const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(z, d);
+  if (!m || sp.addr === null || sp.isFloat || (sp.rows || 1) * (sp.cols || 1) !== count) return null;
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(m.f(readRaw(d, sp.addr + i * sp.bits / 8, sp.bits, sp.signed, sp.lsb)));
+  return out.every(Number.isFinite) ? out : null;
+}
 // Some definitions describe a partial dump that is a slice of a bigger flash image; map those addresses into the full file.
 function xl(a) {
   const sg = xdf && xdf.segOn ? xdf.seg : null;
@@ -1313,14 +1353,15 @@ function boschAxis(ax, count, d, base) {
   const out = []; let v = 256;
   for (let i = n - 1; i >= 0; i--) { if (!d[at + i]) return false; v -= d[at + i]; out.unshift(v); }
   if (v < 0) return false;
-  const m = mathOf(ax);
+  const m = mathOf(ax, d);
   return m ? out.map(m.f) : out;
 }
 function axisValues(ax, count, d, base, defLsb) {
   const live = boschAxis(ax, count, d, base); if (live) return live;
+  const linked = linkedAxis(ax, count, d); if (linked) return linked;
   const emb = ax ? kid(ax, "EMBEDDEDDATA") : null, out = [];
   if (emb && emb.getAttribute("mmedaddress")) {
-    const sp = elemSpec(emb, base, defLsb), m = mathOf(ax), step = (sp.stride ? sp.stride : sp.bits) / 8;   // bytes between elements; negative runs downwards
+    const sp = elemSpec(emb, base, defLsb), m = mathOf(ax, d), step = (sp.stride ? sp.stride : sp.bits) / 8;   // bytes between elements; negative runs downwards
     for (let i = 0; i < count; i++) {
       const raw = readRaw(d, sp.addr + i * step, sp.bits, sp.signed, sp.lsb);
       out.push(m ? m.f(raw) : raw);
@@ -1337,6 +1378,11 @@ function axisValues(ax, count, d, base, defLsb) {
   return out;
 }
 
+// "k/X" constants (a period stored for a frequency) can be converted both ways.
+function reciprocalOf(el) {
+  const m = kid(el, "MATH"), q = m ? /^\s*(\d+(?:\.\d+)?)\s*\/\s*X\s*$/i.exec(m.getAttribute("equation") || "") : null;
+  return q && +q[1] > 0 ? { f: x => +q[1] / x, inv: v => +q[1] / v, linear: false, reciprocal: true } : null;
+}
 function limitsOf(holder) {
   const mn = num(ktext(holder, "min")), mx = num(ktext(holder, "max"));
   return (Number.isFinite(mn) && Number.isFinite(mx) && !(mn === 0 && mx === 255)) ? { mn, mx } : null;   // 0..255 is the file's unset default
@@ -1345,16 +1391,23 @@ function buildModel(item, d) {
   const el = item.el, title = item.title;
   if (item.kind === "const") {
     const emb = embOf(el); if (!emb) return null;
-    const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(el);
+    const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(el, d) || reciprocalOf(el);
     if (sp.addr === null || sp.isFloat || !m) return null;
     return { title, lim: limitsOf(el), kind: "const", units: ktext(el, "units"), desc: ktext(el, "description"), dp: num(ktext(el, "decimalpl")),
-             sp, math: m, rows: 1, cols: 1, xs: [""], ys: [""], editable: m.linear };
+             sp, math: m, rows: 1, cols: 1, xs: [""], ys: [""], editable: m.linear || !!m.reciprocal };
+  }
+  if (item.kind === "flag") {
+    const emb = embOf(el), mask = num(ktext(el, "mask")); if (!emb || !(mask > 0)) return null;
+    const sp = elemSpec(emb, xdf.base, xdf.lsb);
+    if (sp.addr === null || sp.isFloat) return null;
+    return { title, lim: null, kind: "flag", mask, units: null, desc: ktext(el, "description"), dp: 0,
+             sp, math: null, rows: 1, cols: 1, xs: [""], ys: [""], editable: true };
   }
   const axes = {};
   for (const a of kids(el, "XDFAXIS")) axes[a.getAttribute("id")] = a;
   if (!axes.z) return null;
   const emb = embOf(axes.z); if (!emb) return null;
-  const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(axes.z);
+  const sp = elemSpec(emb, xdf.base, xdf.lsb), m = mathOf(axes.z, d);
   if (sp.addr === null || sp.isFloat || !m) return null;
   const xn = axes.x ? num(ktext(axes.x, "indexcount")) : NaN, yn = axes.y ? num(ktext(axes.y, "indexcount")) : NaN;
   const rows = sp.rows || yn || 1, cols = sp.cols || xn || 1;
@@ -1366,7 +1419,7 @@ function buildModel(item, d) {
            xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
 }
 function cellAddr(m, r, c) { return m.sp.addr + (m.colMajor ? c * m.rows + r : r * m.cols + c) * m.sp.bits / 8; }
-function cellValue(m, r, c) { const raw = readRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.signed, m.sp.lsb); return { raw, v: m.math.f(raw) }; }
+function cellValue(m, r, c) { const raw = readRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.signed, m.sp.lsb); return { raw, v: m.mask ? ((raw & m.mask) === m.mask ? 1 : 0) : m.math.f(raw) }; }
 function fmtCell(m, v) { const dp = Number.isFinite(m.dp) ? Math.max(0, Math.min(6, m.dp)) : 2; return Number.isFinite(v) ? v.toFixed(dp) : "n/a"; }
 
 function renderMap() {
@@ -1376,6 +1429,7 @@ function renderMap() {
         + `Address ${hx(lo)} - ${hx(hi)}, ${m.sp.bits}-bit ${m.sp.signed ? "signed" : "unsigned"}, ${m.rows} x ${m.cols}.`
         + (m.axesOk === false ? " <b>The axes are not where this definition expects them, so it does not match this file. Do not edit this map.</b>" : "")
         + (m.xUnits || m.yUnits ? `<br>${[m.xUnits && "Across: " + esc(m.xUnits), m.yUnits && "Down: " + esc(m.yUnits)].filter(Boolean).join(". ")}.` : "")
+        + (m.mask ? ` Switch: 1 = on, 0 = off (bit mask ${hx(m.mask)}; the other bits here are left alone).` : "")
         + (m.editable ? "" : " Read-only (the scaling isn't a straight line, so edits can't be converted back safely).") + "</p>";
   h += "<table><tr><th></th>" + m.xs.map(x => `<th>${esc(fmtAxis(x))}</th>`).join("") + "</tr>";
   for (let r = 0; r < m.rows; r++) {
@@ -1393,9 +1447,10 @@ function mapSetCell(r, c, text) {
   if (!m || !m.editable) return false;
   const v = parseFloat(text);
   if (!Number.isFinite(v)) { say("Not a number: " + text); renderMap(); return false; }
+  if (m.mask && v !== 0 && v !== 1) { say(`${m.title} is an on/off switch: enter 1 or 0.`); renderMap(); return false; }
   const lo = m.sp.signed ? -Math.pow(2, m.sp.bits - 1) : 0, hi = m.sp.signed ? Math.pow(2, m.sp.bits - 1) - 1 : Math.pow(2, m.sp.bits) - 1;
-  const want = Math.round((v - m.math.b) / m.math.a), raw = Math.min(hi, Math.max(lo, want));
-  const before = cellValue(m, r, c).v;
+  const now = cellValue(m, r, c), before = now.v;
+  const want = m.mask ? (v ? now.raw | m.mask : now.raw & ~m.mask) : Math.round(m.math.inv(v)), raw = Math.min(hi, Math.max(lo, want));
   if (m.lim && (v < m.lim.mn - 1e-9 || v > m.lim.mx + 1e-9)) say(`Warning: ${v} is outside this definition's limits for ${m.title} (${m.lim.mn} to ${m.lim.mx}). Applied anyway.`);
   writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, raw);
   say(`Edited ${m.title} [row ${r + 1}, col ${c + 1}]: ${fmtCell(m, before)} -> ${fmtCell(m, cellValue(m, r, c).v)}` + (raw !== want ? "  (clamped to the field's range)" : ""));
@@ -1463,7 +1518,7 @@ function xdfRefresh() {
     if (q && it.title.toLowerCase().indexOf(q) < 0) continue;
     hits.push(i);
   }
-  $("xdfList").innerHTML = hits.map(i => `<option value="${i}">${esc(xdf.items[i].title)}${xdf.items[i].kind === "const" ? " (constant)" : ""}</option>`).join("");
+  $("xdfList").innerHTML = hits.map(i => `<option value="${i}">${esc(xdf.items[i].title)}${({ const: " (constant)", flag: " (switch)" })[xdf.items[i].kind] || ""}</option>`).join("");
   status(hits.length >= 300 ? "Showing the first 300 matches; narrow the search." : `${hits.length} matches`);
 }
 // Old TunerPro "XDF 1.11" text definitions are rewritten as 1.50-style XML so one decoder handles everything.
@@ -1526,15 +1581,18 @@ function xdfParse(text, fileName) {
   const lsb = df ? df.getAttribute("lsbfirst") !== "0" : true;
   const catNames = {};
   if (hdr) for (const c of kids(hdr, "CATEGORY")) catNames[num(c.getAttribute("index"))] = c.getAttribute("name");
-  const items = [];
+  const items = [], byId = {}, KINDS = { XDFTABLE: "table", XDFCONSTANT: "const", XDFFLAG: "flag" };
   for (const el of kids(root)) {
-    if (el.nodeName !== "XDFTABLE" && el.nodeName !== "XDFCONSTANT") continue;
+    if (!KINDS[el.nodeName]) continue;
+    if (el.nodeName === "XDFFLAG" && !(kid(el, "EMBEDDEDDATA") || el).getAttribute("mmedaddress")) continue;   // a flag with no address is only a banner
+    const id = num(el.getAttribute("uniqueid"));
+    if (Number.isFinite(id) && !byId[id]) byId[id] = el;
     const cm = kid(el, "CATEGORYMEM");
-    items.push({ el, kind: el.nodeName === "XDFTABLE" ? "table" : "const", title: ktext(el, "title") || "(unnamed)", cat: cm ? num(cm.getAttribute("category")) - 1 : -1 });
+    items.push({ el, kind: KINDS[el.nodeName], title: ktext(el, "title") || "(unnamed)", cat: cm ? num(cm.getAttribute("category")) - 1 : -1 });
   }
   items.sort((p, q) => p.title.toLowerCase() < q.title.toLowerCase() ? -1 : p.title.toLowerCase() > q.title.toLowerCase() ? 1 : 0);
   if (legacy) for (const it of items) if (it.cat >= 0 && catNames[it.cat] === undefined) catNames[it.cat] = "Group " + (it.cat + 1);
-  return { base, lsb, catNames, items, fileName, title: hdr ? ktext(hdr, "deftitle") : "", legacy, checksums: checks, binSize };
+  return { base, lsb, catNames, items, byId, fileName, title: hdr ? ktext(hdr, "deftitle") : "", legacy, checksums: checks, binSize };
 }
 $("xdfLoad").onclick = async () => {
   const f = $("xdfFile").files[0];
@@ -1549,7 +1607,7 @@ function xdfActivate(parsed, label) {
   for (const it of xdf.items) counts[it.cat] = (counts[it.cat] || 0) + 1;
   const opts = Object.keys(counts).map(k => [k, xdf.catNames[k] || "Uncategorised"]).sort((p, q) => p[1].localeCompare(q[1]));
   $("xdfCat").innerHTML = `<option value="">All categories (${xdf.items.length})</option>` + opts.map(([k, n]) => `<option value="${k}">${esc(n)} (${counts[k]})</option>`).join("");
-  say(`Loaded ${label}: ${xdf.items.length} tables and constants, base offset ${hx(xdf.base)}${xdf.legacy ? " (older definition format)" : ""}.`);
+  say(`Loaded ${label}: ${xdf.items.length} tables, constants and switches, base offset ${hx(xdf.base)}${xdf.legacy ? " (older definition format)" : ""}.`);
   if (xdf.legacy && xdf.checksums.length) say(`  The definition lists ${xdf.checksums.length} checksum range(s); this page can display them but cannot calculate them.`);
   xdfRefresh();
   if (dump) { xdfWarn(label); xdf.warnedFor = dump; }

@@ -111,7 +111,7 @@ def detect_version(d):
     return r
 
 
-KNOWN_VERSIONS = {"MS42": ["0110C6"], "MS43": ["430069"]}
+KNOWN_VERSIONS = {"MS42": ["0110C6"], "MS43": ["430069", "43X001"]}
 
 
 def _crc_table():
@@ -142,14 +142,16 @@ CS_BLOCKS = [
 # map into the 512 KB image with & 0x7FFFF; boot and calibration ranges are
 # already direct file offsets (mask is a no-op). The three start values were
 # pinned empirically against 13 stock 430069 bins and verified to reproduce the
-# stored CRC of every block on all 13.
+# stored CRC of every block on all 13. The calibration start value is the last
+# two characters of the software ID, so it changes with the version: "69" for
+# 430069, "01" (0x3130) for 43X001, checked on all 5 MS43X001 release bins.
 CS_MS43 = [
     {"name": "Boot", "at": 0x3C24, "init": 0x2D2D, "file_ranges": True, "mask": 0x7FFFF,
      "note": "start 0x2D2D, verified on 13 stock 430069 bins"},
     {"name": "Program", "at": 0x6FDE0, "init": 0x3030, "file_ranges": True, "mask": 0x7FFFF,
      "note": "start 0x3030, ranges read from file, verified on 13 stock bins"},
-    {"name": "Calibration", "at": 0x73FE0, "init": 0x3936, "file_ranges": True, "mask": 0x7FFFF,
-     "note": "start 0x3936, ranges read from file, verified on 13 stock bins"},
+    {"name": "Calibration", "at": 0x73FE0, "init": 0x3936, "init_from_id": 0x7000C, "file_ranges": True, "mask": 0x7FFFF,
+     "note": "start value from the software ID, ranges read from file, verified on 13 stock and 5 MS43X001 bins"},
 ]
 # Two 32-bit addition checksums over the system-monitoring (_mon) parameters.
 # They sum a scattered, pointer-referenced parameter set (not a contiguous
@@ -337,6 +339,13 @@ def cs_layout_ok(d, blk):
     return [tuple(r) for r in ranges] == [tuple(r) for r in blk["ranges"]]
 
 
+def cs_init(d, blk):
+    at = blk.get("init_from_id")
+    if at and all(0x30 <= x <= 0x39 for x in d[at:at + 2]):
+        return d[at] | d[at + 1] << 8
+    return blk["init"]
+
+
 def cs_compute(d, blk):
     if blk.get("m52"):
         c = 0
@@ -344,7 +353,7 @@ def cs_compute(d, blk):
             for x in d[a:b + 1]:
                 c = c + x if blk.get("sum") else (c << 8 & 0xFFFF) ^ CRC_CCITT[c >> 8 ^ x]
         return c & 0xFFFF
-    c = blk["init"]
+    c = cs_init(d, blk)
     for a, b in cs_ranges(d, blk):
         for i in range(a, b + 1):
             c = (c >> 8) ^ CRC_TAB[(c ^ d[i]) & 0xFF]
@@ -411,7 +420,7 @@ def cmd_inspect(a):
           "WARNING: this software version has not been checked. Layouts and checksum tables may differ.")
     print_cs_status(d)
     if v["family"] == "MS43":
-        print("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock bins.")
+        print("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock and 5 MS43X001 bins.")
         for name, at in CS_MS43_ADD:
             print(f"  {name:28} stored 0x{cs_add_stored(d, at):08X}  (32-bit addition over _mon params; preserved, not recomputed)")
 

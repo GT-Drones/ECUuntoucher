@@ -591,7 +591,7 @@
     "name": "MS43X001_64kb",
     "binSize": 65536,
     "mask": "E46/E39 M54 (MS43X custom firmware)",
-    "app": "MS43X001 community custom firmware (GPL-3.0, ms4x-net/MS43X-Custom-Firmware), built on the 430069 base; 64 KB calibration definition",
+    "app": "MS43X001 community custom firmware (GPL-3.0, ms4x-net/MS43X-Custom-Firmware), built on the 430069 base; 64 KB calibration definition, corrected against the release bins (findings/13)",
     "base512": 458752,
     "version": "43X001",
     "checked": true
