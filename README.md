@@ -36,7 +36,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | MS41 | ✅ | ✅ ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ❌ ⁵ | 🟡 ² | ❌ ⁵ |
 | M5.2 (M44) | ✅ | 🟡 ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
-| MS45 (PowerPC) | 🟡 ⁷ | ❌ | ❌ | ❌ | ❌ inert ⁴ |
+| MS45 (PowerPC) | ✅ ⁷ | 🟡 ⁷ | ✅ ⁷ | ✅ | ❌ inert ⁴ |
 | M1.7 | ✅ | 🟡 ⁸ | ✅ ¹⁷ | ✅ | ❌ |
 | M43 BMS46 (E46) | ✅ | ✅ ¹⁵ | ✅ ¹⁶ | ✅ | ❌ |
 | M43 BMS43 (E36) | ✅ | ✅ ⁹ | ✅ ⁹ | ✅ | ❌ |
@@ -49,7 +49,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 4. Flash procedure is **decoded** (MS43 DS2 from `11MDS43.prg`, MS45 KWP2000 from `ms450ds0.prg`) but the writer stays disabled until field-encoding + checksum are **bench-verified** on a spare DME. No key, no RAM kernel.
 5. No S54 checksum ported on purpose (the CVN compensator); save warns and fixes nothing. Full erase/program would need an MSS54 programming SGBD, not yet available.
 6. Only ~7 (EU) / 5 (US) items converted. ~30 fuel/ignition/idle tables use a cumulative `bosch_subtract` axis encoding that isn't pinned yet, so they're left out. One trusted reference axis would unlock the rest.
-7. Carried as a **cal-scoped flash driver only** — no map definitions yet.
+7. PowerPC (MPC5xx) DME: calibration is a 116 KB partial, or the `0x40000` window of a 1 MB full read. Detected by software family (ten known), and the **two calibration checksums** are verified and corrected — CRC-32/MPEG-2 at `0x100` and the 64-bit MO3 code sum — confirmed on 34 real reads. The RSA signature (`0x174`) and the program/boot checksums are **not** recomputed (the signature needs BMW's private key; the program CRC needs the separate MPC image), so a corrected file only suits flash paths that don't verify the signature, such as the open MS45 flasher. One **own-authored** map definition is carried for the ZHP (`4570LO00S`) calibration (speed + RPM limiters, verified here); a full table set would mean redistributing the unlicensed MS4X A2L XDFs. (`findings/17`)
 8. One definition for each of 17 software versions (hardware 175, 520, 522, 950, 276, 277, 281, 357, 590), with every map in the ECU's own map directory. 32-50 items each are named, including the fuel and ignition maps; the other 97-143 are raw values under "Unidentified maps". The names come from public work on the `175` and are not confirmed on an engine. (`findings/14_M17.md`)
 9. Program `BE00` (BMW 1429760 and 1429695), 128 KB files: 185 maps, 140 of them named, plus 7 constants. Boot, program and calibration CRC16 match three reads from two different ECUs. Other BMS43 programs have no definition. A corrected file has not yet been run on an ECU. (`findings/16_BMS43.md`)
 10. Definitions load but byte order/scaling are untested (no real dumps); 72 tables with non-linear scaling are shown unsupported on purpose.
@@ -73,7 +73,7 @@ Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other ver
 | S54 (MSS54 / MSS54HP / CSL) | E46 M3, Z3 M, Z4 M, CSL | 2000-2008 |
 | M5.2 (Bosch Motronic) | E36 318is/ti, Z3 1.9 (M44 4-cyl) | 1996-2000 |
 
-(These are the families this tool carries map definitions for. MS45 (late M54 / early N52, PowerPC) is carried as a cal-scoped flash driver (no map definitions yet). Adjacent ECUs like MSV70 and the GS-series transmission units are not covered.)
+(These are the families this tool carries map definitions for. MS45 (late M54 / early N52, PowerPC) has calibration detection + checksums and one ZHP (4570LO00S) map definition; a full table set is not bundled (licensing). Adjacent ECUs like MSV70 and the GS-series transmission units are not covered.)
 
 Of this project's three cars: the **E46 328i runs MS42**, the **6-cyl E36 (M52) runs MS41** (MS43 only starts with the later M54 engine, which this car predates), and the **4-cyl E36** runs one of three separate, older DMEs depending on the engine and year — none of them Siemens MS4x:
 

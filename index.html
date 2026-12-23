@@ -1023,6 +1023,14 @@ function csAddStored(d, at) { return new DataView(d.buffer, d.byteOffset, d.byte
 const h16 = v => "0x" + v.toString(16).toUpperCase().padStart(4, "0");
 
 $("csVerify").onclick = () => {
+  if (dump && detectVersion(dump).family === "MS45") {
+    const s = ms45Status(dump);
+    say(`Checksum check (MS45, software ${s.family}, ${s.scope}):`);
+    say(`  Calibration CRC-32: stored ${h32(s.crcStored)}, calculated ${h32(s.crcCalc)}  ${s.crcOk ? "OK" : "MISMATCH"}.`);
+    say(`  MO3 code sum @ 0x${s.off.toString(16).toUpperCase()}: ${s.mo3Ok ? "OK" : "MISMATCH"}.` + (s.switchOff ? "  The ECU's own calibration check is switched OFF." : ""));
+    say("  The RSA signature (0x174) and the program/boot checksums are not checked here; see findings/17.");
+    return;
+  }
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const v = detectVersion(dump), blocks = csBlocksFor(dump);
   if (!blocks.length) { say("Unrecognised ECU family, so there is nothing this tool can check."); return; }
@@ -1036,6 +1044,21 @@ $("csVerify").onclick = () => {
 };
 
 $("csFix").onclick = () => {
+  if (dump && detectVersion(dump).family === "MS45") {
+    const fixed = dump.slice(), changes = ms45FixCal(fixed);
+    if (!changes.length) { say("Both MS45 calibration checksums are already correct. Saving an unchanged copy."); }
+    else { for (const c of changes) say("Corrected " + c + "."); }
+    const s = ms45Status(fixed);
+    if (!(s.crcOk && s.mo3Ok)) { say("Re-check failed after correction; nothing was saved."); return; }
+    say("Re-checked: calibration CRC-32 and MO3 both OK; nothing else was changed.");
+    say("The RSA signature at 0x174 is NOT recomputed and is now stale. This file only suits flash paths that do not verify the signature (the open MS45 flasher). Program/boot checksums live outside the calibration and are untouched. See findings/17.");
+    if (!preWriteCheck(dump, fixed)) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([fixed], { type: "application/octet-stream" }));
+    link.download = dumpName.replace(/\.[^.]*$/, "") + "_calfixed.bin"; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    return;
+  }
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
   const blk = csBlocksFor(dump).find(b => b.name === "Calibration" || b.cal);
@@ -1059,6 +1082,58 @@ $("csFix").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+// ---------- Siemens MS45 (PowerPC) calibration checksums ----------
+// The calibration region is a 116 KB (0x1D000) partial on its own, or the
+// 0x40000 window of a 1 MB full read. Two sums, verified on real reads; see
+// findings/17. Program/boot checksums and the RSA signature are out of scope.
+//   CRC-32/MPEG-2  poly 0x04C11DB7, init 0xFFFFFFFF, no reflection, xor-out 0,
+//                  over cal 0x200..0x1CFFF, stored big-endian at cal 0x100.
+//   MO3            64-bit sum of big-endian 32-bit words over cal 0x240..0x7C7,
+//                  seed 0x0123456789ABCDEF, stored (high,low BE) at a per-family
+//                  offset; byte 0x1D before it is 0xA5 when the ECU check is off.
+const MS45_CAL = 0x1D000;
+const MS45_MO3_OFFSET = { "4560BL00S": 0x587C, "4560BL30S": 0x589C, "4560BM00S": 0x5780, "4560BN00S": 0x57AC, "4560BO00S": 0x5820, "4570LL00S": 0x5A80, "4570LL30S": 0x5AA4, "4570LM00S": 0x5714, "4570LN00S": 0x5740, "4570LO00S": 0x57DC };
+const MS45_CRC_TAB = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i << 24; for (let k = 0; k < 8; k++) c = (c & 0x80000000) ? ((c << 1) ^ 0x04C11DB7) >>> 0 : (c << 1) >>> 0; t[i] = c >>> 0; }
+  return t;
+})();
+function ms45Crc32(d, from, to) { let c = 0xFFFFFFFF; for (let i = from; i < to; i++) c = (((c << 8) >>> 0) ^ MS45_CRC_TAB[((c >>> 24) ^ d[i]) & 0xFF]) >>> 0; return c >>> 0; }
+function ms45Base(d) { return d.length === MS45_CAL ? 0 : d.length === 0x100000 ? 0x40000 : null; }
+function ms45Family(d, base) { const head = asciiAt(d, base, 0x60); for (const f in MS45_MO3_OFFSET) if (head.includes(f)) return f; return null; }
+function ms45Layout(d) { const b = ms45Base(d); if (b === null) return null; const f = ms45Family(d, b); return f ? { base: b, family: f } : null; }
+function ms45Mo3(d, base) {                         // 64-bit sum, kept as [high32, low32]
+  let hi = 0x01234567, lo = 0x89ABCDEF;
+  for (let a = base + 0x240; a < base + 0x7C8; a += 4) {
+    const w = (d[a] << 24 | d[a + 1] << 16 | d[a + 2] << 8 | d[a + 3]) >>> 0;
+    lo = lo + w; hi = (hi + Math.floor(lo / 0x100000000)) >>> 0; lo = lo >>> 0;
+  }
+  return [hi >>> 0, lo >>> 0];
+}
+function ms45Status(d) {
+  const l = ms45Layout(d); if (!l) return null;
+  const { base, family } = l;
+  const crcStored = (d[base + 0x100] << 24 | d[base + 0x101] << 16 | d[base + 0x102] << 8 | d[base + 0x103]) >>> 0;
+  const crcCalc = ms45Crc32(d, base + 0x200, base + 0x1D000);
+  const off = MS45_MO3_OFFSET[family];
+  const [hi, lo] = ms45Mo3(d, base);
+  const sHi = (d[base + off] << 24 | d[base + off + 1] << 16 | d[base + off + 2] << 8 | d[base + off + 3]) >>> 0;
+  const sLo = (d[base + off + 4] << 24 | d[base + off + 5] << 16 | d[base + off + 6] << 8 | d[base + off + 7]) >>> 0;
+  return { base, family, scope: base ? "1 MB full read" : "116 KB calibration read", off,
+           crcStored, crcCalc, crcOk: crcStored === crcCalc, mo3Ok: hi === sHi && lo === sLo,
+           mo3: [hi, lo], switchOff: d[base + off - 0x1D] === 0xA5 };
+}
+// Writes MO3 first (it sits inside the CRC range), then the CRC. Returns the change list.
+function ms45FixCal(d) {
+  const s = ms45Status(d); if (!s) return null;
+  const { base, off } = s, changes = [];
+  const [hi, lo] = ms45Mo3(d, base);
+  const put32 = (a, v) => { d[a] = v >>> 24 & 0xFF; d[a + 1] = v >>> 16 & 0xFF; d[a + 2] = v >>> 8 & 0xFF; d[a + 3] = v & 0xFF; };
+  if (!s.mo3Ok) { put32(base + off, hi); put32(base + off + 4, lo); changes.push(`MO3 code sum @ 0x${off.toString(16).toUpperCase()}`); }
+  const crc = ms45Crc32(d, base + 0x200, base + 0x1D000);
+  if (crc !== s.crcStored) { put32(base + 0x100, crc); changes.push(`calibration CRC-32 ${h32(s.crcStored)} -> ${h32(crc)}`); }
+  return changes;
+}
 // ---------- Software version detection ----------
 function asciiAt(d, a, n) { let t = ""; for (let i = a; i < a + n && i < d.length; i++) t += d[i] >= 32 && d[i] < 127 ? String.fromCharCode(d[i]) : ""; return t; }
 function findM52(d) {
@@ -1093,6 +1168,8 @@ function detectVersion(d) {
     if (!b43.swapped) { r.ident = asciiAt(d, 0x1A024, 7); r.bosch = asciiAt(d, 0x4974, 10); }
     return r;
   }
+  const ms45 = ms45Layout(d);
+  if (ms45) { r.family = "MS45"; r.ms45 = ms45; r.calVer = ms45.family; return r; }
   if (m17Doubled(d)) { r.doubled = true; return r; }
   if (d.length === 0x8000) { r.calOnly = true; r.calVer = asciiAt(d, 8, 6); return r; }
   if (d.length !== 0x80000) return r;
@@ -1110,6 +1187,17 @@ function reportVersion(v, d) {
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
     say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. Its DS2 flash is decoded (findings/03) but kept inert, so it will not write these images. Note: M5.2.1 units flash over K-line only if the program sits in in-system flash — an OTP chip (no window) needs a bench chip-swap.");
+    return;
+  }
+  if (v.family === "MS45") {
+    const s = ms45Status(d);
+    say(`Siemens MS45 (BMW M54/N52, PowerPC).  Software family: ${s.family}    (${s.scope})`);
+    say(`  Calibration CRC-32: stored ${h32(s.crcStored)}, calculated ${h32(s.crcCalc)}  ${s.crcOk ? "OK" : "MISMATCH"}.`);
+    say(`  MO3 code sum @ 0x${s.off.toString(16).toUpperCase()}: ${s.mo3Ok ? "OK" : "MISMATCH"}.` + (s.switchOff ? "  The ECU's own calibration check is switched OFF in this file." : ""));
+    say("'Verify checksums' and 'Fix calibration checksum' correct these two sums on a 116 KB calibration read or a 1 MB full read. The RSA signature (0x174) and the program/boot checksums are NOT recomputed: a corrected file only suits flash paths that don't verify the signature (the open MS45 flasher). See findings/17.");
+    const e = catalog.find(c => c.ms45 === s.family);
+    say(e ? `Software ${s.family}: press "Find best match" in the map viewer to select its definition (${e.name}).`
+          : `No built-in map definition for software ${s.family}. The built-in MS45 one is for 4570LO00S (ZHP); don't use it on another family.`);
     return;
   }
   if (v.family === "MS41") {
@@ -1401,6 +1489,13 @@ function preWriteCheck(orig, out) {
     const monHit = changedRanges(orig, out).some(([a, b]) => CS_MS43_ADD.some(x => a <= x.at + 3 && b >= x.at));
     warn.push("the two 32-bit _mon addition checksums are preserved as stored, not recomputed here" + (monHit ? "; your edits touch their stored bytes, so correct them with a bench-verified tool" : "; if you changed any monitoring (_mon) parameter, correct them with a bench-verified tool"));
     warn.push("the MS43 flash path in this build is still inert and must be bench-verified on a spare DME before it is armed");
+  } else if (v.family === "MS45") {
+    const s = ms45Status(out);
+    if (!s.crcOk) stop.push(`the calibration CRC-32 is wrong (stored ${h32(s.crcStored)}, should be ${h32(s.crcCalc)}). Use "Fix calibration checksum"`);
+    if (!s.mo3Ok) stop.push('the MO3 code sum is wrong. Use "Fix calibration checksum"');
+    warn.push("the RSA signature at calibration 0x174 is not recomputed here (it needs BMW's private key) and is now stale; this file only suits flash paths that do not verify it, such as the open MS45 flasher");
+    warn.push("program and boot checksums live outside the calibration and were not touched; if you changed program or boot code this file is not complete");
+    warn.push("the MS45 calibration checksums match real reads, but a file corrected here has not been run on an ECU");
   } else if (v.calOnly) {
     warn.push("this is a 32 KB calibration-only file, so no checksum could be checked or corrected here; make sure your flashing tool corrects it");
   } else {
@@ -1669,6 +1764,7 @@ function xdfWarn(fileName) {
   const v = detectVersion(dump);
   if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS43 definitions describe the calibration region only
   if (xdf.ms41) xdf.base = ms41Base(dump);
+  if (xdf.ms45) xdf.base = ms45Base(dump) || 0;
   if (xdf.bms46) xdf.base = bms46Base(dump);
   if (xdf.seg) xdf.segOn = !!xdf.fullSize && dump.length === xdf.fullSize;
   if (xdf.seg) {
@@ -1687,6 +1783,13 @@ function xdfWarn(fileName) {
     else {
       say(`MS41 definition applied at base ${hx(xdf.base)} (the calibration in this file).`);
       if (sw !== xdf.ms41) say(`Warning: this definition is for MS41 software ${xdf.ms41}, but the file's calibration is software ${sw}. Addresses differ between versions, so don't edit with it.`);
+    }
+  } else if (xdf.ms45) {
+    const l = ms45Layout(dump);
+    if (!l) say("Warning: this definition is for a Siemens MS45 file (116 KB calibration or 1 MB full read), and this file isn't one. Don't trust the values shown.");
+    else {
+      say(`MS45 definition applied at base ${hx(xdf.base)} (the calibration region of this file).`);
+      if (l.family !== xdf.ms45) say(`Warning: this definition is for MS45 software ${xdf.ms45}, but the file's family is ${l.family}. Addresses differ between families, so don't edit with it.`);
     }
   } else if (xdf.bms46) {
     const l = bms46Layout(dump);
@@ -1875,6 +1978,7 @@ async function catFetch(e) {
   p.binSize = e.binSize || p.binSize; p.mask = e.mask; p.app = e.app; p.checked = !!e.checked;
   if (e.base512 != null) p.base512 = e.base512;
   if (e.ms41) p.ms41 = e.ms41;
+  if (e.ms45) p.ms45 = e.ms45;
   if (e.m17) p.m17 = e.m17;
   if (e.bms46) p.bms46 = e.bms46;
   if (e.bms43) p.bms43 = e.bms43;
@@ -1892,7 +1996,7 @@ async function catInit() {
     catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
     sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
     const nChk = catalog.filter(e => e.checked).length;
-    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the M1.7, MS41, BMS43 and BMS46 ones, the MS43 430069 one and the S54 ones whose hardware matches a published dump, among others); the older-DME ones are as supplied and untested here.`;
+    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the M1.7, MS41, MS45, BMS43 and BMS46 ones, the MS43 430069 one and the S54 ones whose hardware matches a published dump, among others); the older-DME ones are as supplied and untested here.`;
   } catch (err) {
     sel.innerHTML = '<option value="">(not available)</option>';
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
@@ -1908,7 +2012,8 @@ $("xdfFind").onclick = async () => {
   if ((b46 && b46.swapped) || (b43 && b43.swapped)) { say("Every pair of bytes in this file is swapped. Use 'Save byte-swapped copy' and inspect that."); return; }
   const m17 = m17Ident(dump), sw17 = m17 && catalog.some(e => e.m17 === m17.sw) ? m17.sw : null;
   if (m17 && sw17 === null) say(`No built-in definition was made from software ${m17.sw}; trying the others.`);
-  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : sw17 !== null ? catalog.filter(e => e.m17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
+  const ms45 = ms45Layout(dump);
+  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : sw17 !== null ? catalog.filter(e => e.m17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
@@ -1917,6 +2022,7 @@ $("xdfFind").onclick = async () => {
       const p = await catFetch(e);
       if (p.base512 != null) p.base = dump.length === 0x80000 ? p.base512 : 0;
       if (p.ms41) p.base = ms41Base(dump);
+      if (p.ms45) p.base = ms45Base(dump) || 0;
       if (p.bms46) p.base = bms46Base(dump);
       if (p.seg) p.segOn = dump.length === p.fullSize;
       xdf = p; work = dump;
