@@ -71,10 +71,10 @@ reprogrammed/updated **13 times** using the MODIC." BMW MODIC P11.0 lists DME
 1. Identify the memory chip. **No window = OTP** → bench **chip swap** only; the
    decoded DS2 write cannot help.
 2. **Flash-equipped** M5.2.1 units → the decoded DS2/K-line path applies. It is
-   still kept **inert** in the writer: our telegram field-encoding and the M5.2
-   checksum are **not bench-verified**, exactly as for MS43.
-3. M5.2 has **no checksum engine** in this tool. Correct it with a dedicated
-   Motronic checksum tool before flashing.
+   still kept **inert** in the writer: our telegram field-encoding is **not
+   bench-verified**, exactly as for MS43.
+3. The tool now corrects the M5.2 checksums (`findings/11_M52_checksums.md`).
+   They match four stock reads, but no corrected file has been flashed yet.
 
 Sources: `FLASH053.PRG` decode (this folder); BMW ST406 "Coding & Programming"
 training (EPROM window / UV-erase); third-party tuning-tool coverage tables
