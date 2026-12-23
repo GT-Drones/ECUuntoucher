@@ -144,7 +144,7 @@ def m17_ident(d):
 # calibration end. See findings/18.
 M3_TYPES = {"0261200400": "M3.1", "0261200402": "M3.1", "0261200403": "M3.1", "0261200405": "M3.1", "0261200404": "M3.3",
             "0261203484": "M3.3", "0261200412": "M3.3", "0261203075": "M3.3", "0261200413": "M3.3.1", "0261203506": "M3.3.1"}
-M3_TABLES = {0x8000: ((0x7DD6, 8), (0x7DF6, 8), (0x7E20, 8)), 0x10000: ((0xFE04, 8), (0xFE14, 8), (0xFDAE, 20))}
+M3_TABLES = {0x8000: ((0x7DD6, 8), (0x7DF6, 8), (0x7E20, 8)), 0x10000: ((0xFE04, 8), (0xFE14, 8), (0xFDAE, 20), (0xFE20, 8))}
 
 
 def m3_ident(d):
@@ -168,7 +168,30 @@ def m3_ident(d):
         if not m:
             return None
         hw, sw, bmw = (x.decode() if x else None for x in m.groups())
-    return {"hw": hw, "sw": sw, "bmw": bmw, "table": t, "base": base, "type": M3_TYPES.get(hw, "M3.x")}
+    return {"hw": hw, "sw": sw, "bmw": bmw, "table": t, "base": base, "type": M3_TYPES.get(hw, "M3.x"),
+            "upper": len(d) == 0x10000 and at == 0xFE20}             # laid out like a 32 KB one; the lower half has no checksum of its own
+
+
+# Early Bosch Motronic (4, 8 or 16 KB chips). No checksum: the 8 and 16 KB chips hold the whole program, and no
+# routine in it adds up the chip. The last two bytes are a number that edits leave alone. See findings/18.
+M10_LIST = {0x1000: (0x1E0, 0x1280), 0x2000: (0x11E0, 0x1280), 0x4000: (0x2210, 0x2300)}     # size -> list of maps, its first entry
+M10_CHIPS = {"4K-008C": ("0261200059", "E28/E24/E23 M30"), "4K-006C": ("0261200061", "E28 535i M30B34"),
+             "4K-008F": ("0261200073", "E30 325i M20B25"), "8K-00F6": ("0261200073", "E30 325i M20B25"),
+             "8K-010F": ("0261200081", "E30 325i M20B25"), "16K-00C2": ("0261200071", "E30 M3 S14"),
+             "4K-0092": ("0261200027", "E30 M20"), "8K-0092": ("0261200013", "E23 745i M106")}
+
+
+def m10_ident(d):
+    """Chip number and part of an early Motronic chip read, or None if this isn't one. list: does it hold a list of its maps?"""
+    if len(d) not in M10_LIST:
+        return None
+    at, first = M10_LIST[len(d)]
+    listed = d[at] << 8 | d[at + 1] == first
+    if not listed and bytes(d[:12]) != bytes.fromhex("7100f820bef823aef8435ef8"):
+        return None
+    key = f"{len(d) // 1024}K-{d[-2]:02X}{d[-1]:02X}"
+    hw, car = M10_CHIPS.get(key, (None, None))
+    return {"key": key, "hw": hw, "car": car, "list": listed}
 
 
 # Siemens MS40 (80C196, 64 KB). See findings/18.
@@ -320,6 +343,10 @@ def detect_version(d):
     m3 = m3_ident(d)
     if m3:
         r.update(family="M3.x", cal_ver=m3["sw"], ident=m3["hw"], m3=m3)
+        return r
+    m10 = m10_ident(d)
+    if m10:
+        r.update(family="M1.0", cal_ver=m10["key"], ident=m10["hw"], m10=m10)
         return r
     ms40 = ms40_ident(d)
     if ms40:
@@ -589,7 +616,7 @@ def cs_m3_blocks(d):
     start, end, be = m["table"][0], m["table"][4], m["hw"] == "0261203484"
     blk = lambda name, at, a, b, **k: {"name": name, "at": at, "m52": True, "sum": True, "init": 0, "layout_ok": True,
                                        "ranges": [(a, b)], "note": "byte sum", **k}
-    prog = ([blk("Program", 0x7FFC, 0, start - 1)] if len(d) == 0x8000 else
+    prog = ([blk("Program", 0x7FFC, 0, start - 1)] if len(d) == 0x8000 else [blk("Program", 0xFFFC, 0x8000, start - 1)] if m["upper"] else
             [blk("Program", 0xFFFC, 0x4000, start - 1, be=be), blk("Program 2", 0xFFFA, 0x2080, 0x3FFF, be=be)])
     out = [blk("Calibration", end - 2, start, end - 3, be=True, cal=True)] + prog
     if m["type"] == "M3.x" and any(cs_compute(d, b) != cs_stored(d, b) for b in prog):
@@ -848,6 +875,11 @@ def cmd_inspect(a):
         print(f"Bosch Motronic {m['type']}  Bosch no. {m['hw']}  software {m['sw']}" + (f"  BMW no. {m['bmw']}" if m["bmw"] else ""))
         print_cs_status(d)
         return
+    if v["family"] == "M1.0":
+        m = v["m10"]
+        print("Early Bosch Motronic  " + (f"Bosch no. {m['hw']}  {m['car']}" if m["hw"] else "part number not known to this tool") + f"  chip number {m['key'][-4:]}")
+        print("  This chip holds no checksum, so there is nothing to verify or correct after an edit.")
+        return
     if v["family"] == "MS40":
         m = v["ms40"]
         print(f"Siemens {m['type']} (BMW M50TU)  calibration {m['cal']}  BMW no. {m['bmw']}")
@@ -974,6 +1006,8 @@ def cmd_checksum(a):
     v = detect_version(bytes(d))
     if v["family"] == "MS45":
         return ms45_checksum(a, d)
+    if v["family"] == "M1.0":
+        sys.exit("This early Motronic chip holds no checksum, so there is nothing to correct.")
     if not cs_blocks_for(bytes(d)):
         sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB), "
                  "M5.2 (128 KB or 16 KB), BMS43 (128 KB), BMS46 (256 KB or 32 KB), both with bytes not swapped, "

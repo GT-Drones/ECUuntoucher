@@ -6,7 +6,9 @@ One definition is written per software number, and xdf/index.json is updated. Th
 repository; findings/18_older_DMEs.md lists the ones used. Every map address, size and axis comes from the
 list of maps the ECU holds itself. Names come from the older definitions already in xdf/, each made for one
 software version. They are carried to another version only where the same run of maps, with the same axes,
-stands in both lists. Everything else is listed as an unidentified map with raw values.
+stands in both lists, or where one map there has the same axes and nearly the same values. The S38 has no older
+definition; its main maps are named by comparison with the M1.3. Everything else is listed as an unidentified
+map with raw values.
 The 4-cylinder M1.7 units have their own script, build_m17_xdf.py.
 """
 import difflib
@@ -149,11 +151,22 @@ N404 = {3: CURVE, 16: raw("Injection Time Correction", FUELC), 28: fuel("Idle"),
         57: ign("Full Load"), 62: ign("Part Load"), 67: DWELL}
 N075 = {0: CURVE, 24: fuel("Idle"), 25: fuel("Full Load"), 26: fuel("Part Load"), 50: ign("Idle"), 52: ign("Full Load"), 57: ign("Part Load"), 62: DWELL,
         85: ("Idle Speed 1", IDLEC, SPEED, IDLE), 87: ("Idle Speed 2", IDLEC, SPEED, IDLE)}
+# The S38 (one read, no older definition). Its list has the same groups in the same order as the M1.3 list: full load
+# fuel by engine speed, part load fuel in low and high load tables, dwell, full load ignition, part load ignition.
+NS38 = {1: CURVE, 118: DWELL}
+NS38.update({i: fuel(f"Full Load - Set {n}", SETS) for n, i in enumerate((28, 58, 74), 1)})
+NS38.update({i: fuel(f"Part Load - High Load - Set {n}", SETS) for n, i in enumerate((79, 83, 86), 1)})
+NS38.update({i: fuel(f"Part Load - Low Load - Set {n}", SETS) for n, i in enumerate((80, 81, 82, 84, 85, 87, 88), 1)})
+NS38.update({i: ign(f"Full Load - Set {n}", SETS) for n, i in enumerate((111, 122, 128, 135, 136), 1)})
+NS38.update({i: ign(f"Part Load - High Load - Set {n}", SETS) for n, i in enumerate((137, 139, 144, 147, 149), 1)})
+NS38.update({i: ign(f"Part Load - Low Load - Set {n}", SETS) for n, i in enumerate((138, 140, 141, 142, 143, 145, 146, 148, 150, 151), 1)})
+S38 = "1267356163"
 
 ANCHORS = {"1267355705": ("BMW_M20B25_ecu173_sw705", N705), "1267356334": ("BMW_DME_179", N179), "1267355367": ("BMW87_E30_153dme", N153),
            "1267356566": ("BMW_850i_ecu352_soft566", N352), "1267356101": ("750iL_156", N156), "1267357965": ("BMW_506_CHIP_965__public", N965),
            "1267357951": ("BMW_dme405_soft951", N951), "1267358599": ("BMW_ecu402_soft599", N599), "1267357689": ("BMW_dme_404", N404),
            "1267357081": ("E36_EuroM3_dme075", N075),
+           S38: (None, NS38),                                   # named in this project
            "1267356378": ("M1.7_0261200175_1267356378", None)}      # names come from build_m17_xdf.py
 
 # hardware -> (DME type, car, software whose names apply, axis inputs)
@@ -165,6 +178,7 @@ HARDWARE = {"0261200150": ("M1.1", "M30 6-cyl", "1267356334", A1OLD), "026120015
             "0261200173": ("M1.3", "E30/E34 M20B25", "1267355705", A1), "0261200380": ("M1.3", "M20B25", "1267355705", A1),
             "0261200381": ("M1.3", "M20 6-cyl", "1267355705", A1), "0261200178": ("M1.3", "M30 6-cyl", "1267356334", A1),
             "0261200179": ("M1.3", "M30B35", "1267356334", A1), "0261200157": ("M1.3", "E30/E36 M40 4-cyl", "1267356378", A1),
+            "0261200350": ("M1.x", "E34 M5 S38B36", S38, A1OLD),
             "0261200400": ("M3.1", "M50 6-cyl", "1267357951", M31A), "0261200402": ("M3.1", "E34 M50 6-cyl", "1267358599", M31B),
             "0261200403": ("M3.1", "E36 M50 6-cyl", "1267357951", M31A), "0261200405": ("M3.1", "M50 6-cyl", "1267357951", M31A),
             "0261200404": ("M3.3", "M60 V8", "1267357689", M33), "0261203484": ("M3.3", "M60 V8", "1267357689", M33),
@@ -302,8 +316,71 @@ def carry(names, mine, theirs):
     return out
 
 
-def build(d, hw, sw, r, names, same, good):
-    kind, car, anchor, axes = HARDWARE[hw]
+def cells(r, at):
+    """The bytes of the map at `at`."""
+    rows, cols, val = r.shape[at]
+    return r.d[val:val + len(cols[2]) * (len(rows[2]) if rows else 1)]
+
+
+def carry_values(names, mine, theirs, r, ar):
+    """Move {place: name} to the one map with the same axes whose bytes are mostly equal, if there is just one."""
+    out = {}
+    for i, name in names.items():
+        if ar.maps[i] not in ar.shape or len(set(cells(ar, ar.maps[i]))) < 4 or len(cells(ar, ar.maps[i])) < 8:
+            continue
+        a, found = cells(ar, ar.maps[i]), {}
+        for j, sig in enumerate(mine):
+            if sig == theirs[i]:
+                found.setdefault(r.maps[j], (sum(x == y for x, y in zip(a, cells(r, r.maps[j]))) / len(a), j))
+        best = sorted(found.values(), reverse=True)
+        if best and best[0][0] >= 0.6 and (len(best) < 2 or best[1][0] < best[0][0] - 0.3):
+            out[best[0][1]] = name
+    return out
+
+
+def core(title):
+    """The name without its number and remarks in brackets."""
+    return re.sub(r"( - Set| - Variant)? \d$|\(.*?\)", "", title).strip()
+
+
+def all_names(sw, hw, r, found):
+    """{place: (title, category, scale, description)}. The DME's own older definition comes first; the others add maps it lacks."""
+    own, axes = HARDWARE[hw][2], lambda h: HARDWARE.get(h, HARDWARE["0261200157"])[3]
+    mine, out, more = r.sigs(axes(hw)), {}, {}
+    for anchor in sorted(ANCHORS, key=lambda a: a != own):
+        ad, ahw, ar, _ = found[anchor]
+        if hasattr(ar, "cal") != hasattr(r, "cal") or anchor == S38 != sw:       # M1.x and M3.x lists have nothing in common
+            continue
+        names, theirs = ANCHORS[anchor][1] or m17_names(ad, ar.maps), ar.sigs(axes(ahw))
+        by_list, by_value = carry(names, mine, theirs), {} if anchor == sw else carry_values(names, mine, theirs, r, ar)
+        src = f"Name from the {ANCHORS[anchor][0]} definition"
+        for how, got in ((", matched to this software by its place in the ECU's map list and its axes.", by_list),
+                         (", matched to this software by its axes and its values.", by_value)):
+            for i, (title, cat, scale, desc) in got.items():
+                if sw == S38 != anchor and cat != IGNC:          # its idle maps hold quite different values, and the M5 had no automatic
+                    continue
+                text = desc + " " + ("Named in this project by comparing the ECU's map list, axes and values with the M1.3; no older definition exists."
+                                     if anchor == S38 else src + ("." if anchor == sw else how))
+                if anchor == own and got is by_list:
+                    out[r.maps[i]] = title, cat, scale, text.strip()
+                elif got is by_value or "Part Load" not in title:       # these sets differ too much between DMEs to go by place alone
+                    if cat == IDLEC:
+                        title, text = "Idle Speed", IDLE + " Which gearbox and A/C state it is for is not known. " + src + how
+                    more.setdefault(r.maps[i], []).append((core(title), cat, RAW if scale == MS else scale, text.strip()))
+    titles = {n[0] for n in out.values()}
+    for at in sorted(more, key=r.maps.index):
+        if at in out or len({n[0] for n in more[at]}) > 1:             # known already, or the definitions disagree
+            continue
+        title, *rest = more[at][0]
+        n = next(n for n in range(1, 99) if (f"{title} {n}" if n > 1 else title) not in titles and (n > 1 or f"{title} 1" not in titles))
+        title = f"{title} {n}" if n > 1 else title
+        titles.add(title)
+        out[at] = (title, *rest)
+    return out
+
+
+def build(d, hw, sw, r, names, good):
+    kind, car, _, axes = HARDWARE[hw]
     m3 = kind.startswith("M3")
     items, cats, titles, named = [], {}, set(), 0
 
@@ -348,23 +425,18 @@ def build(d, hw, sw, r, names, same, good):
                   labels("x", "Sensor reading, added to the section start", range(32)))
     extra = len(items)
 
-    by_map = {}
-    for place in sorted(names):
-        by_map.setdefault(r.maps[place], names[place])
-    order = sorted(r.shape, key=lambda a: (a not in by_map, r.maps.index(a)))
+    order = sorted(r.shape, key=lambda a: (a not in names, r.maps.index(a)))
     for at in order:
         rows, cols, val = r.shape[at]
         look = lambda a: axes.get(a[0], (f"Input 0x{a[0]:02X}", "raw", "x", 0))
         n_rows, n_cols, x_axis = len(rows[2]) if rows else 1, len(cols[2]), look(cols)
-        if at in by_map:
-            title, cat, scale, desc = by_map[at]
+        if at in names:
+            title, cat, scale, desc = names[at]
             named += 1
             if scale == IGN:
                 scale = ign_scale(kind, sw)
             elif scale == "temp":
                 scale, x_axis = TEMP3 if m3 else TEMP1, SENSOR
-            src = f"Name from the {ANCHORS[anchor][0]} definition" + (". " if same else ", matched to this software by its place in the ECU's map list and its axes. ")
-            desc = f"{desc} {src}".strip()
         else:
             what = " x ".join(look(a)[0].lower() for a in (rows, cols) if a)
             title, cat, scale = f"Map {r.maps.index(at):03d}: {what} ({n_rows}x{n_cols})", OTHER, RAW
@@ -372,7 +444,7 @@ def build(d, hw, sw, r, names, same, good):
         table(title, desc, cat, embedded(val, 8, n_rows, n_cols), scale, bosch("x", cols, x_axis), bosch("y", rows, look(rows)) if rows else "")
 
     name = f"{kind}_{hw}_{sw}"
-    edited = "" if good else ". Made from a read whose checksum is wrong, so that file was edited or misread; the map addresses line up"
+    edited = ". Its checksum rule is not confirmed, because only one read of this unit is known" if sw == S38 else "" if good else ". Made from a read whose checksum is wrong, so that file was edited or misread; the map addresses line up"
     head = (f'<XDFHEADER><flags>0x1</flags><fileversion>1.0</fileversion><deftitle>BMW Bosch Motronic {kind} {hw} software {sw}</deftitle>'
             "<description>Map addresses and axes read from the ECU's own list of maps. Bosch axes are stored as differences, which plain XDF "
             "cannot express: the page reads them live from BOSCHAXIS, and the labels hold the breakpoints of the read used for other "
@@ -384,7 +456,7 @@ def build(d, hw, sw, r, names, same, good):
     with open(os.path.join(ROOT, "xdf", name + ".xdf.gz"), "wb") as f:
         f.write(gzip.compress(text.encode("utf-8"), 9, mtime=0))
     rest = len(items) - named - extra
-    print(f"{name}: {len(items)} items, {extra} constants and sensor curves, {named} of {len(set(names.values()))} names, {rest} unidentified{'' if good else ' (WRONG CHECKSUM)'}"
+    print(f"{name}: {len(items)} items, {extra} constants and sensor curves, {named} names, {rest} unidentified{'' if good else ' (WRONG CHECKSUM)'}"
           + (f", {len(r.skipped)} left out: " + ", ".join(hex(a) for a in r.skipped) if r.skipped else ""))
     main_maps = "including the fuel and ignition maps, " if any("Ignition - Part Load" in t for t in titles) else ""
     return {"file": name + ".xdf.gz", "name": name, "binSize": len(d), "mask": f"{car} ({kind}, {hw})",
@@ -400,22 +472,18 @@ def main(paths):
         m = v.get("m17") or v.get("m3")
         if not m or m["hw"] not in HARDWARE and m["sw"] not in ANCHORS:
             sys.exit(f"{p}: not a read this script knows")
-        if not all(blk["layout_ok"] for blk, *_ in ecutool.cs_status(d)):
+        if m["sw"] != S38 and not all(blk["layout_ok"] for blk, *_ in ecutool.cs_status(d)):
             sys.exit(f"{p}: this checksum layout is not known")
         good = all(ok for *_, ok in ecutool.cs_status(d))
         if m["sw"] not in found or good and not found[m["sw"]][3]:
             found[m["sw"]] = (d, m["hw"], Read(d, v.get("m3")), good)
+    if set(ANCHORS) - set(found):
+        sys.exit("reads of these software numbers are needed for the names: " + ", ".join(sorted(set(ANCHORS) - set(found))))
     entries = []
     for sw, (d, hw, r, good) in sorted(found.items(), key=lambda x: (x[1][1], x[0])):
         if hw not in HARDWARE:
             continue                               # only given for its names
-        anchor = HARDWARE[hw][2]
-        if anchor not in found:
-            sys.exit(f"{sw}: a read of software {anchor} is needed for the names")
-        ad, ahw, ar, _ = found[anchor]
-        names = ANCHORS[anchor][1] or m17_names(ad, ar.maps)
-        names = carry(names, r.sigs(HARDWARE[hw][3]), ar.sigs(HARDWARE.get(ahw, HARDWARE[hw])[3]))
-        entries.append(build(d, hw, sw, r, names, sw == anchor, good))
+        entries.append(build(d, hw, sw, r, all_names(sw, hw, r, found), good))
     path = os.path.join(ROOT, "xdf", "index.json")
     index = json.load(open(path, encoding="utf-8"))
     new = {e["file"]: e for e in entries}

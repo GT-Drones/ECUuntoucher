@@ -251,9 +251,10 @@
   {
     "file": "745i_singleCHIP_64K.xdf.gz",
     "name": "745i_singleCHIP_64K",
-    "binSize": 65536,
-    "mask": "-",
-    "app": "'85 745i turbo, single 64 KB chip (013 DME); TunerPro V5+ only"
+    "binSize": 8192,
+    "mask": "E23 745i",
+    "app": "'85 745i turbo, single 8 KB (64 Kbit) chip (013 DME)",
+    "m10": "8K-0092"
   },
   {
     "file": "MS430037_64kb_Final_Eng.xdf.gz",
@@ -539,14 +540,14 @@
   {
     "file": "BMW_E30_081.xdf.gz",
     "name": "BMW_E30_081",
-    "binSize": 16384,
+    "binSize": 8192,
     "mask": "E30/M20",
     "app": "'84-'87 325i (081 DME)"
   },
   {
     "file": "BMW_S14_E30_M3_dme071.xdf.gz",
     "name": "BMW_S14_E30_M3_dme071",
-    "binSize": 32768,
+    "binSize": 16384,
     "mask": "M3",
     "app": "'88-'91 E30 M3, S14 (071 DME)"
   },
@@ -555,7 +556,8 @@
     "name": "BMW_027_DME_E30_4K",
     "binSize": 4096,
     "mask": "E30",
-    "app": "'84-'86 E30 (027 DME), 4 KB chip"
+    "app": "'84-'86 E30 (027 DME), 4 KB chip",
+    "m10": "4K-0092"
   },
   {
     "file": "BMW_dme405_soft951.xdf.gz",
@@ -950,7 +952,7 @@
     "name": "M1.1_0261200150_1267355450",
     "binSize": 32768,
     "mask": "M30 6-cyl (M1.1, 0261200150)",
-    "app": "Bosch M1.1 0261200150, software 1267355450. 15 named items including the fuel and ignition maps, plus 163 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200150, software 1267355450. 20 named items including the fuel and ignition maps, plus 158 unidentified maps shown as raw values",
     "version": "1267355450",
     "m17": "1267355450",
     "checked": true
@@ -960,7 +962,7 @@
     "name": "M1.1_0261200150_1267355566",
     "binSize": 32768,
     "mask": "M30 6-cyl (M1.1, 0261200150)",
-    "app": "Bosch M1.1 0261200150, software 1267355566. 15 named items including the fuel and ignition maps, plus 163 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200150, software 1267355566. 21 named items including the fuel and ignition maps, plus 157 unidentified maps shown as raw values",
     "version": "1267355566",
     "m17": "1267355566",
     "checked": true
@@ -970,7 +972,7 @@
     "name": "M1.1_0261200152_1267355365",
     "binSize": 32768,
     "mask": "E30/E34 M20 6-cyl (M1.1, 0261200152)",
-    "app": "Bosch M1.1 0261200152, software 1267355365. 22 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200152, software 1267355365. 28 named items including the fuel and ignition maps, plus 72 unidentified maps shown as raw values",
     "version": "1267355365",
     "m17": "1267355365",
     "checked": true
@@ -980,7 +982,7 @@
     "name": "M1.1_0261200152_1267355487",
     "binSize": 32768,
     "mask": "E30/E34 M20 6-cyl (M1.1, 0261200152)",
-    "app": "Bosch M1.1 0261200152, software 1267355487. 22 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200152, software 1267355487. 28 named items including the fuel and ignition maps, plus 72 unidentified maps shown as raw values",
     "version": "1267355487",
     "m17": "1267355487",
     "checked": true
@@ -990,7 +992,7 @@
     "name": "M1.1_0261200153_1267355367",
     "binSize": 32768,
     "mask": "E30 325i M20 (M1.1, 0261200153)",
-    "app": "Bosch M1.1 0261200153, software 1267355367. 22 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200153, software 1267355367. 28 named items including the fuel and ignition maps, plus 72 unidentified maps shown as raw values",
     "version": "1267355367",
     "m17": "1267355367",
     "checked": true
@@ -1000,7 +1002,7 @@
     "name": "M1.1_0261200153_1267355408",
     "binSize": 32768,
     "mask": "E30 325i M20 (M1.1, 0261200153)",
-    "app": "Bosch M1.1 0261200153, software 1267355408. 22 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200153, software 1267355408. 28 named items including the fuel and ignition maps, plus 72 unidentified maps shown as raw values",
     "version": "1267355408",
     "m17": "1267355408",
     "checked": true
@@ -1010,7 +1012,7 @@
     "name": "M1.1_0261200153_1267355489",
     "binSize": 32768,
     "mask": "E30 325i M20 (M1.1, 0261200153)",
-    "app": "Bosch M1.1 0261200153, software 1267355489. 22 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200153, software 1267355489. 28 named items including the fuel and ignition maps, plus 72 unidentified maps shown as raw values",
     "version": "1267355489",
     "m17": "1267355489",
     "checked": true
@@ -1020,7 +1022,7 @@
     "name": "M1.2_0261200156_1267356101",
     "binSize": 32768,
     "mask": "E32 750iL M70 V12 (M1.2, 0261200156)",
-    "app": "Bosch M1.2 0261200156, software 1267356101. 11 named items including the fuel and ignition maps, plus 97 unidentified maps shown as raw values",
+    "app": "Bosch M1.2 0261200156, software 1267356101. 16 named items including the fuel and ignition maps, plus 92 unidentified maps shown as raw values",
     "version": "1267356101",
     "m17": "1267356101",
     "checked": true
@@ -1030,7 +1032,7 @@
     "name": "M1.3_0261200157_1267355610",
     "binSize": 32768,
     "mask": "E30/E36 M40 4-cyl (M1.3, 0261200157)",
-    "app": "Bosch M1.3 0261200157, software 1267355610. 37 named items including the fuel and ignition maps, plus 103 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200157, software 1267355610. 42 named items including the fuel and ignition maps, plus 98 unidentified maps shown as raw values",
     "version": "1267355610",
     "m17": "1267355610",
     "checked": true
@@ -1040,7 +1042,7 @@
     "name": "M1.3_0261200157_1267355693",
     "binSize": 32768,
     "mask": "E30/E36 M40 4-cyl (M1.3, 0261200157)",
-    "app": "Bosch M1.3 0261200157, software 1267355693. 37 named items including the fuel and ignition maps, plus 103 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200157, software 1267355693. 42 named items including the fuel and ignition maps, plus 98 unidentified maps shown as raw values",
     "version": "1267355693",
     "m17": "1267355693",
     "checked": true
@@ -1050,7 +1052,7 @@
     "name": "M1.3_0261200157_1267356165",
     "binSize": 32768,
     "mask": "E30/E36 M40 4-cyl (M1.3, 0261200157)",
-    "app": "Bosch M1.3 0261200157, software 1267356165. 39 named items including the fuel and ignition maps, plus 119 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200157, software 1267356165. 44 named items including the fuel and ignition maps, plus 114 unidentified maps shown as raw values",
     "version": "1267356165",
     "m17": "1267356165",
     "checked": true
@@ -1060,7 +1062,7 @@
     "name": "M1.1_0261200164_1267355472",
     "binSize": 32768,
     "mask": "E30 M20 6-cyl (M1.1, 0261200164)",
-    "app": "Bosch M1.1 0261200164, software 1267355472. 18 named items including the fuel and ignition maps, plus 82 unidentified maps shown as raw values",
+    "app": "Bosch M1.1 0261200164, software 1267355472. 24 named items including the fuel and ignition maps, plus 76 unidentified maps shown as raw values",
     "version": "1267355472",
     "m17": "1267355472",
     "checked": true
@@ -1070,7 +1072,7 @@
     "name": "M1.3_0261200172_1267355518",
     "binSize": 32768,
     "mask": "M20 6-cyl (M1.3, 0261200172)",
-    "app": "Bosch M1.3 0261200172, software 1267355518. 56 named items including the fuel and ignition maps, plus 171 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200172, software 1267355518. 58 named items including the fuel and ignition maps, plus 169 unidentified maps shown as raw values",
     "version": "1267355518",
     "m17": "1267355518",
     "checked": true
@@ -1080,7 +1082,7 @@
     "name": "M1.3_0261200172_1267355793",
     "binSize": 32768,
     "mask": "M20 6-cyl (M1.3, 0261200172)",
-    "app": "Bosch M1.3 0261200172, software 1267355793. 60 named items including the fuel and ignition maps, plus 168 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200172, software 1267355793. 62 named items including the fuel and ignition maps, plus 166 unidentified maps shown as raw values",
     "version": "1267355793",
     "m17": "1267355793",
     "checked": true
@@ -1120,7 +1122,7 @@
     "name": "M1.3_0261200178_1267355548",
     "binSize": 32768,
     "mask": "M30 6-cyl (M1.3, 0261200178)",
-    "app": "Bosch M1.3 0261200178, software 1267355548. 18 named items including the fuel and ignition maps, plus 165 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200178, software 1267355548. 22 named items including the fuel and ignition maps, plus 161 unidentified maps shown as raw values",
     "version": "1267355548",
     "m17": "1267355548",
     "checked": true
@@ -1130,7 +1132,7 @@
     "name": "M1.3_0261200179_1267355549",
     "binSize": 32768,
     "mask": "M30B35 (M1.3, 0261200179)",
-    "app": "Bosch M1.3 0261200179, software 1267355549. 21 named items including the fuel and ignition maps, plus 162 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200179, software 1267355549. 27 named items including the fuel and ignition maps, plus 156 unidentified maps shown as raw values",
     "version": "1267355549",
     "m17": "1267355549",
     "checked": true
@@ -1140,7 +1142,7 @@
     "name": "M1.3_0261200179_1267356334",
     "binSize": 32768,
     "mask": "M30B35 (M1.3, 0261200179)",
-    "app": "Bosch M1.3 0261200179, software 1267356334. 21 named items including the fuel and ignition maps, plus 162 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200179, software 1267356334. 27 named items including the fuel and ignition maps, plus 156 unidentified maps shown as raw values",
     "version": "1267356334",
     "m17": "1267356334",
     "checked": true
@@ -1190,7 +1192,7 @@
     "name": "M1.3_0261200381_1267355741",
     "binSize": 32768,
     "mask": "M20 6-cyl (M1.3, 0261200381)",
-    "app": "Bosch M1.3 0261200381, software 1267355741. 60 named items including the fuel and ignition maps, plus 168 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200381, software 1267355741. 62 named items including the fuel and ignition maps, plus 166 unidentified maps shown as raw values",
     "version": "1267355741",
     "m17": "1267355741",
     "checked": true
@@ -1200,7 +1202,7 @@
     "name": "M1.3_0261200381_1267356205",
     "binSize": 32768,
     "mask": "M20 6-cyl (M1.3, 0261200381)",
-    "app": "Bosch M1.3 0261200381, software 1267356205. 60 named items including the fuel and ignition maps, plus 168 unidentified maps shown as raw values",
+    "app": "Bosch M1.3 0261200381, software 1267356205. 62 named items including the fuel and ignition maps, plus 166 unidentified maps shown as raw values",
     "version": "1267356205",
     "m17": "1267356205",
     "checked": true
@@ -1210,7 +1212,7 @@
     "name": "M3.1_0261200400_1267356300",
     "binSize": 32768,
     "mask": "M50 6-cyl (M3.1, 0261200400)",
-    "app": "Bosch M3.1 0261200400, software 1267356300. 16 named items including the fuel and ignition maps, plus 83 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200400, software 1267356300. 19 named items including the fuel and ignition maps, plus 80 unidentified maps shown as raw values",
     "version": "1267356300",
     "m3": "1267356300",
     "checked": true
@@ -1220,7 +1222,7 @@
     "name": "M3.1_0261200402_1267357027",
     "binSize": 32768,
     "mask": "E34 M50 6-cyl (M3.1, 0261200402)",
-    "app": "Bosch M3.1 0261200402, software 1267357027. 10 named items including the fuel and ignition maps, plus 93 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200402, software 1267357027. 18 named items including the fuel and ignition maps, plus 85 unidentified maps shown as raw values",
     "version": "1267357027",
     "m3": "1267357027",
     "checked": true
@@ -1230,7 +1232,7 @@
     "name": "M3.1_0261200402_1267357098",
     "binSize": 32768,
     "mask": "E34 M50 6-cyl (M3.1, 0261200402)",
-    "app": "Bosch M3.1 0261200402, software 1267357098. 10 named items including the fuel and ignition maps, plus 93 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200402, software 1267357098. 17 named items including the fuel and ignition maps, plus 86 unidentified maps shown as raw values",
     "version": "1267357098",
     "m3": "1267357098",
     "checked": true
@@ -1240,7 +1242,7 @@
     "name": "M3.1_0261200402_1267357949",
     "binSize": 32768,
     "mask": "E34 M50 6-cyl (M3.1, 0261200402)",
-    "app": "Bosch M3.1 0261200402, software 1267357949. 10 named items including the fuel and ignition maps, plus 95 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200402, software 1267357949. 18 named items including the fuel and ignition maps, plus 87 unidentified maps shown as raw values",
     "version": "1267357949",
     "m3": "1267357949",
     "checked": true
@@ -1250,7 +1252,7 @@
     "name": "M3.1_0261200402_1267358599",
     "binSize": 32768,
     "mask": "E34 M50 6-cyl (M3.1, 0261200402)",
-    "app": "Bosch M3.1 0261200402, software 1267358599. 10 named items including the fuel and ignition maps, plus 95 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200402, software 1267358599. 17 named items including the fuel and ignition maps, plus 88 unidentified maps shown as raw values",
     "version": "1267358599",
     "m3": "1267358599",
     "checked": true
@@ -1260,7 +1262,7 @@
     "name": "M3.1_0261200403_1267356547",
     "binSize": 32768,
     "mask": "E36 M50 6-cyl (M3.1, 0261200403)",
-    "app": "Bosch M3.1 0261200403, software 1267356547. 16 named items including the fuel and ignition maps, plus 83 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200403, software 1267356547. 18 named items including the fuel and ignition maps, plus 81 unidentified maps shown as raw values",
     "version": "1267356547",
     "m3": "1267356547",
     "checked": true
@@ -1270,7 +1272,7 @@
     "name": "M3.1_0261200403_1267357950",
     "binSize": 32768,
     "mask": "E36 M50 6-cyl (M3.1, 0261200403)",
-    "app": "Bosch M3.1 0261200403, software 1267357950. 16 named items including the fuel and ignition maps, plus 85 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200403, software 1267357950. 18 named items including the fuel and ignition maps, plus 83 unidentified maps shown as raw values",
     "version": "1267357950",
     "m3": "1267357950",
     "checked": true
@@ -1280,7 +1282,7 @@
     "name": "M3.3_0261200404_1267357689",
     "binSize": 65536,
     "mask": "M60 V8 (M3.3, 0261200404)",
-    "app": "Bosch M3.3 0261200404, software 1267357689. 10 named items including the fuel and ignition maps, plus 117 unidentified maps shown as raw values",
+    "app": "Bosch M3.3 0261200404, software 1267357689. 15 named items including the fuel and ignition maps, plus 112 unidentified maps shown as raw values",
     "version": "1267357689",
     "m3": "1267357689",
     "checked": true
@@ -1290,7 +1292,7 @@
     "name": "M3.1_0261200405_1267356474",
     "binSize": 32768,
     "mask": "M50 6-cyl (M3.1, 0261200405)",
-    "app": "Bosch M3.1 0261200405, software 1267356474. 16 named items including the fuel and ignition maps, plus 83 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200405, software 1267356474. 18 named items including the fuel and ignition maps, plus 81 unidentified maps shown as raw values",
     "version": "1267356474",
     "m3": "1267356474",
     "checked": true
@@ -1300,7 +1302,7 @@
     "name": "M3.1_0261200405_1267356548",
     "binSize": 32768,
     "mask": "M50 6-cyl (M3.1, 0261200405)",
-    "app": "Bosch M3.1 0261200405, software 1267356548. 16 named items including the fuel and ignition maps, plus 83 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200405, software 1267356548. 18 named items including the fuel and ignition maps, plus 81 unidentified maps shown as raw values",
     "version": "1267356548",
     "m3": "1267356548",
     "checked": true
@@ -1310,7 +1312,7 @@
     "name": "M3.1_0261200405_1267357951",
     "binSize": 32768,
     "mask": "M50 6-cyl (M3.1, 0261200405)",
-    "app": "Bosch M3.1 0261200405, software 1267357951. 16 named items including the fuel and ignition maps, plus 85 unidentified maps shown as raw values",
+    "app": "Bosch M3.1 0261200405, software 1267357951. 18 named items including the fuel and ignition maps, plus 83 unidentified maps shown as raw values",
     "version": "1267357951",
     "m3": "1267357951",
     "checked": true
@@ -1320,7 +1322,7 @@
     "name": "M3.3_0261200412_1267357122",
     "binSize": 32768,
     "mask": "E34 M5 S38 6-cyl (M3.3, 0261200412)",
-    "app": "Bosch M3.3 0261200412, software 1267357122. 10 named items including the fuel and ignition maps, plus 116 unidentified maps shown as raw values. Made from a read whose checksum is wrong, so that file was edited or misread; the map addresses line up",
+    "app": "Bosch M3.3 0261200412, software 1267357122. 12 named items including the fuel and ignition maps, plus 114 unidentified maps shown as raw values. Made from a read whose checksum is wrong, so that file was edited or misread; the map addresses line up",
     "version": "1267357122",
     "m3": "1267357122",
     "checked": false
@@ -1370,7 +1372,7 @@
     "name": "M1.7_0261203069_1267357954",
     "binSize": 32768,
     "mask": "E31 850CSi S70 V12 (M1.7, 0261203069)",
-    "app": "Bosch M1.7 0261203069, software 1267357954. 18 named items including the fuel and ignition maps, plus 119 unidentified maps shown as raw values",
+    "app": "Bosch M1.7 0261203069, software 1267357954. 19 named items including the fuel and ignition maps, plus 118 unidentified maps shown as raw values",
     "version": "1267357954",
     "m17": "1267357954",
     "checked": true
@@ -1380,17 +1382,17 @@
     "name": "M3.3_0261203075_1267357081",
     "binSize": 32768,
     "mask": "E36 M3 3.0 Euro (M3.3, 0261203075)",
-    "app": "Bosch M3.3 0261203075, software 1267357081. 11 named items including the fuel and ignition maps, plus 112 unidentified maps shown as raw values. Made from a read whose checksum is wrong, so that file was edited or misread; the map addresses line up",
+    "app": "Bosch M3.3 0261203075, software 1267357081. 13 named items including the fuel and ignition maps, plus 110 unidentified maps shown as raw values",
     "version": "1267357081",
     "m3": "1267357081",
-    "checked": false
+    "checked": true
   },
   {
     "file": "M3.3_0261203075_1267357934.xdf.gz",
     "name": "M3.3_0261203075_1267357934",
     "binSize": 32768,
     "mask": "E36 M3 3.0 Euro (M3.3, 0261203075)",
-    "app": "Bosch M3.3 0261203075, software 1267357934. 11 named items including the fuel and ignition maps, plus 113 unidentified maps shown as raw values",
+    "app": "Bosch M3.3 0261203075, software 1267357934. 13 named items including the fuel and ignition maps, plus 111 unidentified maps shown as raw values",
     "version": "1267357934",
     "m3": "1267357934",
     "checked": true
@@ -1400,7 +1402,7 @@
     "name": "M3.3_0261203484_1267358582",
     "binSize": 65536,
     "mask": "M60 V8 (M3.3, 0261203484)",
-    "app": "Bosch M3.3 0261203484, software 1267358582. 9 named items including the fuel and ignition maps, plus 118 unidentified maps shown as raw values",
+    "app": "Bosch M3.3 0261203484, software 1267358582. 15 named items including the fuel and ignition maps, plus 112 unidentified maps shown as raw values",
     "version": "1267358582",
     "m3": "1267358582",
     "checked": true
@@ -1463,6 +1465,126 @@
     "app": "Bosch M1.7 0261203660, software 1267358700. 205 named items including the fuel and ignition maps, plus 13 unidentified maps shown as raw values",
     "version": "1267358700",
     "m17": "1267358700",
+    "checked": true
+  },
+  {
+    "file": "M1.3_0261200179_1267355796.xdf.gz",
+    "name": "M1.3_0261200179_1267355796",
+    "binSize": 32768,
+    "mask": "M30B35 (M1.3, 0261200179)",
+    "app": "Bosch M1.3 0261200179, software 1267355796. 27 named items including the fuel and ignition maps, plus 156 unidentified maps shown as raw values",
+    "version": "1267355796",
+    "m17": "1267355796",
+    "checked": true
+  },
+  {
+    "file": "M1.x_0261200350_1267356163.xdf.gz",
+    "name": "M1.x_0261200350_1267356163",
+    "binSize": 32768,
+    "mask": "E34 M5 S38B36 (M1.x, 0261200350)",
+    "app": "Bosch M1.x 0261200350, software 1267356163. 36 named items including the fuel and ignition maps, plus 165 unidentified maps shown as raw values. Its checksum rule is not confirmed, because only one read of this unit is known",
+    "version": "1267356163",
+    "m17": "1267356163",
+    "checked": false
+  },
+  {
+    "file": "M3.3_0261200412_1267358584.xdf.gz",
+    "name": "M3.3_0261200412_1267358584",
+    "binSize": 65536,
+    "mask": "E34 M5 S38 6-cyl (M3.3, 0261200412)",
+    "app": "Bosch M3.3 0261200412, software 1267358584. 12 named items including the fuel and ignition maps, plus 115 unidentified maps shown as raw values",
+    "version": "1267358584",
+    "m3": "1267358584",
+    "checked": true
+  },
+  {
+    "file": "M3.3_0261203075_1267358585.xdf.gz",
+    "name": "M3.3_0261203075_1267358585",
+    "binSize": 65536,
+    "mask": "E36 M3 3.0 Euro (M3.3, 0261203075)",
+    "app": "Bosch M3.3 0261203075, software 1267358585. 13 named items including the fuel and ignition maps, plus 111 unidentified maps shown as raw values",
+    "version": "1267358585",
+    "m3": "1267358585",
+    "checked": true
+  },
+  {
+    "file": "M1.0_0261200059_chip4K-008C.xdf.gz",
+    "name": "M1.0_0261200059_chip4K-008C",
+    "binSize": 4096,
+    "mask": "E28/E24/E23 M30 (early Motronic, 0261200059)",
+    "app": "Early Bosch Motronic 0261200059, 4 KB chip number 008C. 19 named items including the fuel and ignition maps, plus 44 unidentified maps shown as raw values",
+    "version": "4K-008C",
+    "m10": "4K-008C",
+    "checked": true
+  },
+  {
+    "file": "M1.0_0261200061_chip4K-006C.xdf.gz",
+    "name": "M1.0_0261200061_chip4K-006C",
+    "binSize": 4096,
+    "mask": "E28 535i M30B34 (early Motronic, 0261200061)",
+    "app": "Early Bosch Motronic 0261200061, 4 KB chip number 006C. 16 named items including the fuel and ignition maps, plus 38 unidentified maps shown as raw values",
+    "version": "4K-006C",
+    "m10": "4K-006C",
+    "checked": true
+  },
+  {
+    "file": "M1.0_0261200073_chip4K-008F.xdf.gz",
+    "name": "M1.0_0261200073_chip4K-008F",
+    "binSize": 4096,
+    "mask": "E30 325i M20B25 (early Motronic, 0261200073)",
+    "app": "Early Bosch Motronic 0261200073, 4 KB chip number 008F. 18 named items including the fuel and ignition maps, plus 52 unidentified maps shown as raw values",
+    "version": "4K-008F",
+    "m10": "4K-008F",
+    "checked": true
+  },
+  {
+    "file": "M1.0_0261200081_chip8K-010F.xdf.gz",
+    "name": "M1.0_0261200081_chip8K-010F",
+    "binSize": 8192,
+    "mask": "E30 325i M20B25 (early Motronic, 0261200081)",
+    "app": "Early Bosch Motronic 0261200081, 8 KB chip number 010F. 18 named items including the fuel and ignition maps, plus 52 unidentified maps shown as raw values",
+    "version": "8K-010F",
+    "m10": "8K-010F",
+    "checked": true
+  },
+  {
+    "file": "M1.0_0261200071_chip16K-00C2.xdf.gz",
+    "name": "M1.0_0261200071_chip16K-00C2",
+    "binSize": 16384,
+    "mask": "E30 M3 S14 (early Motronic, 0261200071)",
+    "app": "Early Bosch Motronic 0261200071, 16 KB chip number 00C2. 46 named items including the fuel and ignition maps, plus 68 unidentified maps shown as raw values",
+    "version": "16K-00C2",
+    "m10": "16K-00C2",
+    "checked": true
+  },
+  {
+    "file": "M1.0_0261200073_chip8K-00F6.xdf.gz",
+    "name": "M1.0_0261200073_chip8K-00F6",
+    "binSize": 8192,
+    "mask": "E30 325i M20B25 (early Motronic, 0261200073)",
+    "app": "Early Bosch Motronic 0261200073, 8 KB chip number 00F6. 18 named items including the fuel and ignition maps, plus 52 unidentified maps shown as raw values",
+    "version": "8K-00F6",
+    "m10": "8K-00F6",
+    "checked": true
+  },
+  {
+    "file": "MS40_904401.xdf.gz",
+    "name": "MS40_904401",
+    "binSize": 65536,
+    "mask": "M50TU 2.0 (Siemens MS40, calibration 904401)",
+    "app": "Siemens MS400, 64 KB EPROM. 50 named items including the injection time map, both ignition maps and the rev limit, plus 98 unidentified maps shown as raw values",
+    "version": "904401",
+    "ms40": "904401",
+    "checked": true
+  },
+  {
+    "file": "MS40_904804.xdf.gz",
+    "name": "MS40_904804",
+    "binSize": 65536,
+    "mask": "M50TU 2.0 (Siemens MS40, calibration 904804)",
+    "app": "Siemens MS402, 64 KB EPROM. 50 named items including the injection time map, both ignition maps and the rev limit, plus 98 unidentified maps shown as raw values",
+    "version": "904804",
+    "ms40": "904804",
     "checked": true
   }
 ]

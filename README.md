@@ -35,7 +35,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ |
 | MS41 | ✅ | ✅ ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ✅ ⁵ | ✅ | ❌ ⁵ |
-| MSS50 (E36 M3 3.2 Euro) | ✅ ¹⁹ | 🟡 ¹⁹ | 🟡 ¹⁹ | 🟡 ¹⁹ | ❌ |
+| MSS50 (E36 M3 3.2 Euro) | ✅ ²¹ | 🟡 ²¹ | 🟡 ²¹ | 🟡 ²¹ | ❌ |
 | M5.2 (M44) | ✅ | ✅ ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
 | MS45 (PowerPC) | ✅ ⁷ | 🟡 ⁷ | ✅ ⁷ | ✅ | ❌ inert ⁴ |
 | M1.7 | ✅ | ✅ ⁸ | ✅ ¹⁷ | ✅ | ❌ |
@@ -43,8 +43,10 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | M43 BMS43 (E36) | ✅ | ✅ ⁹ | ✅ ⁹ | ✅ | ❌ |
 | M1.1 / M1.3 / V12 (M20, M30, M40, M70) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ |
 | M3.1 / M3.3 / M3.3.1 (M50, M60, E36 M3) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ |
-| MS40 (M50TU 2.0) | ✅ | ❌ ¹⁸ | ✅ ¹⁸ | ❌ | ❌ |
-| Other old DMEs (4-16 KB chips, S38 `350`) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ |
+| MS40 (M50TU 2.0) | ✅ | 🟡 ¹⁹ | ✅ ¹⁸ | ✅ | ❌ |
+| Early Motronic chips, 4-16 KB (`059`, `061`, `071` S14, `073`, `081`) | ✅ | 🟡 ²⁰ | none needed ²⁰ | ✅ | ❌ |
+| E34 M5 3.6 S38 `350` | ✅ | 🟡 ²⁰ | ❌ ²⁰ | 🟡 ² | ❌ |
+| Other old DMEs (`027`, 745i) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ |
 
 **Notes**
 1. Checked entry by entry on the 5 release bins: every axis table matches the ECU's own length bytes, and maps shared with stock `430069` read the same values. Two mistakes in the published definition are corrected. All three CRC16 match on all 5 bins. An edited file has not been run on an ECU. (`findings/13`)
@@ -64,8 +66,10 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 15. Programs `F000` (1430940, 250 items), `EF00` (1430186, 250) and `D100` (1430633, 209), for 256 KB and 32 KB files. Every map header matches real files. `D100` was worked out here from one 32 KB read. Names and scalings come from public sources and are not all confirmed. (`findings/15_BMS46.md`)
 16. Calibration, program and boot CRC16, matching real reads (ten calibrations, two programs, one boot code). A 32 KB file has only the calibration one. Byte-swapped reads are detected and can be saved in the right order. A corrected file has not yet been run on an ECU. (`findings/15`)
 17. One byte sum over the 32 KB EPROM (64 KB on the `0261203660`), matching reads of 21 M1.7 and 8 M1.3 software versions. A corrected file has not yet been run on an ECU. (`findings/14_M17.md`)
-18. Byte sums matched on real reads of every listed part number. 47 definitions come from the ECUs' own map lists; the main fuel and ignition maps are named, most others are listed unnamed as raw values. The V12 ignition maps are raw, and no public map definition exists for MS40. The S38 `350` is left alone, because only one read was found. A corrected file has not yet been run on an ECU. (`findings/18_older_DMEs.md`)
-19. **No real MSS50 read was available.** The checksum rule comes from one public tool, so the page uses it only when at least one of the two checksums in your file already fits it, and otherwise corrects nothing. Two definitions: a new one for version 3.18 (19 maps, 4 constants) and the older one, whose VANOS maps were wrongly called ignition maps. Neither has been checked on a read. One unedited 32 KB read would settle both. (`findings/20_MSS5x.md`)
+18. Byte sums matched on real reads of every listed part number. 51 definitions come from the ECUs' own map lists; 12-67 items each are named, including the main fuel and ignition maps, and the others are listed as raw values. The V12 ignition maps are raw. A corrected file has not yet been run on an ECU. (`findings/18_older_DMEs.md`)
+19. Calibrations `904401` and `904804`: all 143 maps from the ECU's own lists plus 5 rev limit values. 50 items are named by comparison with the MS41, including the injection time map, both ignition maps and knock control; the rev limit was traced in the program. The other 98 are raw values. No edited map has been run on an ECU. (`findings/18_older_DMEs.md`)
+20. Six definitions for the early chips, from the ECU's own map list, with 16-46 named items each. These chips hold no checksum: the program was searched for one and has none. The S38 `350` has a definition with 36 named items, but its checksum is neither checked nor corrected, because only one read of it is known. (`findings/18_older_DMEs.md`)
+21. **No real MSS50 read was available.** The checksum rule comes from one public tool, so the page uses it only when at least one of the two checksums in your file already fits it, and otherwise corrects nothing. Two definitions: a new one for version 3.18 (19 maps, 4 constants) and the older one, whose VANOS maps were wrongly called ignition maps. Neither has been checked on a read. One unedited 32 KB read would settle both. (`findings/20_MSS5x.md`)
 
 Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other versions load but are warned about, not checked. Depth for every line is in `findings/`.
 
@@ -111,12 +115,13 @@ M42 is covered by the M1.7 definitions, plus the older supplied ones (`BMW_175_3
 ## Files
 
 - `index.html` - the page.
-- `xdf/` - 126 built-in map definitions (gzip) and `index.json`. The five MS41 files are modified from ms4x-net/ms41 and are GPL-3.0 (`xdf/LICENSE-GPL-3.0.txt`), not MIT. The BMS43 and BMS46 files use names and scalings from two MIT projects (`xdf/LICENSE-BMS46.txt`). Keep this folder beside `index.html`.
+- `xdf/` - 141 built-in map definitions (gzip) and `index.json`. The five MS41 files are modified from ms4x-net/ms41 and are GPL-3.0 (`xdf/LICENSE-GPL-3.0.txt`), not MIT. The BMS43 and BMS46 files use names and scalings from two MIT projects (`xdf/LICENSE-BMS46.txt`). Keep this folder beside `index.html`.
 - `dumps/` - built-in sample reads and `index.json`, loadable from the inspector's **Sample dumps** picker: the 16-file MS42 `0110C6` stock reference set (E36/Z3/E38/E39/E46, M52TUB20/24/25/28) and four Bosch M5.2 (M44) reads. Keep this folder beside `index.html`. It also holds one deliberately corrupted M5.2 read, kept for reference and not listed as loadable.
 - `tools/build_m52_xdf.py` - builds the three M5.2 definitions in `xdf/` from the reads in `dumps/`. Not part of the page.
 - `tools/build_ms41_xdf.py`, `tools/ms41_layouts.json` - build the five MS41 definitions from the ms4x-net one. Not part of the page.
 - `tools/build_m17_xdf.py` - builds the 21 M1.7 definitions from EPROM reads you supply, with the map names in `tools/m17_slots.py`. Not part of the page.
-- `tools/build_motronic_xdf.py` - the same for the 47 M1.1, M1.3, V12 and M3.x definitions.
+- `tools/build_motronic_xdf.py` - the same for the 51 M1.1, M1.3, V12, S38 and M3.x definitions.
+- `tools/build_m10_xdf.py`, `tools/build_ms40_xdf.py` - the same for the early 4-16 KB chips and the MS40.
 - `tools/build_bms46_xdf.py`, `tools/bms46_maps.json`, `tools/bms43_maps.json` - build the BMS43 and BMS46 definitions. Not part of the page.
 - `findings/` - the BMW DME reverse-engineering package behind the security and flash notes: `best2dis.py` (the BEST/2 disassembler), the seed/key and flash-job disassemblies, the job catalogues, `FINDINGS.md`, `05_MS45/` (the full MS45.0 PowerPC write-up), `08_MS42_MS43_flash_authoritative.md` (the DS2 flash procedures from the `MDSxx` programming SGBDs), `09_S54_flash/` (the MSS54 DS2 memory primitives), and `10_MS43_checksums.md` (the empirically pinned MS43 CRC16 start values and the `_mon` addition-checksum analysis, with verification scripts in `10_MS43_checksums_scripts/`), and `11_M52_checksums.md` (the M5.2 checksums, with `verify_m52.py`), `11_M52_maps.md` (the M5.2 map directory and axis format), `12_MS41_maps.md` (how the MS41 map addresses were found and checked), `13_MS43X001_definition.md` (the MS43X001 definition check and checksum start value), `14_M17.md` (the M1.7 checksum and maps, with `verify_m17.py`), and `15_BMS46.md` (the BMS46 checksums and maps, with `verify_bms46.py`), `16_BMS43.md` (the same for BMS43), and `18_older_DMEs.md` (M1.1 to M3.3.1 and MS40, with `verify_older.py`), and `19_MS43_flash_fieldencoding.md` (the resolved MS43 DS2 flash field-encoding and file↔flash map, with `sim_ms43_flash.py`, which proves it round-trips against a simulated ECU). Reference material, not used by the page.
 - [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) - the step-by-step spare-DME bench-test procedure that must pass before the MS43 OBD writer is enabled (ident → verified full backup → cal-only write → full write).
@@ -177,7 +182,8 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 - **M5.2 (M44)** — definitions for hw 40, 34 (EU) and 23 (USA), including the fuel and ignition maps with live axes. Every map in the calibration's own directory is listed; the ones nobody has identified are raw values under "Unidentified maps". About 30 names and their scalings come from `ba114/M5.2`; the rest were worked out from the ECU's program, and the weaker ones say "Likely, not certain". Each definition matches its own reads 100% and the other versions 0% (`findings/11_M52_maps.md`). No edited map has been run on an ECU. A RomRaider live-data logger def exists but isn't wired in yet.
 - **M1.7** — 21 definitions and the checksum, checked on reads of every version (`findings/14_M17.md`). Addresses differ between software versions, so the page picks by software number and warns on a mismatch. The ECU holds several fuel and ignition sets; the page says whether a file uses the ones marked "(default)". Nothing edited has been run on an ECU.
 - **M1.1, M1.3, V12, M3.1, M3.3, M3.3.1** — the page picks the definition by software number. Names were carried over from the older definitions and not confirmed on an engine.
-- **Older definitions as supplied** — no real dumps, so scaling is as-written; checksums can't be computed for the 4-16 KB chips (save warns and names the range); some groups are unnamed ("Group N").
+- **MS40 and early Motronic chips** — the page picks the definition by calibration number, or by the number in the last two bytes of the chip. Load, temperature and voltage axes of the MS40 are raw (`findings/18_older_DMEs.md`).
+- **Older definitions as supplied** — no real dumps, so scaling is as-written; the `027` and 745i chips hold no checksum; some groups are unnamed ("Group N").
 - **Flash / diagnostics** — OBD **read (backup)** is available but **experimental**: the Flash tab reads the full image (or cal region) over the ECU's memory-read primitive (DS2 `12 09 06 …` for MS4x, KWP `0x23` for MS45), does it **twice and hash-compares**, and only offers the file if both passes match. Reading is non-destructive, but the memory-read's address mapping is unverified on a car — confirm against a bench read before trusting a backup for a restore. OBD **write** is inert: for MS43 the DS2 field-encoding and flash/file map are now resolved and simulator-proven (`findings/19`), pending a spare-DME bench test ([`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md)); MS45/M5.2 remain decoded, pending bench verify. Fault memory and the full live-values table are **experimental and untested on a car**. Live values beyond battery voltage only decode on ECUs with the battery byte at position 20. ISN/VIN are shown as raw bytes only. For a turnkey OBD flash, use MS4x Flasher.
 
 ## The Python tool (`ecutool.py`, `ecutool_gui.py`)
