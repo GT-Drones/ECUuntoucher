@@ -1,0 +1,575 @@
+{
+ "name": "MSS50 software 3.18 (E36 M3 3.2 Euro), 32 KB calibration",
+ "note": "Not checked on a real read. Addresses are offsets into the 32 KB calibration file (slave half first). See findings/20.",
+ "source": "Addresses, sizes and scales: Rustle333/MSS50 (RomRaider, version 3.18), compared with the older M3-MSS50_1_5WK9 definition by Raul. Only maps whose axes sit directly in front of them are listed.",
+ "tables": [
+  {
+   "title": "Fuel factor, part throttle",
+   "category": "Fuel",
+   "at": "0x312",
+   "bits": 8,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/128",
+    "min": 0,
+    "max": 2,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x2D6",
+    "count": 18,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x2FA",
+    "count": 12,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address and size agree in both public definitions. 1.0 leaves the injection time unchanged."
+  },
+  {
+   "title": "Fuel factor, idle",
+   "category": "Fuel",
+   "at": "0x29A",
+   "bits": 8,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/128",
+    "min": 0,
+    "max": 2,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x284",
+    "count": 8,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x294",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address and size agree in both public definitions. The older definition calls it \"Instant acceleration\"."
+  },
+  {
+   "title": "Fuel factor, full throttle",
+   "category": "Fuel",
+   "at": "0x56",
+   "bits": 8,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/128",
+    "min": 0,
+    "max": 2,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x44",
+    "count": 18,
+    "bits": 8,
+    "unit": "rpm",
+    "eq": "X*40"
+   },
+   "desc": "Address and size agree in both public definitions."
+  },
+  {
+   "title": "Injector dead time",
+   "category": "Fuel",
+   "at": "0x156",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "ms",
+    "eq": "X/1000",
+    "min": 0,
+    "max": 10,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x14C",
+    "count": 5,
+    "bits": 16,
+    "unit": "V",
+    "eq": "X/10"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Ignition, part throttle",
+   "category": "Ignition",
+   "at": "0x40BE",
+   "bits": 16,
+   "signed": 1,
+   "z": {
+    "unit": "deg",
+    "eq": "X/10",
+    "min": -60,
+    "max": 70,
+    "dp": 1
+   },
+   "x": {
+    "at": "0x4082",
+    "count": 18,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x40A6",
+    "count": 12,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map. The main ignition map."
+  },
+  {
+   "title": "Ignition, part throttle, knock limited",
+   "category": "Ignition",
+   "at": "0x4ABE",
+   "bits": 16,
+   "signed": 1,
+   "z": {
+    "unit": "deg",
+    "eq": "X/10",
+    "min": -60,
+    "max": 70,
+    "dp": 1
+   },
+   "x": {
+    "at": "0x4A82",
+    "count": 18,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x4AA6",
+    "count": 12,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address and size agree in both public definitions. The older definition lists it as unknown."
+  },
+  {
+   "title": "Ignition, full throttle",
+   "category": "Ignition",
+   "at": "0x429C",
+   "bits": 16,
+   "signed": 1,
+   "z": {
+    "unit": "deg",
+    "eq": "X/10",
+    "min": -60,
+    "max": 70,
+    "dp": 1
+   },
+   "x": {
+    "at": "0x4272",
+    "count": 18,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x4296",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Intake VANOS, engine cold",
+   "category": "VANOS",
+   "at": "0x992",
+   "bits": 8,
+   "signed": 0,
+   "z": {
+    "unit": "raw",
+    "eq": "X",
+    "min": 0,
+    "max": 255,
+    "dp": 0
+   },
+   "x": {
+    "at": "0x952",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x972",
+    "count": 16,
+    "bits": 16,
+    "unit": "relative filling, raw",
+    "eq": "X"
+   },
+   "desc": "Address and size agree in both public definitions. The older public definition calls this an ignition map. On the MSS54 the slave processor holds the VANOS maps, in the same order and size, and the ignition maps are in the master's half."
+  },
+  {
+   "title": "Intake VANOS, engine warm",
+   "category": "VANOS",
+   "at": "0xAD4",
+   "bits": 8,
+   "signed": 0,
+   "z": {
+    "unit": "raw",
+    "eq": "X",
+    "min": 0,
+    "max": 255,
+    "dp": 0
+   },
+   "x": {
+    "at": "0xA94",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0xAB4",
+    "count": 16,
+    "bits": 16,
+    "unit": "relative filling, raw",
+    "eq": "X"
+   },
+   "desc": "Address and size agree in both public definitions. The older public definition calls this an ignition map. On the MSS54 the slave processor holds the VANOS maps, in the same order and size, and the ignition maps are in the master's half."
+  },
+  {
+   "title": "Exhaust VANOS, engine cold",
+   "category": "VANOS",
+   "at": "0xC92",
+   "bits": 8,
+   "signed": 1,
+   "z": {
+    "unit": "raw",
+    "eq": "X",
+    "min": -128,
+    "max": 127,
+    "dp": 0
+   },
+   "x": {
+    "at": "0xC52",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0xC72",
+    "count": 16,
+    "bits": 16,
+    "unit": "relative filling, raw",
+    "eq": "X"
+   },
+   "desc": "Address and size agree in both public definitions. The older public definition calls this an ignition map. On the MSS54 the slave processor holds the VANOS maps, in the same order and size, and the ignition maps are in the master's half."
+  },
+  {
+   "title": "Exhaust VANOS, engine warm",
+   "category": "VANOS",
+   "at": "0xDD4",
+   "bits": 8,
+   "signed": 1,
+   "z": {
+    "unit": "raw",
+    "eq": "X",
+    "min": -128,
+    "max": 127,
+    "dp": 0
+   },
+   "x": {
+    "at": "0xD94",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0xDB4",
+    "count": 16,
+    "bits": 16,
+    "unit": "relative filling, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Load from throttle position",
+   "category": "Load",
+   "at": "0x2380",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "load, raw",
+    "eq": "X",
+    "min": 0,
+    "max": 65535,
+    "dp": 0
+   },
+   "x": {
+    "at": "0x2366",
+    "count": 7,
+    "bits": 16,
+    "unit": "throttle, raw",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x2374",
+    "count": 6,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Air mass sensor curve",
+   "category": "Sensors",
+   "at": "0x48EA",
+   "bits": 16,
+   "signed": 1,
+   "z": {
+    "unit": "kg/h",
+    "eq": "X/4",
+    "min": -8192,
+    "max": 8191,
+    "dp": 2
+   },
+   "x": {
+    "at": "0x48B2",
+    "count": 28,
+    "bits": 16,
+    "unit": "sensor voltage, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Knock threshold, cylinder 1",
+   "category": "Knock",
+   "at": "0x70B2",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/1024",
+    "min": 0,
+    "max": 64,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x708C",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x70AC",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Knock threshold, cylinder 2",
+   "category": "Knock",
+   "at": "0x713A",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/1024",
+    "min": 0,
+    "max": 64,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x7114",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x7134",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Knock threshold, cylinder 3",
+   "category": "Knock",
+   "at": "0x71C2",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/1024",
+    "min": 0,
+    "max": 64,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x719C",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x71BC",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Knock threshold, cylinder 4",
+   "category": "Knock",
+   "at": "0x724A",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/1024",
+    "min": 0,
+    "max": 64,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x7224",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x7244",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Knock threshold, cylinder 5",
+   "category": "Knock",
+   "at": "0x72D2",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/1024",
+    "min": 0,
+    "max": 64,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x72AC",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x72CC",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Knock threshold, cylinder 6",
+   "category": "Knock",
+   "at": "0x735A",
+   "bits": 16,
+   "signed": 0,
+   "z": {
+    "unit": "factor",
+    "eq": "X/1024",
+    "min": 0,
+    "max": 64,
+    "dp": 3
+   },
+   "x": {
+    "at": "0x7334",
+    "count": 16,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x7354",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  }
+ ],
+ "constants": [
+  {
+   "title": "Rev limiter",
+   "category": "Limits",
+   "at": "0x1E",
+   "bits": 16,
+   "eq": "X",
+   "unit": "rpm",
+   "desc": "Address agrees in both public definitions."
+  },
+  {
+   "title": "Rev limiter without road speed signal",
+   "category": "Limits",
+   "at": "0x2C",
+   "bits": 16,
+   "eq": "X",
+   "unit": "rpm",
+   "desc": "Address from one public definition. Applies when the front wheels don't turn, as on a dyno."
+  },
+  {
+   "title": "Speed limiter 1",
+   "category": "Limits",
+   "at": "0x6082",
+   "bits": 16,
+   "eq": "X",
+   "unit": "km/h",
+   "desc": "Address from one public definition."
+  },
+  {
+   "title": "Speed limiter 2",
+   "category": "Limits",
+   "at": "0x6084",
+   "bits": 16,
+   "eq": "X",
+   "unit": "km/h",
+   "desc": "Address from one public definition."
+  }
+ ]
+}

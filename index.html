@@ -106,6 +106,7 @@
         <option value="ms42">MS42 - E46 328i / E36 M52TU</option>
         <option value="ms41">MS41 - E36 M50/M52 6-cyl</option>
         <option value="s54">S54 - E46 M3, Z3/Z4 M, CSL (MSS54)</option>
+        <option value="mss50">MSS50 - E36 M3 3.2 Euro (S50B32)</option>
         <option value="m5_2">Bosch M5.2 - M44 4-cyl (318is/ti, Z3 1.9)</option>
         <option value="bms43">BMS43 - M43 4-cyl (E36 316i/318i, Z3 1.8)</option>
         <option value="bms46">BMS46 - M43 4-cyl (E46 316i/318i, late E36)</option>
@@ -189,7 +190,7 @@
       <select id="xdfList" size="8" style="max-width:none;width:100%;margin-top:6px"></select>
       <div id="mapGrid"></div>
       <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
-      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). Older-DME definitions (M1.x, M3.x, MSS50) were not tested against real dumps and this page cannot calculate their checksums. Edits are made on a copy and your original is never changed. Saving corrects the MS42 calibration checksum for you. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
+      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The MSS50 definitions, and older-DME ones not named by software number, were not tested against real dumps. The MSS50 checksum rule is not proven on a real read either, and this page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
     </section>
     <section class="tab" id="tab-kline">
@@ -223,7 +224,7 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> &mdash; and MS43's DS2 flash procedure is now decoded from the <code>11MDS43.prg</code> programming SGBD (erase <code>0x06</code>, write <code>0x07</code>, read <code>0x0A</code>). The telegram field-encoding and checksum are still <b>unverified until bench-tested</b> on a spare DME, so <code>procedure.verified</code> stays false and the writer stays inert. (<code>00FLASH.PRG</code> is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply to the DS2 M54.) MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); and none of MS41/MS42/MS43/S54/M5.2 uses a real seed/key &mdash; even S54's <code>SEED_KEY</code> computes on the PC clock, not an ECU challenge (all proven by full SGBD decode). <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at address <code>0x12</code>. The flash <i>field-encoding</i> is now <b>resolved</b> (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map corrected (the program section is at file <code>0x10000</code> but flash <code>0x90000</code>) &mdash; cross-checked against two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and proved to round-trip against a simulated ECU (<code>findings/19</code>). It is still <b>unproven on real silicon</b>, so <code>procedure.verified</code> stays false and the writer stays inert until a spare-DME bench test (<code>BENCH_TEST_MS43.md</code>). <b>Correction:</b> flashing MS43 <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key) &mdash; the earlier "no seed/key" held for <i>reading</i> only; erase returns <code>0xA2</code> without it. The algorithm is weak and public, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
@@ -356,6 +357,7 @@ const PROFILES = {
   ms42: { proto: "ds2", addr: 0x12 },
   ms41: { proto: "ds2", addr: 0x12 },
   s54:  { proto: null,  addr: null },  // MSS54 protocol not configured here
+  mss50:{ proto: null,  addr: null },
   m5_2: { proto: null,  addr: null },  // Bosch M5.2, different protocol
   bms43:{ proto: null,  addr: null },  // DS2 at 0x12 like MS4x, but untested here
   bms46:{ proto: null,  addr: null },  // DS2 at 0x12 like MS4x, but untested here
@@ -716,7 +718,7 @@ const CS_MS43_ADD = [
   { name: "Calibration _mon addition", at: 0x72FFC }
 ];
 const CS_BOOT_MS43 = CS_MS43[0]; // kept for any older references
-function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : f === "M5.2" ? csM52Blocks(d) : f === "MS41" ? csMs41Blocks(d) : f === "M1.7" ? csM17Blocks(d) : f === "M3.x" ? csM3Blocks(d) : f === "MS40" ? csMs40Blocks(d) : f === "BMS43" ? csBms43Blocks(d) : f === "BMS46" ? csBms46Blocks(d) : []; }
+function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : f === "M5.2" ? csM52Blocks(d) : f === "MS41" ? csMs41Blocks(d) : f === "M1.7" ? csM17Blocks(d) : f === "M3.x" ? csM3Blocks(d) : f === "MS40" ? csMs40Blocks(d) : f === "MSS5x" ? csMssBlocks(d) : f === "BMS43" ? csBms43Blocks(d) : f === "BMS46" ? csBms46Blocks(d) : []; }
 
 // ---------- Bosch M5.2 (M44) checksums ----------
 // Decoded from the ECU's own check routine (0x2D78 onwards in the USA Z3 full
@@ -1020,6 +1022,53 @@ function csBms43Blocks(d) {
   return [["Calibration", 3], ["Program", 1], ["Boot", 0]].map(([name, n]) => ({ name, at: ok ? found[n].at : 0, init: 0, be: true, cal: n === 3,
     layoutOk: ok, ranges: ok ? found[n].ranges : [], note: "confirmed on two different ECUs" }));
 }
+// ---------- MSS5x: MSS50 (E36 M3 3.2), MSS52 (E39 M5), MSS54 / MSS54HP / CSL (S54) checksums ----------
+// Two processors, each with its own flash. A partial holds both calibrations, slave first; a full read holds both
+// chips, master first. The calibration ID stands three times at 0x3FB8 of the master's calibration. See findings/20.
+// CRC-16 (0x8005 reflected, start 0), big-endian, one set per processor:
+//   Calibration  at 0x3FFC. Covers the sector's upper 16 KB first, then 0x0000-0x3FFB. MSS52 and MSS54 calibrations are
+//                16 KB, so their upper half is erased; a partial leaves it out, and 16 KB of 0xFF leaves the CRC in the
+//                same state as the one byte 0xF0. MSS50: the published rule has no upper half; not proven on a real read.
+//   Program      from 0x10000 up to the word that the pointer at 0x10224 (master) or 0x10288 (slave) names.
+//   Boot         up to 0x3FFE (master) or 0x3FE2 (slave). Reported, never rewritten.
+const MSS_TYPES = { 211318: "MSS50", 211321: "MSS52", 211322: "MSS54", 211323: "MSS54HP", 211325: "MSS54HP" };
+function mssLayout(d) {
+  const n = d.length;
+  if (![0x8000, 0x10000, 0x80000, 0x100000].includes(n)) return null;
+  const full = n >= 0x80000, hp = n === 0x10000 || n === 0x100000, half = n / 2;
+  const cal = full ? { Slave: half + 0x8000, Master: 0x8000 } : { Slave: 0, Master: half };
+  const id = asciiAt(d, cal.Master + 0x3FB8, 16);
+  if (!/^2113\d{8}[0-9A-Z]{4}$/.test(id) || asciiAt(d, cal.Master + 0x3FB8, 48) !== id + id + id) return null;
+  const type = MSS_TYPES[id.slice(0, 6)];
+  if (!type || hp !== (type === "MSS54HP") || (full && type === "MSS50")) return null;
+  return { type, csl: id.startsWith("211325"), id, version: id.slice(8, 12), full, hp, half, cal };
+}
+function csMssBlocks(d) {
+  const m = mssLayout(d), be32 = a => (d[a] << 24 | d[a + 1] << 16 | d[a + 2] << 8 | d[a + 3]) >>> 0;
+  const out = Object.entries(m.cal).map(([cpu, at]) => {
+    const upper = m.hp || m.full ? [[at + 0x4000, at + 0x7FFF]] : [];
+    return { name: cpu + " calibration", at: at + 0x3FFC, be: true, cal: true, layoutOk: true,
+      init: upper.length || m.type === "MSS50" ? 0 : CRC_TAB[0xF0], ranges: [...upper, [at, at + 0x3FFB]],
+      note: m.type === "MSS50" ? "published rule, not yet proven on a real read" : "confirmed on 84 stock 32 and 64 KB files" };
+  });
+  if (!m.full) return out;
+  for (const [cpu, base, ptr, boot] of [["Slave", m.half, 0x10288, 0x3FE2], ["Master", 0, 0x10224, 0x3FFE]]) {
+    const entry = base + (m.hp ? 0x3E1C : 0x3DB2);                 // the program's line in the boot sector's own table
+    const first = be32(entry + 4), last = be32(entry + 8), end = be32(base + ptr);
+    const ok = first === 0x10000 && be32(entry + 12) === ptr && end > 0x10400 && end < Math.min(last, m.half - 1) && end % 2 === 0;
+    out.push({ name: cpu + " program", at: ok ? base + end : 0, init: 0, be: true, layoutOk: ok, ranges: ok ? [[base + first, base + end - 1]] : [], note: "confirmed on 13 full reads" });
+    out.push({ name: cpu + " boot", at: base + boot, init: 0, be: true, reportOnly: true, layoutOk: true, ranges: [[base, base + boot - 1]], note: "confirmed on 13 full reads" });
+  }
+  return out;
+}
+// The calibration verification number the car reports over OBD (mode 9) with this file.
+function mssCvn(d) {
+  const { Master: m, Slave: s } = mssLayout(d).cal;
+  return [d[m + 0x3FFC], d[s + 0x3FFD], d[s + 0x3FFC], d[m + 0x3FFD]].map((x, i) => (x ^ "5452".charCodeAt(i)).toString(16).toUpperCase().padStart(2, "0")).join("");
+}
+// The MSS50 rule is only used on a file in which at least one of the two checksums already fits it.
+const mss50Unproven = d => { const m = mssLayout(d); return !!m && m.type === "MSS50" && !csStatus(d).some(x => x.ok); };
+const MSS50_REFUSAL = "Neither MSS50 checksum in the loaded file fits the published rule, and that rule has not been proven on a real read. So it can't be told whether the file was edited or the rule is wrong, and no checksum was corrected. Start from an unedited read.";
 // A 64 KB EPROM image that holds one 32 KB Motronic read twice.
 const m17Doubled = d => d.length === 0x10000 && boschSw(d.slice(0, 0x8000)) !== null && d.slice(0, 0x8000).every((x, i) => x === d[0x8000 + i]);
 $("saveHalf").onclick = () => {
@@ -1063,8 +1112,8 @@ function csFixCal(d) {
 // Stored value of a block, and writing one back, in the byte order that block uses.
 function csStored(d, blk) { return blk.be ? d[blk.at] << 8 | d[blk.at + 1] : d[blk.at] | d[blk.at + 1] << 8; }
 function csPut(d, blk, v) { d[blk.at + (blk.be ? 1 : 0)] = v & 0xFF; d[blk.at + (blk.be ? 0 : 1)] = v >>> 8; }
-const csSupportedSize = d => d.length === MS42.size || (["M5.2", "MS41", "BMS43", "BMS46", "M1.7", "M3.x", "MS40"].includes(detectVersion(d).family) && csBlocksFor(d).length > 0);
-const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, a 128 KB or 16 KB M5.2 dump, a 128 KB BMS43 dump, a 256 KB or 32 KB BMS46 dump, a 32 KB M1.x dump, a 32 or 64 KB M3.x dump, or a 64 KB MS40 dump";
+const csSupportedSize = d => d.length === MS42.size || (["MSS5x", "M5.2", "MS41", "BMS43", "BMS46", "M1.7", "M3.x", "MS40"].includes(detectVersion(d).family) && csBlocksFor(d).length > 0);
+const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, a 128 KB or 16 KB M5.2 dump, a 128 KB BMS43 dump, a 256 KB or 32 KB BMS46 dump, a 32 KB M1.x dump, a 32 or 64 KB M3.x dump, a 64 KB MS40 dump, a 32 KB, 64 KB, 512 KB or 1 MB MSS52/MSS54 dump, or a 32 KB MSS50 dump";
 function csEntry(d, at) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const cnt = v.getUint16(at + 2, true), ranges = [];
@@ -1117,8 +1166,12 @@ $("csVerify").onclick = () => {
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const v = detectVersion(dump), blocks = csBlocksFor(dump);
   if (!blocks.length) { say("Unrecognised ECU family, so there is nothing this tool can check."); return; }
-  say(`Checksum check (${v.family}, software ${v.calVer}):`);
+  say(`Checksum check (${v.mss ? v.mss.type : v.family}, software ${v.calVer}):`);
   for (const t of csLines(csStatus(dump))) say("  " + t);
+  if (v.family === "MSS5x") {
+    if (v.mss.type !== "MSS50") say(`  Calibration verification number (CVN) the car reports with this file: ${mssCvn(dump)}`);
+    else say(mss50Unproven(dump) ? "  " + MSS50_REFUSAL : "  This file fits the published MSS50 rule.");
+  }
   if (v.family === "MS43") {
     say("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock and 5 MS43X001 bins; ranges are read from each block's own table.");
     for (const a of CS_MS43_ADD)
@@ -1145,13 +1198,14 @@ $("csFix").onclick = () => {
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
   const blk = csBlocksFor(dump).find(b => b.name === "Calibration" || b.cal);
-  if (!blk) { say("Calibration correction is only available for M1.x, M3.x, MS40, MS41, MS42, MS43, M5.2, BMS43 and BMS46 files."); return; }
+  if (!blk) { say("Calibration correction is only available for M1.x, M3.x, MS40, MS41, MS42, MS43, MSS5x, M5.2, BMS43 and BMS46 files."); return; }
+  if (mss50Unproven(dump)) { say(MSS50_REFUSAL + " Nothing was saved."); return; }
   const fixed = dump.slice(), done = csFixCal(fixed);
   if (!done) { say("Calibration block table is not readable, so it was not corrected."); return; }
   if (done.every(([, was, now]) => was === now)) say("Calibration checksum was already correct. Saving an unchanged copy.");
   else {
     for (const [name, was, now] of done) if (was !== now) say(`${name} checksum ${h16(was)} -> ${h16(now)}.`);
-    if (dump.length !== MS41_CAL && dump.length !== BMS46_CAL) say(`${fam === "M5.2" ? "The program checksum was" : "Boot and program checksums were"} not touched.`);
+    if (dump.length !== MS41_CAL && dump.length !== BMS46_CAL && !(fam === "MSS5x" && !mssLayout(dump).full)) say(`${fam === "M5.2" ? "The program checksum was" : "Boot and program checksums were"} not touched.`);
   }
   if (fam === "MS43") say("MS43: the two 32-bit _mon addition checksums are preserved as stored. If you changed any monitoring (_mon) parameter, correct those with a bench-verified tool.");
   const broke = csRegress(dump, fixed);
@@ -1229,6 +1283,8 @@ function findM52(d) {
 }
 function detectVersion(d) {
   const r = { family: null, ident: null, calVer: null, calOnly: false };
+  const mss = mssLayout(d);
+  if (mss) { r.family = "MSS5x"; r.mss = mss; r.calVer = mss.id; return r; }
   const m52 = findM52(d);
   if (m52) { r.family = "M5.2"; r.m52 = m52; r.calVer = m52.tag; return r; }
   const ms41 = ms41Layout(d);
@@ -1269,8 +1325,20 @@ function detectVersion(d) {
   if (calStart !== null) r.calVer = asciiAt(d, calStart + 8, 6);
   return r;
 }
+const mssKey = m => m.type + " " + m.version;                       // how a definition names the software it is for
 const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069", "43X001"] };
 function reportVersion(v, d) {
+  if (v.family === "MSS5x") {
+    const m = v.mss, car = { MSS50: "E36 M3 3.2, S50B32", MSS52: "E39 M5 / Z8, S62" }[m.type] || (m.csl ? "E46 M3 CSL, S54" : "S54");
+    say(`Siemens ${m.type} (${car}).  Calibration ${m.id}    Software ${m.version}    (${d.length / 1024} KB ${m.full ? "full read" : "calibration file"})`);
+    if (m.type === "MSS50") say(mss50Unproven(d) ? MSS50_REFUSAL : "This file fits the published MSS50 checksum rule, so 'Verify checksums' and the two fix buttons work on it.");
+    else say("'Verify checksums' and the two fix buttons work on this file. An edited calibration gets its own verification number (CVN); this page doesn't disguise it.");
+    const e = catalog.find(c => c.mss === mssKey(m));
+    say(m.type === "MSS50" ? 'Two MSS50 definitions are built in, and neither has been checked on a real read. Press "Find best match" in the map viewer to compare them.'
+      : e ? `Software ${m.version}: press "Find best match" in the map viewer to select its definition (${e.name}).`
+          : `No built-in map definition is marked for ${m.type} software ${m.version}. Map addresses differ between versions.`);
+    return;
+  }
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
     say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. Its DS2 flash is decoded (findings/03) but kept inert, so it will not write these images. Note: M5.2.1 units flash over K-line only if the program sits in in-system flash — an OTP chip (no window) needs a bench chip-swap.");
@@ -1338,7 +1406,7 @@ function reportVersion(v, d) {
   }
   if (v.doubled) { say("Bosch Motronic EPROM image: this 64 KB file holds the same 32 KB read twice. Press 'Save 32 KB half' and inspect that copy to use its maps and checksum."); return; }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
-  if (!v.ident) { say("Software: no MS42/MS43 ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump (S54 and older DME files are fine for the map viewer)."); return; }
+  if (!v.ident) { say("Software: no MS42/MS43 ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump (older DME files are fine for the map viewer)."); return; }
   say("Ident string (0x3F80): " + v.ident);
   say(`ECU family: ${v.family || "unknown"}    Calibration software ID: ${v.calVer || "unknown"}`);
   const known = v.family && KNOWN_VERSIONS[v.family] && KNOWN_VERSIONS[v.family].includes(v.calVer);
@@ -1506,7 +1574,21 @@ const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
 function preWriteCheck(orig, out) {
   const stop = [], warn = [], v = detectVersion(out);
   if (out.length !== orig.length) stop.push("the file size changed");
-  if (v.family === "M5.2" && csBlocksFor(out).length) {
+  if (v.family === "MSS5x") {
+    const m = v.mss, was = csStatus(orig), touched = (from, to) => [0, m.half].some(b => changedRanges(orig, out).some(([p, q]) => p < b + to && q >= b + from));
+    if (mss50Unproven(orig)) warn.push("no checksum was corrected: neither one in the loaded file fits the published MSS50 rule. Correct them with your flashing tool, or the ECU may refuse to run");
+    else csStatus(out).forEach((x, i) => {
+      if (!x.layoutOk) (x.blk.cal ? stop : warn).push(`the ${x.blk.name} checksum could not be located, so it was not checked`);
+      else if (!x.ok) (x.blk.reportOnly && was[i] && !was[i].ok ? warn : stop).push(`the ${x.blk.name} checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)})` + (x.blk.reportOnly ? "; this page never rewrites the boot sector" : '. Use "Fix all checksums"'));
+    });
+    if (!mssLayout(orig) || mssLayout(orig).id !== m.id) stop.push("the calibration ID changed; the DME compares it with its program and rejects a mismatch");
+    if (m.full && touched(0, 0x8000)) warn.push("the boot sector or the stored data after it (0x0000-0x7FFF of a processor) was changed; it belongs to one DME and holds its immobilizer data");
+    if (m.hp) for (const at of Object.values(m.cal)) if ([0x5A, 0xA5, 0x56, 0xC9].every((b, i) => out[at + 0x7FFC + i] === b)) stop.push("the last four bytes of a calibration hold the value that makes the DME start from the calibration instead of its program");
+    if (!m.full) warn.push("this file holds only the two calibrations, so the boot and program checksums are not in it and were not checked");
+    if (m.type !== "MSS50") warn.push(`the car will report calibration verification number ${mssCvn(out)}` + (mssCvn(out) !== mssCvn(orig) ? ` instead of ${mssCvn(orig)}, so an inspection can see that the calibration was changed` : ""));
+    else warn.push("the MSS50 checksum rule is published but has not been proven here on a real read");
+    warn.push(`the file only suits a DME with ${m.type} software ${m.version}; an edited or corrected file has not yet been run on an ECU`);
+  } else if (v.family === "M5.2" && csBlocksFor(out).length) {
     for (const x of csStatus(out)) {
       if (!x.layoutOk) stop.push(`the ${x.blk.name} checksum could not be located, so it was not checked`);
       else if (!x.ok) stop.push(`the ${x.blk.name} checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)})${x.blk.readOnly ? "; re-read the ECU" : '. Use "Fix all checksums"'}`);
@@ -1624,12 +1706,14 @@ function ds2IsReadOnly(data) {
 $("csFixAll").onclick = async () => {
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
-  if (!csBlocksFor(dump).length) { say("Checksum correction is only available for M1.x, M3.x, MS40, MS41, MS42, MS43, M5.2, BMS43 and BMS46 files."); return; }
+  if (!csBlocksFor(dump).length) { say("Checksum correction is only available for M1.x, M3.x, MS40, MS41, MS42, MS43, MSS5x, M5.2, BMS43 and BMS46 files."); return; }
   const st = csStatus(dump);
   for (const x of st.filter(x => !x.layoutOk)) say(`  ${x.blk.name}: block table differs from the known layout, so it will not be touched.`);
   const locked = st.filter(x => x.blk.readOnly && x.layoutOk && !x.ok);
   if (locked.length) { say(`Nothing was saved. The ${locked.map(x => x.blk.name).join(", ")} checksum is wrong, so the address saying where the calibration ends can't be trusted. Re-read the ECU instead of correcting this file.`); return; }
-  const bad = st.filter(x => x.layoutOk && !x.ok);
+  if (mss50Unproven(dump)) { say(MSS50_REFUSAL + " Nothing was saved."); return; }
+  for (const x of st.filter(x => x.blk.reportOnly && !x.ok)) say(`  ${x.blk.name}: the checksum is wrong, but this page never rewrites the boot sector. An HP-to-CSL conversion leaves it like this.`);
+  const bad = st.filter(x => x.layoutOk && !x.ok && !x.blk.reportOnly);
   if (!bad.length) { say(st.some(x => !x.layoutOk) ? "Every checksum this page could check is already correct; nothing to fix." : "Every recognised checksum is already correct; nothing to fix."); return; }
   const risky = bad.filter(x => x.blk.name !== "Calibration" && !x.blk.cal);
   if (risky.length) {
@@ -1640,14 +1724,14 @@ $("csFixAll").onclick = async () => {
       "\n\nThe corrected file is re-checked before saving. Continue?";
     if (!ask(msg)) { say("Cancelled. Nothing was saved."); return; }
   }
-  if (fam.startsWith("BMS4")) say("Note: normal map edits only change the calibration checksum. If you did not change program or boot code yourself, a wrong value there points to a bad read.");
+  if (fam.startsWith("BMS4") || (fam === "MSS5x" && risky.length)) say("Note: normal map edits only change the calibration checksum. If you did not change program or boot code yourself, a wrong value there points to a bad read.");
   else if (risky.some(x => x.blk.name === "Boot")) say("Note: the boot checksum was wrong, which means the bootloader area differs from what its checksum expects. That area is one-time programmable and holds the immobilizer data; a changed boot area needs boot-mode flashing, and a 512 KB file read over OBD must never be written in boot mode.");
   if (!fam.startsWith("BMS4") && risky.some(x => x.blk.name === "Program")) say(fam === "M5.2" || fam === "MS41" ? `Note: the ${fam} program checksum is confirmed on two full reads. If you did not change program code yourself, a wrong value here points to a bad read or an earlier edit.` : fam === "MS43" ? "Note: the MS43 program checksum start value is verified against 13 stock bins; its range table is read from the file." : "Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
   const out = dump.slice();
   for (const x of bad) { csPut(out, x.blk, x.calc); say(`${x.blk.name} checksum ${h16(x.stored)} -> ${h16(x.calc)}`); }
   const after = csStatus(out);
-  if (!after.every(x => !x.layoutOk || x.ok)) { say("Re-check failed after correction, so nothing was saved."); return; }
-  say("Re-checked the corrected file: every recognised checksum is OK.");
+  if (!after.every(x => !x.layoutOk || x.ok || x.blk.reportOnly)) { say("Re-check failed after correction, so nothing was saved."); return; }
+  say(`Re-checked the corrected file: every ${after.some(x => x.blk.reportOnly && !x.ok) ? "checksum except the boot sector's" : "recognised checksum"} is OK.`);
   if (fam === "MS43") say("The two 32-bit _mon addition checksums (program 0x6FDAE, calibration 0x72FFC) are preserved as stored and were not recomputed. If you edited any monitoring (_mon) parameter, correct those with a bench-verified tool before flashing.");
   const ranges = changedRanges(dump, out);
   say(`Only the checksum bytes differ from your file (${ranges.length} range(s), ${ranges.reduce((n, [a, b]) => n + b - a + 1, 0)} bytes).`);
@@ -1878,6 +1962,7 @@ function xdfWarn(fileName) {
   if (xdf.seg) {
     if (xdf.segOn) say(`This definition describes a ${xdf.binSize / 1024} KB partial dump. Its addresses were mapped into your ${dump.length / 1024} KB full image (partial = ${xdf.seg.map(([f, l, t]) => hx(t) + "-" + hx(t + l - 1)).join(" + ")}).`);
     else if (dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte partial dump or a ${xdf.fullSize}-byte full image, but the loaded file is ${dump.length} bytes.`);
+    if (xdf.mss && v.mss && mssKey(v.mss) !== xdf.mss) say(`Warning: this definition is for ${xdf.mss}, but the file is ${mssKey(v.mss)}. Addresses differ between versions, so don't edit with it.`);
     if (!csBlocksFor(dump).length) say("Note: this page cannot calculate or correct this ECU's checksums, so an edited file must have them corrected with another tool before it is written.");
   } else if (xdf.legacy) {
     if (xdf.binSize && dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte image but the loaded file is ${dump.length} bytes. Addresses will not line up.`);
@@ -1914,6 +1999,10 @@ function xdfWarn(fileName) {
     else if (dump.length !== 0x10000) say("Warning: this MS43 definition expects a 512 KB dump or the 64 KB calibration slice.");
   } else if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
   if (!xdf.legacy && !xdf.bms46 && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
+  if (xdf.mss === "MSS50") {
+    const l = mssLayout(dump);
+    say(l && l.type === "MSS50" ? "Warning: this MSS50 definition has not been checked on a real read. Compare the values with what you expect before you edit." : "Warning: this definition is for a 32 KB MSS50 file (E36 M3 3.2), and this file isn't one. Don't trust the values shown.");
+  }
   if (ensureWork()) xdfFit();
   if (!xdf.legacy && xdf.base512 == null && /^[0-9A-Z]{6}$/.test(v.calVer || "") && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
 }
@@ -2091,6 +2180,7 @@ async function catFetch(e) {
   if (e.m3) p.m3 = e.m3;
   if (e.bms46) p.bms46 = e.bms46;
   if (e.bms43) p.bms43 = e.bms43;
+  if (e.mss) p.mss = e.mss;
   if (e.fitTypical != null) p.fitTypical = e.fitTypical;
   if (e.noChecksum) p.noChecksum = true;
   if (e.full) { p.seg = e.full.seg; p.fullSize = e.full.size; }
@@ -2122,8 +2212,9 @@ $("xdfFind").onclick = async () => {
   if (ms40Ident(dump)) { say("No map definition for the MS40 is publicly known, so there is nothing to match."); return; }
   const swB = boschSw(dump), sw17 = swB && catalog.some(e => defSw(e) === swB) ? swB : null;
   if (swB && sw17 === null) say(`No built-in definition was made from software ${swB}; trying the others.`);
-  const ms45 = ms45Layout(dump);
-  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : sw17 !== null ? catalog.filter(e => defSw(e) === sw17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
+  const ms45 = ms45Layout(dump), mss = mssLayout(dump), keyM = mss && mssKey(mss), swM = mss && catalog.some(e => e.mss === keyM) ? keyM : null;
+  if (mss && !swM) say(mss.type === "MSS50" ? "The calibration ID doesn't name the MSS50 version (3.18, 4.13 or 4.16) a definition is for; trying both MSS50 definitions." : `No built-in definition was made for ${keyM}; trying the other ${mss.type} ones.`);
+  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : mss ? catalog.filter(e => swM ? e.mss === swM : e.mss && e.mss.split(" ")[0] === mss.type) : sw17 !== null ? catalog.filter(e => defSw(e) === sw17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
@@ -2148,6 +2239,11 @@ $("xdfFind").onclick = async () => {
       : t ? `${t.e.name} is for software ${sw41}, but its tables don't all line up with this file. Don't rely on it.`
       : `No built-in definition is for MS41 software ${sw41}. Don't use one made for another version.`);
     if (t) $("xdfBuiltin").value = String(catalog.indexOf(t.e));
+  } else if (swM) {
+    const t = res[0], typ = t.e.fitTypical != null ? t.e.fitTypical : 100;
+    say(t.pct < 0 || t.pct >= typ - 3 ? `Best match: ${t.e.name}, by software number ${mss.version}. Pick it in the list and press Load.`
+      : `${t.e.name} is for software ${mss.version}, but fewer values than usual sit inside its limits. Check them before you trust it.`);
+    $("xdfBuiltin").value = String(catalog.indexOf(t.e));
   } else if (sw17 !== null) {
     const t = res.find(x => defSw(x.e) === sw17);
     if (!t) return;
@@ -2173,7 +2269,8 @@ $("mapSave").onclick = async () => {
   const out = work.slice(), fam = detectVersion(out).family, calIn = (a) => a >= 0x48000 && a <= 0x4FFFF;
   const stray = ranges.filter(([a, b]) => !(calIn(a) && calIn(b)));
   if (stray.length && fam === "MS42") say(`Warning: ${stray.length} edited range(s) lie outside the calibration section (${stray.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}). The definition may not match this file.`);
-  if ((fam === "M5.2" || fam === "MS41" || fam === "BMS46" || fam === "BMS43" || fam === "M1.7" || fam === "M3.x" || fam === "MS40") && csBlocksFor(out).length) {
+  if (mss50Unproven(workSrc)) say(MSS50_REFUSAL);
+  else if ((fam === "MSS5x" || fam === "M5.2" || fam === "MS41" || fam === "BMS46" || fam === "BMS43" || fam === "M1.7" || fam === "M3.x" || fam === "MS40") && csBlocksFor(out).length) {
     const done = csFixCal(out);
     if (fam === "BMS46") for (const b of csBlocksFor(out).filter(b => b.name === "Program" && b.layoutOk))     // the sensor curves are in the program
       if (ranges.some(([x, y]) => b.ranges.some(([p, q]) => x <= q && y >= p))) {
@@ -2206,7 +2303,7 @@ $("mapSave").onclick = async () => {
     const broke = csRegress(workSrc, out);
     if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
     say("The two 32-bit _mon addition checksums are preserved as stored; if you changed a monitoring (_mon) parameter, correct those with a bench-verified tool.");
-  } else say("Not a recognised M1.x, M3.x, MS40, MS41, MS42, MS43, M5.2, BMS43 or BMS46 file; the checksum was NOT corrected.");
+  } else say("Not a recognised M1.x, M3.x, MS40, MS41, MS42, MS43, MSS5x, M5.2, BMS43 or BMS46 file; the checksum was NOT corrected.");
   say(`Edited ranges (${ranges.length}):`);
   for (const [a, b] of ranges.slice(0, 20)) say(`  ${hx(a)} - ${hx(b)} (${b - a + 1} bytes)${fam === "MS42" ? "  [" + sectionOf(a) + "]" : ""}`);
   if (ranges.length > 20) say(`  ...and ${ranges.length - 20} more`);
@@ -2229,64 +2326,88 @@ $("mapSave").onclick = async () => {
 //
 //  WHY A REGISTRY, NOT THREE DRIVERS
 //  ---------------------------------
-//  MS43 flashes over an authenticated KWP2000 OBD session. MS42/MS41 (DS2)
-//  and Bosch M5.2 (M44) do NOT: they are written in boot-mode / on the bench.
-//  So each family declares a `transport`, and the orchestrator dispatches:
-//     "kwp-obd"  -> the real cable-flash path (MS43 only)
+//  MS43 flashes over DS2 (address 0x12). MS42/MS41 (also DS2 diag) and Bosch
+//  M5.2 (M44) are NOT cable-flashed here: they are written in boot-mode / on
+//  the bench. Each family declares a `transport`, and the orchestrator
+//  dispatches:
+//     "ds2-obd"  -> the DS2 cable-flash path (MS43)
+//     "kwp-obd"  -> the KWP2000 cable-flash path (MS45, cal-only)
 //     "bench"    -> the page only prepares + checksum-checks the image;
 //                   writing is done with a BDM / boot-pin / chip tool.
 //
 //  THE BRICKING-CRITICAL PIECE (OBD drivers) IS NOT A KERNEL
 //  --------------------------------------------------------
 //  This generation uploads NO RAM kernel (that is a Tricore/BSL thing).
-//  MS41/MS42/MS43 are DS2, no auth; the ECU's resident bootloader does the
-//  erase/program. So the bricking-critical piece is the FLASH PROCEDURE:
-//  the exact DS2 erase/write telegrams and addressing. These are now decoded
-//  from the 11MDS43.prg programming SGBD (erase 0x06, write 0x07, read 0x0A;
-//  see findings/08). The telegram field-encoding and checksum below remain
-//  unverified until proven on a spare/bench DME, so procedure.verified stays
-//  false and the writer stays inert. (00FLASH.PRG is the KWP2000 flasher for
-//  the later auth-bearing ECUs; it does not apply to the DS2 M54.)
-//  No ECU in this lineup uses a cryptographic challenge-response: every
-//  SEED_KEY/LOGIN job is engine adaptation, a fixed command or transport
-//  (full SGBD decode). S54's SEED_KEY has mult/xor arithmetic, but it runs
-//  on the PC clock (time S5), not an ECU seed, so it too is a random-init,
-//  not a key. security is null for all of them.
+//  MS41/MS42/MS43 are DS2; the ECU's resident bootloader does the erase/
+//  program. So the bricking-critical piece is the FLASH PROCEDURE: the exact
+//  DS2 telegrams, addressing and security unlock. For MS43 these are now
+//  RESOLVED (findings/19) from two independent public flashers (nfsx/ms42-wiki
+//  and a decompile of the MS4x Flasher) and proved to round-trip against a
+//  simulated ECU, but they are NOT bench-proven on real silicon, so
+//  procedure.verified stays false and the writer stays inert.
+//  CORRECTION: flashing MS43 DOES require a security-access unlock (seed
+//  90 "BMW" nonce -> key; erase returns 0xA2 without it). The earlier
+//  "no seed/key" was true for READING only. The key algorithm is weak and
+//  public (not a secret BMW key): key[i] = f[(nonce+i)%f[1]] + f[18+i]
+//  + f[41+i]. S54's SEED_KEY, by contrast, runs on the PC clock, not an ECU
+//  seed, so it is a random-init, not a real challenge-response.
 // ============================================================================
 
 const FLASH_DRIVERS = {
 
-  // ---- MS43 : Siemens, M54. DS2 program-flash (open, no auth, no kernel). --
+  // ---- MS43 : Siemens, M54. DS2 program-flash. Field encoding RESOLVED
+  //      (findings/19), still bench-pending -> writer stays inert. --
   ms43: {
     name: "Siemens MS43 / MS430069",
-    transport: "kwp-obd",
+    transport: "ds2-obd",
     size: 0x80000,                                   // 512 KB
+    // File offsets. The flash<->file map is NOT 1:1 (see flashMap): the program
+    // sits high in flash (0x90000+) but low in the file (0x10000+). Everything
+    // below file 0x10000 (boot + EWS/ISN + the CS-overlay gap) is never written.
     regions: {
       boot:    [0x00000, 0x03FFF],                   // bootloader      — never written
       ews:     [0x04000, 0x07FFF],                   // EWS/ISN + adapt — never written
-      program: [0x08000, 0x6FFFF],
-      cal:     [0x70000, 0x7FFFF]
+      low:     [0x08000, 0x0FFFF],                   // CS-overlay gap  — never written
+      program: [0x10000, 0x6FFFF],                   // -> flash 0x90000
+      cal:     [0x70000, 0x7FFFF]                    // -> flash 0x70000 (1:1)
     },
-    protect:    ["boot", "ews"],                     // enforced no matter what a mode asks
+    // file offset -> ECU flash address (findings/19, from the real MS4x Flasher
+    // read/write map, cross-checked with nfsx/ms42-wiki).
+    flashMap: [
+      { file: [0x00000, 0x0FFFF], flash: 0x00000 },  // boot/EWS/low : 1:1, read-only
+      { file: [0x10000, 0x6FFFF], flash: 0x90000 },  // program      : file +0x80000
+      { file: [0x70000, 0x7FFFF], flash: 0x70000 }   // calibration  : 1:1
+    ],
+    protect:    ["boot", "ews", "low"],              // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
-    security:   null,   // MS43 SEED_KEY is an engine-adaptation query, not 0x27 security (proven by SGBD decode) — no login needed
-    // DS2 program-flash command set, AUTHORITATIVE for MS43 from its WinKFP
-    // programming SGBD 11MDS43.prg (the flash SGBDs use MDSxx naming, not
-    // *FLASH* -- the earlier "no MS43 flash SGBD" conclusion was wrong; see
-    // findings/08_MS42_MS43_flash_authoritative.md). Telegram = 12 <len> <cmd>
-    // ... <xor cksum>; address is a caller arg patched in. NO seed/key, NO
-    // login. NB: MS43 READ = 0x0A, which DIFFERS from the M5.2/MS41 family
-    // (0x0D) -- same DS2 family, not an identical command set.
+    // Security access IS required to erase/write (correction: the earlier "no
+    // seed/key" was true for READ only). The algorithm is weak and fully public
+    // — not a secret BMW key — but the handshake is mandatory; erase returns
+    // status 0xA2 without it. seed 90 "BMW" <nonce>; key[i] = (f[(nonce+i)%f[1]]
+    // + f[18+i] + f[41+i]) & 0xFF. (findings/19; grantUser/ms4x-flasher
+    // SecurityAccess.cs; nfsx/ms42-wiki.)
+    security:   {
+      seedReq: function (nonce) { return [0x90, 0x42, 0x4D, 0x57, nonce & 0xFF]; },
+      keyFromSeed: function (frame, nonce) {                 // frame = full DS2 reply incl. addr,len,xor
+        const L = frame[1], k = [];
+        for (let i = 0; i < 4; i++) k.push((frame[(nonce + i) % L] + frame[18 + i] + frame[41 + i]) & 0xFF);
+        return k;
+      }
+    },
+    // DS2 flash routine, RESOLVED from two independent public implementations
+    // (findings/19): the SGBD's "erase 06 / write 07" is really one 0x07 routine
+    // with a sub-function byte, plus a separate 0x06 memory read. Telegram =
+    // 12 <len> <data...> <xor>; addresses are 24-bit big-endian ECU FLASH
+    // addresses (map the file offset through flashMap first).
     ds2Flash: {
       addr: 0x12,
-      progBaud: [0x91, 0x00, 0x25, 0x80, 0x03],  //  BAUDRATEN_LESEN  12 08 91 00 25 80 03
-      erase:    [0x06],           //  FLASH_LOESCHEN        12 09 06 <addr4> 02
-      write:    [0x07],           //  FLASH_SCHREIBEN       cmd 07, built from the loaded BIN buffer
-      writeEnd: [0x07, 0x02],     //  FLASH_SCHREIBEN_ENDE
-      read:     [0x0A]            //  FLASH_LESEN           12 04 0A   (NOT 0x0D)
+      read:    [0x06, 0x00],      //  06 00 <A2 A1 A0> <n>     n<=123; reply len = n+4
+      erase:   [0x07, 0x0F],      //  07 0F <A2 A1 A0> 00      A1=busy(poll) A0=done A2=unlock
+      prepare: [0x07, 0x06],      //  07 06 <A2 A1 A0> 00      resp[8]==1
+      write:   [0x07, 0x02],      //  07 02 <A2 A1 A0> <n> ..  n<=118; skip FF FF; resp[8]==1
+      reset:   [0x11, 0x00]
     },
-    procedure:  { verified: false },   // MS43 DS2 flash procedure now AUTHORITATIVE (11MDS43.prg): erase 0x06, write 0x07, read 0x0A, no seed/key. Region map present (regions above). Still false: the exact address/length field encoding + checksum, and the cal checksum, need bench verification on a spare DME; write addresses come from WinKFP flash data (.C0x/.P0x).
-    kwp:        { tgt: 0x12, src: 0xF1 },
+    procedure:  { verified: false },   // Field encoding + flash/file map now RESOLVED and simulator-proven (findings/19). STILL FALSE on purpose: unproven on real silicon (erase sub-status timing on a live AM29F400, the cal-erase-address discrepancy, a read-back/restore). Writer stays inert until a spare-DME bench test. See BENCH_TEST_MS43.md.
     // Page cannot compute MS43 program/calibration checksums; the image must
     // already carry correct ones from the tool that built it. Boot cs only.
     canComputeChecksum: false,
@@ -2404,9 +2525,20 @@ function drvWriteRanges(drv, modeKey) {
 
 let flFw = null, flAbort = false, flBusy = false;
 
+// A cable-flash driver is one that writes over the OBD port: KWP2000 (MS45) or
+// DS2 (MS43). Everything else is a bench/boot-mode ECU the page only prepares.
+function obdCableFlash(drv) { return drv.transport === "kwp-obd" || drv.transport === "ds2-obd"; }
+
+// file offset -> ECU flash address for a driver with a flashMap (identity otherwise)
+function fileToFlash(drv, fileAddr) {
+  if (!drv.flashMap) return fileAddr;
+  for (const seg of drv.flashMap) if (fileAddr >= seg.file[0] && fileAddr <= seg.file[1]) return seg.flash + (fileAddr - seg.file[0]);
+  throw new Error("file offset " + hx(fileAddr) + " is outside the flash map");
+}
+
 // ---- readiness / status ----------------------------------------------------
 function flReadiness(drv) {
-  if (drv.transport !== "kwp-obd") {
+  if (!obdCableFlash(drv)) {
     return { ready: false, bench: true, miss: [] };   // bench drivers never cable-flash
   }
   const miss = [];
@@ -2532,10 +2664,59 @@ async function flReadMem(addr, len) {                   // 0x23 ReadMemoryByAddr
   return out;
 }
 
-// ---- OBD cable flash (MS43) ------------------------------------------------
+// ---- DS2 flash primitives (MS43) -------------------------------------------
+// The resolved DS2 flash routine (findings/19). Each runs only if the writer is
+// un-gated (procedure.verified === true), which it is NOT in the shipped build.
+async function ds2Unlock(drv) {
+  const addr = drv.ds2Flash.addr;
+  const nonce = 1 + Math.floor(Math.random() * 23);           // 1..23
+  const rep = await ds2Transact(ds2Frame(addr, drv.security.seedReq(nonce)));
+  if (!rep.length || rep[2] !== 0xA0) throw new Error("seed request refused");
+  if (rep[1] === 0x05) { say("ECU already unlocked."); return; }
+  const key = drv.security.keyFromSeed(rep, nonce);
+  const k = await ds2Transact(ds2Frame(addr, [0x90, ...key]));
+  if (!k.length || k[2] !== 0xA0) throw new Error("unlock key rejected");
+  say("Security access granted.");
+}
+async function ds2Erase(drv, flashAddr) {
+  const addr = drv.ds2Flash.addr;
+  for (let poll = 0; poll < 600; poll++) {
+    const r = await ds2Transact(ds2Frame(addr, [...drv.ds2Flash.erase, (flashAddr >> 16) & 0xFF, (flashAddr >> 8) & 0xFF, flashAddr & 0xFF, 0x00]));
+    if (!r.length) throw new Error("no erase reply at " + hx(flashAddr));
+    if (r[2] === 0xA1) { await sleep(300); continue; }         // busy, poll
+    if (r[2] === 0xA2) throw new Error("erase refused: security access required (0xA2)");
+    if (r[2] === 0xA0) return;
+    throw new Error("erase status " + h16(r[2]) + " at " + hx(flashAddr));
+  }
+  throw new Error("erase did not finish at " + hx(flashAddr));
+}
+async function ds2Routine(drv, bytes, what, flashAddr) {   // prepare/write: require resp[8]==1
+  const r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes));
+  if (!r.length) throw new Error("no " + what + " reply at " + hx(flashAddr));
+  if (r[2] === 0xA2) throw new Error(what + " refused: security access required");
+  if (r[2] !== 0xA0) throw new Error(what + " status " + h16(r[2]) + " at " + hx(flashAddr));
+  if (r[8] !== 1) throw new Error(what + " routine sub-status " + h16(r[8]) + " at " + hx(flashAddr));
+}
+async function ds2WriteRegion(drv, fileA, fileB) {
+  const data = flFw, flash0 = fileToFlash(drv, fileA), len = fileB - fileA + 1;
+  let off = 0;
+  while (off < len) {
+    if (flAbort) throw new Error("aborted");
+    while (off + 1 < len && data[fileA + off] === 0xFF && data[fileA + off + 1] === 0xFF) off += 2;  // skip erased pairs
+    if (off >= len) break;
+    let n = Math.min(118, len - off);
+    while (n > 2 && data[fileA + off + n - 2] === 0xFF && data[fileA + off + n - 1] === 0xFF) n -= 2;
+    const a = flash0 + off;
+    await ds2Routine(drv, [...drv.ds2Flash.write, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n, ...data.slice(fileA + off, fileA + off + n)], "write", a);
+    off += n;
+    if ((off & 0xFFF) < 0x100) status(`Write ${hx(fileA)} ${off}/${len}`);
+  }
+}
+
+// ---- OBD cable flash (MS43 over DS2; MS45 over KWP) ------------------------
 async function flRun() {
   const drv = activeDriver();
-  if (drv.transport !== "kwp-obd") { say(`${drv.name} is a bench/boot ECU — use "Prepare image", not "Write to ECU".`); return; }
+  if (!obdCableFlash(drv)) { say(`${drv.name} is a bench/boot ECU — use "Prepare image", not "Write to ECU".`); return; }
   const chk = flRefresh();
   if (!chk.ready) { say("Write refused — driver incomplete: " + chk.miss.join(", ") + "."); return; }
   if (!flFw || flFw.length !== drv.size) { say(`Choose a valid ${drv.size}-byte ${drv.name} image first.`); return; }
@@ -2544,72 +2725,63 @@ async function flRun() {
   try { ranges = drvWriteRanges(drv, $("flMode").value); }
   catch (e) { say("Write refused: " + e.message); return; }
   const rtxt = ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ");
-  say(`Write scope: ${rtxt}. Protected regions (${drv.protect.join(", ")}) are never written.`);
+  say(`Write scope (file offsets): ${rtxt}. Protected regions (${drv.protect.join(", ")}) are never written.`);
 
   say(WRITE_CHECKLIST);
   if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis is experimental and unproven on your hardware. Proceed?`)) { say("Cancelled."); return; }
 
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
+  const ds2 = drv.transport === "ds2-obd";
   try {
     // 1. backup
     status("Backup"); say("Reading a full backup before touching anything...");
-    const backup = await flReadMem(0, drv.size), bhash = await sha256Bytes(backup);
+    const backup = await obdReadImage(drv, "full"), bhash = await sha256Bytes(backup);
     const url = URL.createObjectURL(new Blob([backup], { type: "application/octet-stream" }));
     const an = document.createElement("a"); an.href = url; an.download = `${$("flEcu").value}_backup_${Date.now()}.bin`; an.click();
     URL.revokeObjectURL(url);
     say("Backup saved to downloads. SHA-256 " + bhash);
     if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing written."); return; }
 
-    // 2. programming session (+ security access only if this ECU uses one)
-    status("Session"); await kwp([0x10, 0x85]);
-    say("Programming session open.");
-    if (drv.security) {
-      say("Requesting seed...");
-      const seed = flData(await kwp([0x27, drv.security.seedLevel])).slice(1);
-      if (seed.every(b => b === 0)) say("ECU returned a zero seed (already unlocked).");
-      else {
-        const key = drv.security.keyFromSeed(Uint8Array.from(seed));
-        await kwp([0x27, drv.security.seedLevel + 1, ...key]);
-        say("Security access granted.");
-      }
-    } else {
-      say("No security access on this ECU (SEED_KEY is adaptation-only).");
-    }
+    // 2. unlock / programming session
+    status("Session");
+    if (ds2) { say("Unlocking (DS2 security access)..."); await ds2Unlock(drv); }
+    else { await kwp([0x10, 0x85]); say("Programming session open."); }
 
-    // 3. erase + write + verify. No RAM kernel: the ECU's resident bootloader
-    //    does the work over DS2 (see ms43.ds2Flash above, decoded from the DS2
-    //    flash SGBDs):
-    //      erase  12 09 06 00 AA BB CC PP   (24-bit addr big-endian, param PP)
-    //      write  12 .. 07 <addr..> <data>  (after K-line param set)
-    //      end    12 .. 07 02
-    //      read   12 04 0D
-    //    The telegrams actually sent below are still KWP2000-framed PLACEHOLDERS
-    //    (wrong for DS2) and are NOT rewritten to the DS2 set yet: the exact
-    //    field split + checksum are unverified and FLASH053/FLASH_L is not
-    //    positively MS43's own flash file. To finish: wire ms43.ds2Flash through
-    //    ds2Frame/ds2Transact and prove on a spare DME; then procedure.verified.
+    // 3. erase + write + verify, region by region.
     for (const [a, b] of ranges) {
       if (flAbort) throw new Error("aborted");
       const len = b - a + 1, data = flFw.slice(a, b + 1);
-      status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)}...`);
-      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);  // UNVERIFIED placeholder: MS43 DS2 erase telegram undecoded (00FLASH.PRG is KWP2000, not applicable)
-      await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
-      for (let off = 0; off < len; off += 0xFE) {
-        if (flAbort) throw new Error("aborted");
-        await kwp([0x36, ...data.slice(off, off + 0xFE)]);
-        if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`);
+      if (ds2) {
+        const flash0 = fileToFlash(drv, a);
+        status(`Erase ${hx(flash0)}`); say(`Erasing flash ${hx(flash0)} (file ${hx(a)}-${hx(b)})...`);
+        await ds2Erase(drv, flash0);
+        await ds2Routine(drv, [...drv.ds2Flash.prepare, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x00], "prepare", flash0);
+        say(`Writing file ${hx(a)}-${hx(b)} -> flash ${hx(flash0)}...`);
+        await ds2WriteRegion(drv, a, b);
+        say(`Verifying ${hx(a)}-${hx(b)}...`);
+        const back = await ds2MemRead(drv.ds2Flash.addr, flash0, len);
+        let ok = true;
+        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at flash ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
+        if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
+        say(`  file ${hx(a)}-${hx(b)} verified OK.`);
+      } else {
+        // MS45 KWP2000 path (also inert) — ReadMemoryByAddress-based.
+        status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)} (KWP)...`);
+        await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
+        await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+        for (let off = 0; off < len; off += 0xFE) { if (flAbort) throw new Error("aborted"); await kwp([0x36, ...data.slice(off, off + 0xFE)]); if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`); }
+        await kwp([0x37]);
+        const back = await flReadMem(a, len);
+        let ok = true;
+        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(a + i)}`); break; }
+        if (!ok) throw new Error("verify failed at " + hx(a));
+        say(`  ${hx(a)}-${hx(b)} verified OK.`);
       }
-      await kwp([0x37]);
-      say(`Verifying ${hx(a)}-${hx(b)}...`);
-      const back = await flReadMem(a, len);
-      let ok = true;
-      for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(a + i)}: wrote ${data[i].toString(16)}, read ${back[i].toString(16)}`); break; }
-      if (!ok) throw new Error("verify failed at " + hx(a) + " — NOT resetting; power stays on, re-flash this range");
-      say(`  ${hx(a)}-${hx(b)} verified OK.`);
     }
 
     // 4. reset
-    status("Reset"); await kwp([0x11, 0x01]);
+    status("Reset");
+    if (ds2) await ds2Transact(ds2Frame(drv.ds2Flash.addr, drv.ds2Flash.reset)); else await kwp([0x11, 0x01]);
     say("Flash complete and verified. ECU reset. Keep power on a few seconds.");
     status("Flash OK");
   } catch (e) {
@@ -2651,36 +2823,60 @@ async function ds2MemRead(ecuAddr, addr, len) {
   }
   return out;
 }
-async function obdReadRange(drv, addr, len) {
+async function obdReadRange(drv, flashAddr, len) {   // flashAddr is an ECU flash address
   const proto = obdReadProto(drv);
-  if (proto === "kwp") return flReadMem(addr, len);                     // KWP2000 0x23 ReadMemoryByAddress (MS45)
-  if (proto === "ds2") return ds2MemRead(drv.ds2Flash ? drv.ds2Flash.addr : 0x12, addr, len);
+  if (proto === "kwp") return flReadMem(flashAddr, len);                // KWP2000 0x23 ReadMemoryByAddress (MS45)
+  if (proto === "ds2") return ds2MemRead(drv.ds2Flash ? drv.ds2Flash.addr : 0x12, flashAddr, len);
   throw new Error("no documented OBD read primitive for " + drv.name + " — read it on the bench");
+}
+// Read a whole image (scope "full") or just the calibration (scope "cal") into a
+// FILE-ordered buffer, translating each file region to its ECU flash address
+// through the driver's flashMap. For MS43 this is what makes the program section
+// (file 0x10000 -> flash 0x90000) read correctly (findings/19).
+async function obdReadImage(drv, scope) {
+  if (scope === "cal") {
+    // calReadAddr (MS41) gives the flash range the ECU uses for the cal; otherwise
+    // map the cal file region through the flashMap (1:1 for MS43 cal).
+    const [c0, c1] = drv.calReadAddr || drv.regions.cal;
+    const len = c1 - c0 + 1;
+    const flash = drv.calReadAddr ? c0 : fileToFlash(drv, c0);
+    const out = new Uint8Array(len); out.fill(0xFF);
+    out.set(await obdReadRange(drv, flash, len), 0);
+    return out;
+  }
+  const out = new Uint8Array(drv.size); out.fill(0xFF);
+  const segs = drv.flashMap || [{ file: [0, drv.size - 1], flash: 0 }];
+  for (const seg of segs) {
+    if (flAbort) throw new Error("aborted");
+    const [f0, f1] = seg.file, len = f1 - f0 + 1;
+    say(`  reading file ${hx(f0)}-${hx(f1)} from flash ${hx(seg.flash)}...`);
+    out.set(await obdReadRange(drv, seg.flash, len), f0);
+  }
+  return out;
 }
 async function flReadBackup() {
   const drv = activeDriver();
   if (!port) { say("Connect the K-line cable first (Connect in the K-line tab), then read here."); return; }
   const proto = obdReadProto(drv);
   if (!proto) { say(`${drv.name}: no OBD read primitive — this ECU is read on the bench, not over the cable.`); return; }
-  let a = 0, b = drv.size - 1;
-  if ($("flReadScope").value === "cal" && drv.regions.cal) [a, b] = drv.calReadAddr || drv.regions.cal;
-  const len = b - a + 1;
-  if (!ask(`READ ${drv.name}  ${hx(a)}-${hx(b)}  (${len} bytes) over ${proto.toUpperCase()}.\n\n` +
+  const scope = ($("flReadScope").value === "cal" && drv.regions.cal) ? "cal" : "full";
+  const len = scope === "cal" ? (drv.regions.cal[1] - drv.regions.cal[0] + 1) : drv.size;
+  if (!ask(`READ ${drv.name} (${scope === "cal" ? "calibration" : "full image"}, ${len} bytes) over ${proto.toUpperCase()}.\n\n` +
            `This is READ-ONLY — it cannot harm the ECU — but it is EXPERIMENTAL: the diagnostic memory-read and its address mapping are not yet verified on a car, and a full read is slow.\n\n` +
            `Ignition ON, engine OFF, battery/charger on. The image is read TWICE and the two copies compared before any file is offered.\n\nStart the read?`)) { say("Cancelled."); return; }
   flBusy = true; flAbort = false; $("flAbort").disabled = false; flRefresh();
   const dl = (name, bin) => { const u = URL.createObjectURL(new Blob([bin], { type: "application/octet-stream" })); const an = document.createElement("a"); an.href = u; an.download = name; an.click(); URL.revokeObjectURL(u); };
   try {
-    say(`--- Reading ${drv.name} ${hx(a)}-${hx(b)} over ${proto.toUpperCase()} (pass 1 of 2) ---`);
-    const r1 = await obdReadRange(drv, a, len), h1 = await sha256Bytes(r1);
+    say(`--- Reading ${drv.name} ${scope} over ${proto.toUpperCase()} (pass 1 of 2) ---`);
+    const r1 = await obdReadImage(drv, scope), h1 = await sha256Bytes(r1);
     say("Pass 1 SHA-256: " + h1);
     if (flAbort) throw new Error("aborted");
     say("--- Reading again (pass 2 of 2) to verify ---");
-    const r2 = await obdReadRange(drv, a, len), h2 = await sha256Bytes(r2);
+    const r2 = await obdReadImage(drv, scope), h2 = await sha256Bytes(r2);
     say("Pass 2 SHA-256: " + h2);
     if (h1 === h2) {
       say("Both passes match — the backup reads consistently.");
-      dl(`${$("flEcu").value}_read_${hx(a)}-${hx(b)}_${Date.now()}.bin`, r1);
+      dl(`${$("flEcu").value}_read_${scope}_${Date.now()}.bin`, r1);
       say("Saved to downloads. Still verify against a bench read before trusting it for a restore — this read path is unproven.");
       status("Read OK");
     } else {

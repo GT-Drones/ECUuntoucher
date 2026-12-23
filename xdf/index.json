@@ -8,7 +8,6 @@
     "version": "2701",
     "fitTypical": 88,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -23,7 +22,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 2701"
   },
   {
     "file": "hw1401_V4_Complete.xdf.gz",
@@ -33,7 +33,6 @@
     "app": "MSS54 hardware 1401 (definition HW 211322001401JD34), 32 KB partial dump",
     "version": "1401",
     "checked": false,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -48,7 +47,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54 1401"
   },
   {
     "file": "hw2501_V4_Complete.xdf.gz",
@@ -59,7 +59,6 @@
     "version": "2501",
     "fitTypical": 88,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -74,7 +73,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 2501"
   },
   {
     "file": "hw1901_V4_Complete.xdf.gz",
@@ -85,7 +85,6 @@
     "version": "1901",
     "fitTypical": 88,
     "checked": false,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -100,7 +99,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 1901"
   },
   {
     "file": "BMW_506_CHIP_965__public.xdf.gz",
@@ -134,11 +134,22 @@
     "checked": false
   },
   {
+    "file": "MSS50_318.xdf.gz",
+    "name": "MSS50_318",
+    "binSize": 32768,
+    "mask": "E36 M3 3.2 Euro S50B32 (MSS50)",
+    "app": "MSS50 software 3.18, 32 KB files: fuel, ignition, VANOS, knock and limits. Not checked on a real read",
+    "version": "3.18",
+    "checked": false,
+    "mss": "MSS50"
+  },
+  {
     "file": "M3-MSS50_1_5WK9.xdf.gz",
     "name": "M3-MSS50_1_5WK9",
     "binSize": 32768,
-    "mask": "M3",
-    "app": "2001 M3 MSS50.1, 32 KB files (Galletto 1260 flash tool)"
+    "mask": "E36 M3 3.2 Euro S50B32 (MSS50)",
+    "app": "Older definition for MSS50 versions 3.18, 4.13 and 4.16, 32 KB files; many maps unnamed. Not checked on a real read",
+    "mss": "MSS50"
   },
   {
     "file": "BMW_M3_506_soft965.xdf.gz",
@@ -166,7 +177,6 @@
     "version": "2001",
     "fitTypical": 88,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -181,7 +191,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 2001"
   },
   {
     "file": "BMW_ecu402_soft599.xdf.gz",
@@ -220,7 +231,6 @@
     "version": "2601",
     "fitTypical": 88,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -235,7 +245,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54 2601"
   },
   {
     "file": "745i_singleCHIP_64K.xdf.gz",
@@ -287,7 +298,6 @@
     "version": "2801",
     "fitTypical": 88,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -302,7 +312,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54 2801"
   },
   {
     "file": "E36_EuroM3_dme075.xdf.gz",
@@ -330,7 +341,6 @@
     "version": "1701",
     "fitTypical": 89,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -345,7 +355,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54 1701"
   },
   {
     "file": "hw1501_V4_Complete.xdf.gz",
@@ -356,7 +367,6 @@
     "version": "1501",
     "fitTypical": 90,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -371,7 +381,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54 1501"
   },
   {
     "file": "BMW_990_318i_soft070.xdf.gz",
@@ -396,7 +407,6 @@
     "version": "1801",
     "fitTypical": 85,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -411,7 +421,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 1801"
   },
   {
     "file": "hw0401_V4_Complete.xdf.gz",
@@ -422,7 +433,6 @@
     "version": "0401",
     "fitTypical": 88,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -437,17 +447,17 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 0401"
   },
   {
     "file": "hw1301_V4_Complete.xdf.gz",
     "name": "hw1301_V4_Complete",
     "binSize": 32768,
-    "mask": "E46 M3 / Z3 M S54",
-    "app": "MSS54 hardware 1301 (definition HW 211321001301D40B), 32 KB partial dump",
+    "mask": "E39 M5 / Z8 S62 (MSS52)",
+    "app": "MSS52 software 1301 (definition HW 211321001301D40B), 32 KB partial dump",
     "version": "1301",
     "checked": false,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -462,7 +472,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS52 1301"
   },
   {
     "file": "BMW_dme_404.xdf.gz",
@@ -501,7 +512,6 @@
     "version": "0301",
     "fitTypical": 87,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 1048576,
       "seg": [
@@ -516,7 +526,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54HP 0301"
   },
   {
     "file": "BMW173HakenTTBiggerMapsV11.xdf.gz",
@@ -569,7 +580,6 @@
     "version": "2101",
     "fitTypical": 89,
     "checked": true,
-    "noChecksum": true,
     "full": {
       "size": 524288,
       "seg": [
@@ -584,7 +594,8 @@
           32768
         ]
       ]
-    }
+    },
+    "mss": "MSS54 2101"
   },
   {
     "file": "MS43X001_64kb.xdf.gz",
@@ -603,8 +614,7 @@
     "mask": "E30 engine swap (MSS54 donor, hw 2601/2801)",
     "app": "MSS54 (non-HP) 32 KB partial, swap-specific items for retrofitting an S54/MSS54 into an E30 chassis (P2GR/MSS54-XDFs, Engine Swap XDFs)",
     "version": "2601/2801-swap",
-    "checked": false,
-    "noChecksum": true
+    "checked": false
   },
   {
     "file": "MSS54_MSS54HP_v1801_v2001_v2501_v2701_E30_Swap_Items.xdf.gz",
@@ -613,8 +623,7 @@
     "mask": "E30 engine swap (MSS54HP donor, hw 1801/2001/2501/2701)",
     "app": "MSS54HP 64 KB partial, swap-specific items for retrofitting an S54/MSS54HP into an E30 chassis (P2GR/MSS54-XDFs, Engine Swap XDFs)",
     "version": "1801/2001/2501/2701-swap",
-    "checked": false,
-    "noChecksum": true
+    "checked": false
   },
   {
     "file": "M5.2_hw40_0261203667_EURO.xdf.gz",

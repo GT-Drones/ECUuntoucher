@@ -1,0 +1,103 @@
+# MS43 OBD flash — bench-test procedure
+
+The purpose of this run is to **prove the MS43 flash on a spare DME before the
+writer is ever enabled.** Nothing in the shipped toolbox writes to an ECU: the
+Flash tab's *Write to ECU* button is disabled while `procedure.verified` is
+`false` in the `ms43` driver (`index.html`). This document is the checklist to
+clear that flag only after a successful bench run.
+
+> **One rule above all:** do this on a **spare** MS43, never your running car's
+> DME, and keep a full, verified backup before any erase. A bad or interrupted
+> write bricks the ECU. The field-encoding is resolved and simulator-proven
+> (`findings/19`) but **not proven on real silicon** — that is what this test is.
+
+## 0. What you need
+
+- A **spare** MS43 (`430069`) DME. The bench unit in this project has corrosion
+  under the Terminal-30 pin (see the diagnostics thread) — run the ident step
+  first; if it will not talk, fix the power path before anything else.
+- A bench power supply, 12–13.8 V, with enough current headroom (a healthy MS43
+  idles around 150–200 mA with the relay latched).
+- A **K+DCAN cable with a switch, genuine FTDI FT232RL**, switch set to the
+  **K-line** position. (DS2 is single-wire K-line, 9600 8E1.)
+- Bench wiring, cable OBD socket → ECU connector (X60001):
+  - OBD **pin 7 (K-line)** → ECU **pin 3 (K-line)**
+  - OBD **pin 16** → **+12 V**; ECU **pin 1 (T15)**, **pin 7 (T30)**, **pin 8 (T87)** → **+12 V**
+  - OBD **pins 4/5** and ECU **pins 4/5/6** → common **ground**
+- Chrome or Edge (the page talks to the cable over Web Serial).
+
+## 1. Ident (no writing)
+
+Non-destructive, ~30 s, and it clears the single biggest unknown — does the ECU
+boot and talk.
+
+1. Open the page, pick **MS43** at the top, go to the **K-line** tab, **Connect**.
+2. Press **Ident**. You want an ident string + software version back.
+   - **Reply:** the C167 booted and the K-line path is good. Continue.
+   - **Silence:** stop. Fix power / the T30 corrosion first (diagnostics thread).
+
+## 2. Full backup read (twice, hash-compared)
+
+Still non-destructive. This proves the **read addressing and the file↔flash map**
+(`findings/19`) on your actual ECU, and gives you the restore image.
+
+1. Flash tab → **Backup (read-only)** → scope **Full image** → **Read ECU → backup**.
+2. The page reads the whole image **twice** and compares SHA-256. It only offers
+   the file if both passes match. Save it. Keep it safe.
+3. **Sanity-check the backup** before trusting it:
+   - Load it on the **Inspect** tab: it must detect **MS43 / 430069** and show
+     **all three CRC16 OK**. A backup that does not inspect clean is not a valid
+     restore image — do not proceed.
+   - If you have a known-good bench read of the same ECU (e.g. a chip/BDM read),
+     compare them. They must match.
+4. Only with a clean, verified full backup in hand do you go on.
+
+## 3. Prove the write on the spare (calibration-only first)
+
+This is the step that is currently gated off. To run it you temporarily enable
+the writer **on a test build**, do a **calibration-only** write of an image you
+can verify, and confirm the read-back.
+
+1. Build the image: take the backup from step 2, make one tiny, reversible
+   calibration change on the **Maps** tab, **Save** (the page re-fixes the MS43
+   CRC16), and keep both the original and the edited file.
+2. In a local copy of `index.html`, set `procedure: { verified: true }` in the
+   `ms43` driver. **Do not commit this.** It is a bench-only toggle.
+3. Flash tab → scope **Calibration only** → tick the *I have a full backup,
+   stable 12 V, and this is a spare / bench DME* box → **Write to ECU**.
+   - The page unlocks (DS2 security access), erases the cal sector `0x70000`,
+     writes `file 0x70000–0x7FFEE`, then reads it back and byte-compares.
+   - It must report **verified OK** and reset the ECU.
+4. Power-cycle, Ident again, and read the cal back (step 2, scope Calibration):
+   it must equal your edited file.
+5. Confirm the ECU still **starts and runs** with the edited cal, then (optional)
+   flash the original cal back and confirm again.
+
+### Things to watch / confirm on the bench
+
+- **Security unlock** — the seed reply length (expect 46) and that the computed
+  key is accepted. If erase returns `0xA2`, the unlock did not take.
+- **Cal-erase address discrepancy** (`findings/19`): the decompiled reference
+  erases `0x90000` again before the *cal* prepare, where nfsx and the AM29F400
+  sector map say the cal erase is at `0x70000`. We implement `0x70000`. Watch the
+  erase sub-status; if the cal erase misbehaves, this is the first thing to
+  revisit.
+- **Timing** — erase can take seconds; the page polls the `0xA1` busy status.
+- **Baud** — leave it at 9600 for the test; the high-rate switch is a speed
+  optimisation, not needed to prove correctness.
+
+## 4. Full (program + calibration) — only after cal passes
+
+Repeat step 3 with scope **Full: program + calibration**. This erases/writes the
+program section (`file 0x10000 → flash 0x90000`, ~384 KB) as well as the cal.
+Boot and EWS are never touched. Verify read-back and that the ECU runs.
+
+## 5. Enabling the writer for real
+
+Only after **cal and full writes both pass on the bench, with a clean read-back
+and a running ECU**, change `procedure: { verified: true }` in `index.html` and
+commit it — together with a one-line note of the ECU, date and software version
+it was proven on. Until then it ships inert.
+
+If anything fails mid-write: **do not power-cycle.** Keep 12 V on, reconnect, and
+re-flash the same range, or restore the backup with a bench/BDM tool.
