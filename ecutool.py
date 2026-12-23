@@ -213,7 +213,7 @@ def bms43_layout(d):
 
 # Siemens MSS50 (E36 M3 3.2), MSS52 (E39 M5), MSS54 / MSS54HP / CSL (S54). Two processors, each with its
 # own flash. A partial holds both calibrations, slave first; a full read holds both chips, master first.
-# The calibration ID stands three times at 0x3FB8 of the master's calibration. See findings/19.
+# The calibration ID stands three times at 0x3FB8 of the master's calibration. See findings/20.
 MSS_TYPES = {b"211318": "MSS50", b"211321": "MSS52", b"211322": "MSS54", b"211323": "MSS54HP", b"211325": "MSS54HP"}
 
 
@@ -667,7 +667,7 @@ def cs_bms43_blocks(d):
             for name, n in (("Calibration", 3), ("Program", 1), ("Boot", 0))]
 
 
-# MSS5x. CRC-16 (0x8005 reflected, start 0), big-endian, one set per processor; see findings/19.
+# MSS5x. CRC-16 (0x8005 reflected, start 0), big-endian, one set per processor; see findings/20.
 #   Calibration  at 0x3FFC. Covers the sector's upper 16 KB first, then 0x0000-0x3FFB. MSS52 and MSS54
 #                calibrations are 16 KB, so their upper half is erased; a partial leaves it out, and
 #                16 KB of 0xFF leaves the CRC in the same state as the one byte 0xF0.

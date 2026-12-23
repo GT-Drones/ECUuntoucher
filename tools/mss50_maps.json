@@ -1,6 +1,6 @@
 {
  "name": "MSS50 software 3.18 (E36 M3 3.2 Euro), 32 KB calibration",
- "note": "Not checked on a real read. Addresses are offsets into the 32 KB calibration file (slave half first). See findings/19.",
+ "note": "Not checked on a real read. Addresses are offsets into the 32 KB calibration file (slave half first). See findings/20.",
  "source": "Addresses, sizes and scales: Rustle333/MSS50 (RomRaider, version 3.18), compared with the older M3-MSS50_1_5WK9 definition by Raul. Only maps whose axes sit directly in front of them are listed.",
  "tables": [
   {

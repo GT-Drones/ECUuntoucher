@@ -2,7 +2,7 @@
 """Build xdf/MSS50_318.xdf.gz from tools/mss50_maps.json, and check that its addresses are consistent.
 
 Each map must have its axes directly in front of it (x, then y, then the values), and no two items may overlap.
-That is a check of the published addresses, not of a real read; see findings/19.
+That is a check of the published addresses, not of a real read; see findings/20.
 """
 import gzip
 import json

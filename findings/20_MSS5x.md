@@ -82,7 +82,7 @@ show whether the maps line up.
 - `hw1301` was listed as an E46 M3 definition, but its number `211321001301` is MSS52. The list now says so.
 
 ## Reproduce
-    python findings/19_MSS5x_scripts/verify_mss5x.py YOUR_READ.bin [...]
+    python findings/20_MSS5x_scripts/verify_mss5x.py YOUR_READ.bin [...]
     python tools/build_mss50_xdf.py
 
 The reads are not in this repository.
