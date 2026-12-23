@@ -701,7 +701,7 @@ const CS_MS43_ADD = [
   { name: "Calibration _mon addition", at: 0x72FFC }
 ];
 const CS_BOOT_MS43 = CS_MS43[0]; // kept for any older references
-function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : f === "M5.2" ? csM52Blocks(d) : []; }
+function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : f === "M5.2" ? csM52Blocks(d) : f === "MS41" ? csMs41Blocks(d) : []; }
 
 // ---------- Bosch M5.2 (M44) checksums ----------
 // Decoded from the ECU's own check routine (0x2D78 onwards in the USA Z3 full
@@ -770,6 +770,82 @@ function csM52Blocks(d) {
   out.push(descriptor);
   return out;
 }
+// ---------- Siemens MS41 checksums ----------
+// CRC-16 as on MS42/MS43, stored little-endian. Addresses here are CPU
+// addresses. Reproduced on real files from five calibrations; see findings/12.
+//   Boot         0x0000-0x1C13, start 0x4711, stored at 0x1C80.
+//   Program      0x2100, 0x4000 and 0x20000 up to three end addresses the program
+//                holds as a table at 0x22EC. Start value: two ID digits at 0x2066.
+//                Stored at 0x2050.
+//   Calibration  15 or 16 sections. The first word of a section is the offset of its
+//                checksum, and the next section follows that. Start value: two ID
+//                digits at +0x0E.
+//   Index        list of those sections at +0x5DFE, built and checked like a section.
+// A programmer read has address line A14 crossed, so every pair of 16 KB pages is
+// swapped; a read through the ECU itself is in CPU order. XOR-ing a CPU address with
+// `flip` gives the file offset in either. The 24 KB file is the calibration only.
+const MS41_FULL = 0x40000, MS41_CAL = 0x6000;
+function ms41Layout(d) {
+  for (const [size, cal, flip] of [[MS41_FULL, 0x10000, 0x4000], [MS41_FULL, 0x10000, 0], [MS41_CAL, 0, 0]]) {
+    const at = cal ^ flip;
+    if (d.length === size && d[at] === 0x4E && d[at + 1] === 0 && d[at + 2] === 0xFF && d[at + 3] === 0xFF &&
+        d.subarray(at + 14, at + 22).every(x => x >= 0x30 && x <= 0x39)) return { cal, flip };
+  }
+  return null;
+}
+function csMs41Blocks(d) {
+  const { cal, flip } = ms41Layout(d), full = d.length === MS41_FULL;
+  const le = a => d[a ^ flip] | d[(a ^ flip) + 1] << 8, be = a => d[a ^ flip] << 8 | d[(a ^ flip) + 1];
+  const spans = (a, end) => {                 // CPU range [a, end) as file ranges, page by page
+    const o = [];
+    while (a < end) { const b = Math.min(end, (a | 0x3FFF) + 1); o.push([a ^ flip, (b - 1) ^ flip]); a = b; }
+    return o;
+  };
+  // ---- calibration ----
+  const init = be(cal + 14), secs = [];
+  let at = 0;
+  while (secs.length < 32 && at < 0x5DFE && le(cal + at) !== 0xFFFF) {
+    const nxt = le(cal + at);
+    if (nxt <= at || nxt > 0x5DFC || nxt & 1) break;
+    secs.push([at, nxt]); at = nxt + 2;
+  }
+  const idx = le(cal + 0x5DFE);
+  let layoutOk = secs.length > 0 && le(cal + at) === 0xFFFF && idx > 0x5E00 && idx <= 0x5EFE && !(idx & 1);
+  if (layoutOk) {                             // the index lists every section start + 2, then where the last one ends
+    const listed = new Set(), want = new Set([at, ...secs.map(([a]) => a + 2)]);
+    for (let a = 0x5E00; a < idx; a += 2) listed.add(le(cal + a));
+    layoutOk = listed.size === want.size && [...want].every(x => listed.has(x));
+  }
+  const ignored = !!(d[(cal + 7) ^ flip] & 0x10);
+  const calBlk = (name, a, b) => ({ name, at: (cal + b) ^ flip, init, cal: true, layoutOk, ranges: spans(cal + a, cal + b), ignored, note: "calibration section" });
+  const out = layoutOk ? [...secs.map(([a, b], i) => calBlk(`Calibration ${i + 1}`, a, b)), calBlk("Calibration index", 0x5DFE, idx)]
+                       : [{ ...calBlk("Calibration", 0, 2), ranges: [] }];
+  if (!full) return out;
+  // ---- boot and program ----
+  // table of JMPS records at 0x22EC: FA 03 <end>, FA 00 F0 22, FA 00 <end> x 3
+  const end3 = le(0x22EE), end2 = le(0x22F6), end1 = le(0x22FA);
+  const table = be(0x22EC) === 0xFA03 && be(0x22F0) === 0xFA00 && be(0x22F2) === 0xF022 && be(0x22F4) === 0xFA00 &&
+    be(0x22F8) === 0xFA00 && be(0x22FC) === 0xFA00 && le(0x22FE) === 0x1C14 &&
+    end1 > 0x2100 && end1 <= 0x4000 && end2 > 0x4000 && end2 <= 0x8000 && end3 > 0;
+  out.push({ name: "Boot", at: 0x1C80 ^ flip, init: 0x4711, layoutOk: table, ranges: spans(0, 0x1C14),
+    note: "confirmed on 3 full reads, all with the same boot code" });
+  out.push({ name: "Program", at: 0x2050 ^ flip, init: be(0x2066), layoutOk: table, ignored: d[0x205C ^ flip] === 0xFF,
+    ranges: table ? [...spans(0x2100, end1), ...spans(0x4000, end2), ...spans(0x20000, 0x30000 + end3)] : [],
+    note: "confirmed on 2 full reads with different program code" });
+  return out;
+}
+// One line per checksum, except that MS41's calibration sections (up to 17) are
+// counted together and only the wrong ones are listed.
+function csLines(st) {
+  const cal = st.filter(x => x.blk.cal), many = cal.length > 2, good = cal.filter(x => x.ok).length;
+  const lines = many ? [`Calibration: ${good} of ${cal.length} checksums correct  ${good === cal.length ? "OK" : "MISMATCH"}`] : [];
+  for (const x of st) if (!(many && x.blk.cal && x.ok))
+    lines.push(!x.layoutOk ? `${x.blk.name}: block table differs from the known layout, so this tool can't check it.`
+      : `${x.blk.name}: stored ${h16(x.stored)}, calculated ${h16(x.calc)}  ${x.ok ? "OK" : "MISMATCH"}  (${x.blk.note})`);
+  for (const [what, x] of [["calibration", cal[0]], ["program", st.find(x => x.blk.name === "Program")]])
+    if (x && x.blk.ignored) lines.push(`Note: the ECU's own ${what} check is switched off in this file.`);
+  return lines;
+}
 // Corrects the checksum(s) belonging to the calibration area; returns [name, was, now] per block, or null if one can't be located.
 function csFixCal(d) {
   const blks = csBlocksFor(d).filter(b => b.name === "Calibration" || b.cal);
@@ -779,7 +855,8 @@ function csFixCal(d) {
 // Stored value of a block, and writing one back, in the byte order that block uses.
 function csStored(d, blk) { return blk.be ? d[blk.at] << 8 | d[blk.at + 1] : d[blk.at] | d[blk.at + 1] << 8; }
 function csPut(d, blk, v) { d[blk.at + (blk.be ? 1 : 0)] = v & 0xFF; d[blk.at + (blk.be ? 0 : 1)] = v >>> 8; }
-const csSupportedSize = d => d.length === MS42.size || (detectVersion(d).family === "M5.2" && csM52Blocks(d).length > 0);
+const csSupportedSize = d => d.length === MS42.size || (["M5.2", "MS41"].includes(detectVersion(d).family) && csBlocksFor(d).length > 0);
+const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, or a 128 KB or 16 KB M5.2 dump";
 function csEntry(d, at) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const cnt = v.getUint16(at + 2, true), ranges = [];
@@ -794,7 +871,7 @@ function csRanges(d, blk) {
   return csEntry(d, blk.at).ranges.map(([a, b]) => [a & m, b & m]);
 }
 function csLayoutOk(d, blk) {
-  if (blk.m52) return blk.layoutOk;
+  if ("layoutOk" in blk) return blk.layoutOk;
   if (blk.fileRanges) {
     const r = csRanges(d, blk);
     return r.length >= 1 && r.length <= 16 && r.every(([a, b]) => a <= b && b < d.length);
@@ -817,15 +894,11 @@ function csAddStored(d, at) { return new DataView(d.buffer, d.byteOffset, d.byte
 const h16 = v => "0x" + v.toString(16).toUpperCase().padStart(4, "0");
 
 $("csVerify").onclick = () => {
-  if (!dump || !csSupportedSize(dump)) { say("Inspect a 512 KB MS42/MS43 dump, or a 128 KB or 16 KB M5.2 dump, first."); return; }
+  if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const v = detectVersion(dump), blocks = csBlocksFor(dump);
   if (!blocks.length) { say("Unrecognised ECU family, so there is nothing this tool can check."); return; }
   say(`Checksum check (${v.family}, software ${v.calVer}):`);
-  for (const blk of blocks) {
-    if (!csLayoutOk(dump, blk)) { say(`  ${blk.name}: block table differs from the known layout, so this tool can't check it.`); continue; }
-    const stored = csStored(dump, blk), calc = csCompute(dump, blk);
-    say(`  ${blk.name}: stored ${h16(stored)}, calculated ${h16(calc)}  ${stored === calc ? "OK" : "MISMATCH"}  (${blk.note})`);
-  }
+  for (const t of csLines(csStatus(dump))) say("  " + t);
   if (v.family === "MS43") {
     say("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock bins; ranges are read from each block's own table.");
     for (const a of CS_MS43_ADD)
@@ -834,16 +907,16 @@ $("csVerify").onclick = () => {
 };
 
 $("csFix").onclick = () => {
-  if (!dump || !csSupportedSize(dump)) { say("Inspect a 512 KB MS42/MS43 dump, or a 128 KB or 16 KB M5.2 dump, first."); return; }
+  if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
-  const blk = csBlocksFor(dump).find(b => b.name === "Calibration");
-  if (!blk) { say("Calibration correction is only available for MS42, MS43 and M5.2 files."); return; }
+  const blk = csBlocksFor(dump).find(b => b.name === "Calibration" || b.cal);
+  if (!blk) { say("Calibration correction is only available for MS41, MS42, MS43 and M5.2 files."); return; }
   const fixed = dump.slice(), done = csFixCal(fixed);
   if (!done) { say("Calibration block table is not readable, so it was not corrected."); return; }
   if (done.every(([, was, now]) => was === now)) say("Calibration checksum was already correct. Saving an unchanged copy.");
   else {
     for (const [name, was, now] of done) if (was !== now) say(`${name} checksum ${h16(was)} -> ${h16(now)}.`);
-    say(`${fam === "M5.2" ? "The program checksum was" : "Boot and program checksums were"} not touched.`);
+    if (dump.length !== MS41_CAL) say(`${fam === "M5.2" ? "The program checksum was" : "Boot and program checksums were"} not touched.`);
   }
   if (fam === "MS43") say("MS43: the two 32-bit _mon addition checksums are preserved as stored. If you changed any monitoring (_mon) parameter, correct those with a bench-verified tool.");
   const broke = csRegress(dump, fixed);
@@ -871,6 +944,12 @@ function detectVersion(d) {
   const r = { family: null, ident: null, calVer: null, calOnly: false };
   const m52 = findM52(d);
   if (m52) { r.family = "M5.2"; r.m52 = m52; r.calVer = m52.tag; return r; }
+  const ms41 = ms41Layout(d);
+  if (ms41) {
+    r.family = "MS41"; r.calVer = asciiAt(d, (ms41.cal ^ ms41.flip) + 14, 8);
+    if (d.length === MS41_FULL) r.ident = asciiAt(d, 0x2025 ^ ms41.flip, 7);
+    return r;
+  }
   if (d.length === 0x8000) { r.calOnly = true; r.calVer = asciiAt(d, 8, 6); return r; }
   if (d.length !== 0x80000) return r;
   const ident = asciiAt(d, 0x3F80, 64);
@@ -887,6 +966,11 @@ function reportVersion(v) {
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
     say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. Its DS2 flash is decoded (findings/03) but kept inert, so it will not write these images. Note: M5.2.1 units flash over K-line only if the program sits in in-system flash — an OTP chip (no window) needs a bench chip-swap.");
+    return;
+  }
+  if (v.family === "MS41") {
+    say(`Siemens MS41 (BMW M52 6-cyl).  Calibration ID: ${v.calVer}${v.ident ? "    BMW no. " + v.ident : ""}`);
+    say("'Verify checksums' and the two fix buttons work on 256 KB full reads and 24 KB calibration reads. No MS41 map definition is built in: load your own .xdf in the map viewer.");
     return;
   }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
@@ -1066,6 +1150,18 @@ function preWriteCheck(orig, out) {
     if (out.length === M52_PARTIAL) warn.push("this is a 16 KB calibration-only read, so the program checksum is not in it and was not checked");
     warn.push("a 0261203667 (EU) image and a 0261203668 (USA) image are not interchangeable; match the hardware number on your DME");
     warn.push("the M5.2 checksums match stock reads, but a corrected file has not yet been run on an ECU");
+  } else if (v.family === "MS41") {
+    const st = csStatus(out), full = out.length === MS41_FULL, { cal, flip } = ms41Layout(out);
+    const inCal = a => !full || ((a ^ flip) >= cal && (a ^ flip) < cal + MS41_CAL);
+    const outside = changedRanges(orig, out).some(([a, b]) => !inCal(a) || !inCal(b));
+    for (const x of st) {
+      if (!x.layoutOk) (x.blk.cal || outside ? stop : warn).push(`the ${x.blk.name} checksum could not be located, so it was not checked`);
+      else if (!x.ok) (x.blk.ignored ? warn : stop).push(`the ${x.blk.name} checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)})` + (x.blk.ignored ? ", though the ECU's own check of it is switched off in this file" : '. Use "Fix all checksums"'));
+    }
+    if (!full) warn.push("this is a 24 KB calibration-only read, so the boot and program checksums are not in it and were not checked");
+    else warn.push(flip ? "this file is in programmer order (16 KB pages swapped); write it only with a tool that expects that order" : "this file is in ECU address order, not programmer order; do not write it straight to the flash chip");
+    warn.push("MS41 calibrations only suit the matching software; check the calibration ID against your DME");
+    warn.push("the MS41 checksums match real reads, but a file corrected here has not yet been run on an ECU");
   } else if (xdf && (xdf.legacy || xdf.noChecksum) && v.family !== "MS42" && v.family !== "MS43") {
     if (out.every(x => x === 0xFF) || out.every(x => x === 0x00)) stop.push("the file is entirely blank (all 0xFF or all 0x00)");
     const okSz = [xdf.binSize, xdf.fullSize].filter(Boolean);
@@ -1119,16 +1215,16 @@ function ds2IsReadOnly(data) {
 }
 
 $("csFixAll").onclick = async () => {
-  if (!dump || !csSupportedSize(dump)) { say("Inspect a 512 KB MS42/MS43 dump, or a 128 KB or 16 KB M5.2 dump, first."); return; }
+  if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
-  if (!csBlocksFor(dump).length) { say("Checksum correction is only available for MS42, MS43 and M5.2 files."); return; }
+  if (!csBlocksFor(dump).length) { say("Checksum correction is only available for MS41, MS42, MS43 and M5.2 files."); return; }
   const st = csStatus(dump);
   for (const x of st.filter(x => !x.layoutOk)) say(`  ${x.blk.name}: block table differs from the known layout, so it will not be touched.`);
   const locked = st.filter(x => x.blk.readOnly && x.layoutOk && !x.ok);
   if (locked.length) { say(`Nothing was saved. The ${locked.map(x => x.blk.name).join(", ")} checksum is wrong, so the address saying where the calibration ends can't be trusted. Re-read the ECU instead of correcting this file.`); return; }
   const bad = st.filter(x => x.layoutOk && !x.ok);
   if (!bad.length) { say(st.some(x => !x.layoutOk) ? "Every checksum this page could check is already correct; nothing to fix." : "Every recognised checksum is already correct; nothing to fix."); return; }
-  const risky = bad.filter(x => x.blk.name !== "Calibration");
+  const risky = bad.filter(x => x.blk.name !== "Calibration" && !x.blk.cal);
   if (risky.length) {
     const names = risky.map(x => x.blk.name).join(" and ");
     const msg = `About to rewrite the ${names} checksum.\n\n` +
@@ -1138,7 +1234,7 @@ $("csFixAll").onclick = async () => {
     if (!ask(msg)) { say("Cancelled. Nothing was saved."); return; }
   }
   if (risky.some(x => x.blk.name === "Boot")) say("Note: the boot checksum was wrong, which means the bootloader area differs from what its checksum expects. That area is one-time programmable and holds the immobilizer data; a changed boot area needs boot-mode flashing, and a 512 KB file read over OBD must never be written in boot mode.");
-  if (risky.some(x => x.blk.name === "Program")) say(fam === "M5.2" ? "Note: the M5.2 program checksum is confirmed on two full reads. If you did not change program code yourself, a wrong value here points to a bad read." : fam === "MS43" ? "Note: the MS43 program checksum start value is verified against 13 stock bins; its range table is read from the file." : "Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
+  if (risky.some(x => x.blk.name === "Program")) say(fam === "M5.2" || fam === "MS41" ? `Note: the ${fam} program checksum is confirmed on two full reads. If you did not change program code yourself, a wrong value here points to a bad read or an earlier edit.` : fam === "MS43" ? "Note: the MS43 program checksum start value is verified against 13 stock bins; its range table is read from the file." : "Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
   const out = dump.slice();
   for (const x of bad) { csPut(out, x.blk, x.calc); say(`${x.blk.name} checksum ${h16(x.stored)} -> ${h16(x.calc)}`); }
   const after = csStatus(out);
@@ -1515,13 +1611,14 @@ $("mapSave").onclick = async () => {
   const out = work.slice(), fam = detectVersion(out).family, calIn = (a) => a >= 0x48000 && a <= 0x4FFFF;
   const stray = ranges.filter(([a, b]) => !(calIn(a) && calIn(b)));
   if (stray.length && fam === "MS42") say(`Warning: ${stray.length} edited range(s) lie outside the calibration section (${stray.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}). The definition may not match this file.`);
-  if (fam === "M5.2" && csBlocksFor(out).length) {
+  if ((fam === "M5.2" || fam === "MS41") && csBlocksFor(out).length) {
     const done = csFixCal(out);
-    if (done) for (const [name, was, now] of done) say(`${name} checksum ${h16(was)} -> ${h16(now)}.`);
+    if (done) { for (const [name, was, now] of done) if (was !== now || fam === "M5.2") say(`${name} checksum ${h16(was)} -> ${h16(now)}.`); }
     else say("The calibration checksum could not be located, so it was NOT corrected.");
     const broke = csRegress(workSrc, out);
     if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
-    for (const x of csStatus(out)) say(`  Re-check ${x.blk.name}: ${!x.layoutOk ? "not recognised" : x.ok ? "OK" : "still wrong (was already wrong in the loaded file)"}`);
+    if (fam === "MS41") for (const t of csLines(csStatus(out))) say("  Re-check " + t);
+    else for (const x of csStatus(out)) say(`  Re-check ${x.blk.name}: ${!x.layoutOk ? "not recognised" : x.ok ? "OK" : "still wrong (was already wrong in the loaded file)"}`);
   } else if (fam === "MS42") {
     const blk = CS_BLOCKS.find(b => b.name === "Calibration");
     if (csLayoutOk(out, blk)) {
@@ -1543,7 +1640,7 @@ $("mapSave").onclick = async () => {
     const broke = csRegress(workSrc, out);
     if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
     say("The two 32-bit _mon addition checksums are preserved as stored; if you changed a monitoring (_mon) parameter, correct those with a bench-verified tool.");
-  } else say("Not a recognised MS42, MS43 or M5.2 file; the checksum was NOT corrected.");
+  } else say("Not a recognised MS41, MS42, MS43 or M5.2 file; the checksum was NOT corrected.");
   say(`Edited ranges (${ranges.length}):`);
   for (const [a, b] of ranges.slice(0, 20)) say(`  ${hx(a)} - ${hx(b)} (${b - a + 1} bytes)${fam === "MS42" ? "  [" + sectionOf(a) + "]" : ""}`);
   if (ranges.length > 20) say(`  ...and ${ranges.length - 20} more`);
@@ -1693,12 +1790,15 @@ const FLASH_DRIVERS = {
     name: "Siemens MS41",
     transport: "bench",
     size: 0x40000,                                   // 256 KB
-    regions: { boot: [0x00000, 0x03FFF], ews: [0x04000, 0x07FFF], program: [0x08000, 0x37FFF], cal: [0x38000, 0x3FFFF] },
-    protect: ["boot", "ews"],
-    writeModes: { cal: ["cal"], full: ["program", "cal"] },
-    canComputeChecksum: false,
-    identMustBe: null,
-    note: "DS2 ECU. Read/edit here, write on the bench. Checksum method not implemented — fix with your bench tool."
+    // Offsets in a programmer read, where every pair of 16 KB pages is swapped (findings/12).
+    regions: { boot: [0x04000, 0x05FFF], programLow: [0x00000, 0x03FFF], ident: [0x06000, 0x07FFF], program: [0x20000, 0x3FFFF],
+               cal: [0x14000, 0x17FFF], calHigh: [0x10000, 0x11FFF] },
+    calReadAddr: [0x10000, 0x15FFF],                 // the same 24 KB calibration as the ECU addresses it
+    protect: ["boot"],
+    writeModes: { cal: ["cal", "calHigh"], full: ["programLow", "ident", "program", "cal", "calHigh"] },
+    canComputeChecksum: true,
+    identMustBe: "MS41",
+    note: "DS2 ECU. Read, edit and correct checksums here, write on the bench."
   },
 
   // ---- Bosch M5.2 / M5.2.1 (M44). DS2 flash IS decoded; kept bench + inert. --
@@ -1808,7 +1908,8 @@ $("flPrep") && ($("flPrep").onclick = () => {
   }
   // checksum status
   const cs = csStatus(flFw);
-  for (const x of cs) if (x.blk) say(`  checksum ${x.blk.name}: ${!x.layoutOk ? "not checked (layout not recognised)" : x.ok ? "OK" : "MISMATCH (stored " + x.stored.toString(16) + " vs calc " + x.calc.toString(16) + ")"}`);
+  if (drv.identMustBe === "MS41") for (const t of csLines(cs)) say("  checksum " + t);
+  else for (const x of cs) if (x.blk) say(`  checksum ${x.blk.name}: ${!x.layoutOk ? "not checked (layout not recognised)" : x.ok ? "OK" : "MISMATCH (stored " + x.stored.toString(16) + " vs calc " + x.calc.toString(16) + ")"}`);
   if (!drv.canComputeChecksum)
     say("  This family's checksums are not computed here — correct them with your bench tool before writing.");
   else
@@ -1996,7 +2097,7 @@ async function flReadBackup() {
   const proto = obdReadProto(drv);
   if (!proto) { say(`${drv.name}: no OBD read primitive — this ECU is read on the bench, not over the cable.`); return; }
   let a = 0, b = drv.size - 1;
-  if ($("flReadScope").value === "cal" && drv.regions.cal) [a, b] = drv.regions.cal;
+  if ($("flReadScope").value === "cal" && drv.regions.cal) [a, b] = drv.calReadAddr || drv.regions.cal;
   const len = b - a + 1;
   if (!ask(`READ ${drv.name}  ${hx(a)}-${hx(b)}  (${len} bytes) over ${proto.toUpperCase()}.\n\n` +
            `This is READ-ONLY — it cannot harm the ECU — but it is EXPERIMENTAL: the diagnostic memory-read and its address mapping are not yet verified on a car, and a full read is slow.\n\n` +
@@ -2105,9 +2206,12 @@ function pApply(d, ps, select, force, ackMon) {
   const rep = [];
   for (const p of chosen) for (const e of p.edits) { buf.set(e._new, e._off); rep.push(`[${p.id}] wrote ${e._new.length} byte(s) at 0x${e._off.toString(16)} (${e.section})`); }
   const want = new Set(["boot", "program"]);
-  if (edited.has("calibration") && !bypass.has("calibration")) want.add("calibration").add("data 2");   // "data 2" exists on M5.2 only
   const blocks = {}; csBlocksFor(buf).forEach(b => blocks[b.name.toLowerCase()] = b);
-  for (const name of ["boot", "program", "calibration", "data 2"]) {
+  if (edited.has("calibration") && !bypass.has("calibration")) {   // M5.2 and MS41 have more than one, marked "cal"
+    want.add("calibration");
+    for (const n in blocks) if (blocks[n].cal) want.add(n);
+  }
+  for (const name of new Set(["boot", "program", "calibration", ...Object.keys(blocks)])) {
     if (bypass.has(name)) { rep.push(`checksum[${name}] BYPASSED by patch (check disabled in-image; not recomputed)`); continue; }
     if (!want.has(name)) continue;
     const blk = blocks[name]; if (!blk) continue;

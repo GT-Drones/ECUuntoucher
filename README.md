@@ -1,6 +1,6 @@
 # BMW DME Toolbox (web page)
 
-> **At a glance:** ✅ inspect · compare · map edit + save · MS42/MS43/M5.2 checksums — working &nbsp;·&nbsp; 🟡 binary patches (engine done; EWS/checksum payloads ship as blank templates), OBD flash read (backup), EEPROM programmer & K-line — experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
+> **At a glance:** ✅ inspect · compare · map edit + save · MS41/MS42/MS43/M5.2 checksums — working &nbsp;·&nbsp; 🟡 binary patches (engine done; EWS/checksum payloads ship as blank templates), OBD flash read (backup), EEPROM programmer & K-line — experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
 
 A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs; MS45 (PowerPC) is carried as a flash driver. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43/MS45 over OBD) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until its procedure is bench-verified (no seed/key and no RAM kernel are needed for this generation — see below), the EEPROM programmer until you connect a bench programmer running the companion firmware.
 
@@ -18,7 +18,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Compare / diff two dumps (hash + byte diff) | ✅ | |
 | Map viewer — edit calibration tables | ✅ | "Find best match" ranks the built-in definitions |
 | Save edited file (original never changed) | ✅ | checksums auto-fixed where supported (below) |
-| Checksum correction | 🟡 | ✅ MS42, MS43 & M5.2 · ❌ all other families |
+| Checksum correction | 🟡 | ✅ MS41, MS42, MS43 & M5.2 · ❌ all other families |
 | Binary patches (checkbox) | 🟡 | engine done & tested (version-lock, original-byte guard, auto program/boot checksum fix); EWS/checksum patches ship as blank, version-locked templates you populate |
 | OBD flash **write** | ❌ | ships **inert**; MS43/MS45 + M5.2 (M44) decoded, pending bench verify |
 | OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
@@ -33,7 +33,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | **MS42** `0110C6` | ✅ | ✅ | ✅ | ✅ | ❌ bench |
 | **MS43** `430069` | ✅ | ✅ | ✅ ³ | ✅ | ❌ inert ⁴ |
 | MS43X001 firmware | ✅ | 🟡 ¹ | ✅ boot | 🟡 | ❌ |
-| MS41 | ✅ | ✅ | ❌ | 🟡 ² | ❌ bench |
+| MS41 | ✅ | 🟡 ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ❌ ⁵ | 🟡 ² | ❌ ⁵ |
 | M5.2 (M44) | ✅ | 🟡 ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
 | MS45 (PowerPC) | 🟡 ⁷ | ❌ | ❌ | ❌ | ❌ inert ⁴ |
@@ -54,6 +54,8 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 10. Definitions load but byte order/scaling are untested (no real dumps); 72 tables with non-linear scaling are shown unsupported on purpose.
 11. **M44 is not bench-only hardware.** BMW's "Programming FLASH Control Modules" TSB (M44/M52/M62) confirms a **soldered-in flash/EEPROM** reprogrammable over the **K-line** (BMW's MODIC did it; nominal ~13 reflash cycles). A DS2 flash procedure is decoded (`findings/03`, from the **M62/M52** `FLASH053`: erase `0x06` / write `0x07` / read `0x0D`, no seed/key), but the **M44-specific** job is unverified, so the writer stays **inert**. **Version-locked:** a `0261203667` (EU) image flashes only a 667 DME — the `…668` (US) differs and cross-flashing bricks it. (`findings/03_flash_DS2/M5_2_memory_and_kline_notes.md`)
 12. Calibration, second data block and program CRC16, decoded from the ECU's own check routine and matching all four clean M5.2 reads (two programs, three calibrations). A corrected file has not yet been run on an ECU. (`findings/11`)
+13. No MS41 definition is built in; load your own `.xdf` (ms4x-net publishes one for software 1429861).
+14. Boot, program and all calibration section CRC16, matching real reads (two programs, five calibrations). Works on 256 KB full reads and 24 KB calibration reads. A corrected file has not yet been run on an ECU. (`findings/12`)
 
 Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other versions load but are warned about, not checked. Depth for every line is in `findings/`.
 
@@ -138,6 +140,7 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 - **MS43 checksums** — three CRC16 pinned and verified on 13 stock `430069` reads (`findings/10`). The `_mon` additions sum a scattered, pointer-referenced set that can't be reconstructed from static images, so they're preserved and you're warned if an edit touches `_mon` data. The program section is byte-identical across all 13 reads, so its addition never changes under cal tuning.
 - **MS42** — cal + boot verified on 16 files; the program checksum rests on one reference and the page warns about it.
 - **S54** — 14 `hwNNNN` definitions, big-endian, verified byte-for-byte on 11 full dumps (partials map into full images). `hw1301`/`hw1401` have no published dump. ~97 items per def are unsupported 32-bit layouts. Two E30-swap donor definitions are included but untested.
+- **MS41 checksums** — boot, program and 16-17 calibration CRC16, verified on real files (`findings/12`); not yet run on an ECU.
 - **M5.2 checksums** — verified on four clean reads (`findings/11`); not yet run on an ECU.
 - **M5.2 (M44)** — converted from RomRaider (`ba114/M5.2`). Verified against a real dump: RPM limiter decodes to 6510 RPM, MAF curve smooth across 256 cells. The `bosch_subtract` axis tables (the actual fuel/ignition maps) are left out until the transform is pinned. A RomRaider live-data logger def exists but isn't wired in yet.
 - **M1.7** — auto-generated def (`0261203277`, 174 maps); rename/scale the maps you use.
@@ -149,8 +152,8 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 The command-line tool and the desktop window share one code path with the page's checks. Neither writes to an ECU over its diagnostic port; the new `eeprom` command writes an external EEPROM chip through the companion bench programmer (backup + `--yes` + verify), matching the page's EEPROM programmer. Both carry the full ECU list (MS43, MS42, MS41, S54, M5.2, M1.7).
 
 ```
-python ecutool.py inspect FILE.bin                 detect MS42/MS43/M5.2, software ID, verify checksums
-python ecutool.py checksum FILE.bin --out FIXED.bin   fix the MS42/MS43/M5.2 calibration CRC16 (never overwrites the input)
+python ecutool.py inspect FILE.bin                 detect MS41/MS42/MS43/M5.2, software ID, verify checksums
+python ecutool.py checksum FILE.bin --out FIXED.bin   fix the MS41/MS42/MS43/M5.2 calibration CRC16 (never overwrites the input)
 python ecutool.py checksum FILE.bin --out FIXED.bin --fix-all --yes   also boot and program CRC16 (read the warning first; MS43 _mon additions are preserved, not recomputed)
 python ecutool.py diff a.bin b.bin
 python ecutool.py dump MS42 --chip <flashrom chip> --out car1      three reads, hash-compared

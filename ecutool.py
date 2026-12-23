@@ -22,7 +22,7 @@ Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
-MS43 430069 detection/checksums, and M5.2 checksums, were checked against real stock files; the K-line fault,
+MS43 430069 detection/checksums, and M5.2 and MS41 checksums, were checked against real files; the K-line fault,
 all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
 have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
@@ -69,8 +69,29 @@ def ascii_at(d, a, n):
 M52_FULL, M52_PARTIAL = 0x20000, 0x4000    # whole M5.2 chip, or just the 16 KB at 0x8000
 
 
+# MS41 (C16x, 256 KB). A programmer read has address line A14 crossed, so every pair of
+# 16 KB pages is swapped; a read through the ECU itself is in CPU order. XOR-ing a CPU
+# address with `flip` gives the file offset in either. The 24 KB file is the calibration only.
+MS41_FULL, MS41_CAL = 0x40000, 0x6000
+
+
+def ms41_layout(d):
+    """(calibration's CPU address in this file, flip), or None if this isn't an MS41 file."""
+    for size, cal, flip in ((MS41_FULL, 0x10000, 0x4000), (MS41_FULL, 0x10000, 0), (MS41_CAL, 0, 0)):
+        at = cal ^ flip
+        if len(d) == size and d[at:at + 4] == b"\x4e\x00\xff\xff" and d[at + 14:at + 22].isdigit():
+            return cal, flip
+    return None
+
+
 def detect_version(d):
     r = {"family": None, "ident": None, "cal_ver": None, "size": len(d)}
+    ms41 = ms41_layout(d)
+    if ms41:
+        cal, flip = ms41
+        r.update(family="MS41", cal_ver=ascii_at(d, (cal ^ flip) + 14, 8),
+                 ident=ascii_at(d, 0x2025 ^ flip, 7) if len(d) == MS41_FULL else None)
+        return r
     if len(d) in (M52_FULL, M52_PARTIAL):
         m = re.search(rb"M5\.2/\d+/\d+", d)      # DAMOS tag, e.g. .../M5.2/11/166/DAMOS40/...
         if m:
@@ -218,9 +239,71 @@ def cs_m52_blocks(d):
     return out
 
 
+# Siemens MS41. CRC-16 as on MS42/MS43, stored little-endian. Addresses here are CPU
+# addresses. Reproduced on real files from five calibrations; see findings/12.
+#   Boot         0x0000-0x1C13, start 0x4711, stored at 0x1C80.
+#   Program      0x2100, 0x4000 and 0x20000 up to three end addresses the program holds as
+#                a table at 0x22EC. Start value: two ID digits at 0x2066. Stored at 0x2050.
+#   Calibration  15 or 16 sections. The first word of a section is the offset of its
+#                checksum, and the next section follows that. Start value: two ID digits at +0x0E.
+#   Index        list of those sections at +0x5DFE, built and checked like a section.
+def cs_ms41_blocks(d):
+    cal, flip = ms41_layout(d)
+    full = len(d) == MS41_FULL
+    le = lambda a: struct.unpack_from("<H", d, a ^ flip)[0]
+    be = lambda a: struct.unpack_from(">H", d, a ^ flip)[0]
+
+    def spans(a, end):                        # CPU range [a, end) as file ranges, page by page
+        out = []
+        while a < end:
+            b = min(end, (a | 0x3FFF) + 1)
+            out.append((a ^ flip, (b - 1) ^ flip))
+            a = b
+        return out
+
+    # ---- calibration ----
+    init, starts, stores, at = be(cal + 14), [], [], 0
+    while len(starts) < 32 and at < 0x5DFE and le(cal + at) != 0xFFFF:
+        nxt = le(cal + at)
+        if nxt <= at or nxt > 0x5DFC or nxt & 1:
+            break
+        starts.append(at)
+        stores.append(nxt)
+        at = nxt + 2
+    idx = le(cal + 0x5DFE)
+    ok = bool(starts) and le(cal + at) == 0xFFFF and 0x5E00 < idx <= 0x5EFE and not idx & 1
+    # the index lists every section start + 2, then where the last one ends
+    ok = ok and {le(cal + a) for a in range(0x5E00, idx, 2)} == {a + 2 for a in starts} | {at}
+    ignored = bool(d[(cal + 7) ^ flip] & 0x10)
+    cal_blk = lambda name, a, b: {"name": name, "at": (cal + b) ^ flip, "init": init, "cal": True, "layout_ok": ok,
+                                  "ranges": spans(cal + a, cal + b), "ignored": ignored, "note": "calibration section"}
+    if not ok:
+        out = [dict(cal_blk("Calibration", 0, 2), ranges=[])]
+    else:
+        out = [cal_blk(f"Calibration {i + 1}", a, b) for i, (a, b) in enumerate(zip(starts, stores))]
+        out.append(cal_blk("Calibration index", 0x5DFE, idx))
+    if not full:
+        return out
+
+    # ---- boot and program ----
+    # table of JMPS records at 0x22EC: FA 03 <end>, FA 00 F0 22, FA 00 <end> x 3
+    t = bytes(d[(0x22EC ^ flip):(0x22EC ^ flip) + 20])
+    end3, end2, end1, boot_end = (struct.unpack_from("<H", t, i)[0] for i in (2, 10, 14, 18))
+    table = (t[0:2] == b"\xfa\x03" and t[4:8] == b"\xfa\x00\xf0\x22" and t[8:10] == t[12:14] == t[16:18] == b"\xfa\x00"
+             and boot_end == 0x1C14 and 0x2100 < end1 <= 0x4000 < end2 <= 0x8000 and end3 > 0)
+    out.append({"name": "Boot", "at": 0x1C80 ^ flip, "init": 0x4711, "ranges": spans(0, 0x1C14), "layout_ok": table,
+                "note": "confirmed on 3 full reads, all with the same boot code"})
+    out.append({"name": "Program", "at": 0x2050 ^ flip, "init": be(0x2066), "layout_ok": table,
+                "ranges": spans(0x2100, end1) + spans(0x4000, end2) + spans(0x20000, 0x30000 + end3) if table else [],
+                "ignored": d[0x205C ^ flip] == 0xFF, "note": "confirmed on 2 full reads with different program code"})
+    return out
+
+
 def cs_blocks_for(d):
     f = detect_version(d)["family"]
-    return CS_BLOCKS if f == "MS42" else CS_MS43 if f == "MS43" else cs_m52_blocks(d) if f == "M5.2" else []
+    if f in ("MS41", "M5.2"):
+        return cs_ms41_blocks(d) if f == "MS41" else cs_m52_blocks(d)
+    return CS_BLOCKS if f == "MS42" else CS_MS43 if f == "MS43" else []
 
 
 def cs_stored(d, blk):
@@ -245,7 +328,7 @@ def cs_ranges(d, blk):
 
 
 def cs_layout_ok(d, blk):
-    if blk.get("m52"):
+    if "layout_ok" in blk:
         return blk["layout_ok"]
     if blk.get("file_ranges"):
         r = cs_ranges(d, blk)
@@ -284,7 +367,17 @@ def cs_status(d):
 
 
 def print_cs_status(d):
-    for blk, stored, calc, ok in cs_status(d):
+    status = cs_status(d)
+    if detect_version(d)["family"] == "MS41":            # up to 17 calibration checksums: list only the wrong ones
+        cal = [x for x in status if x[0].get("cal")]
+        if cal[0][1] is not None:
+            good = sum(x[3] for x in cal)
+            print(f"  {'Calibration':12} {good} of {len(cal)} checksums correct  {'OK' if good == len(cal) else 'MISMATCH'}")
+            status = [x for x in status if not (x[0].get("cal") and x[3])]
+        for name, off in {("calibration" if b.get("cal") else "program", b.get("ignored")) for b, *_ in cs_status(d)}:
+            if off:
+                print(f"  Note: the ECU's own {name} check is switched off in this file.")
+    for blk, stored, calc, ok in status:
         if stored is None:
             print(f"  {blk['name']:12} block table differs from the known layout; not checked")
         else:
@@ -300,6 +393,12 @@ def cmd_inspect(a):
         print_cs_status(d)
         if len(d) == M52_PARTIAL:
             print("  16 KB calibration-only read: the program checksum is not in this file.")
+        return
+    if v["family"] == "MS41":
+        print(f"Siemens MS41 (BMW M52)  calibration ID {v['cal_ver']}" + (f"  BMW no. {v['ident']}" if v["ident"] else ""))
+        print_cs_status(d)
+        if len(d) == MS41_CAL:
+            print("  24 KB calibration-only read: the boot and program checksums are not in this file.")
         return
     if not v["ident"]:
         print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS4x dump.")
@@ -321,7 +420,8 @@ def cmd_checksum(a):
     d = bytearray(open(a.file, "rb").read())
     v = detect_version(bytes(d))
     if not cs_blocks_for(bytes(d)):
-        sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB) and M5.2 (128 KB or 16 KB) files.")
+        sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB) "
+                 "and M5.2 (128 KB or 16 KB) files.")
     for blk, _, _, ok in cs_status(bytes(d)):
         if blk.get("read_only") and not ok:
             sys.exit(f"Refusing: the {blk['name']} checksum is wrong, so the address saying where the "
@@ -329,7 +429,7 @@ def cmd_checksum(a):
     before = {b["name"]: ok for b, _, _, ok in cs_status(bytes(d))}
     names = ["Calibration"] + (["Boot", "Program"] if a.fix_all else [])
     if a.fix_all and not a.yes:
-        prog_note = ("" if v["family"] == "MS43" else
+        prog_note = ("" if v["family"] in ("MS43", "MS41") else
                      "The program method rests on one stock reference, and ")
         if v["family"] == "M5.2":
             sys.exit("--fix-all rewrites the program checksum too. If you did not change program code "
@@ -498,11 +598,13 @@ def apply_patchset(d, patchset, select, force_unverified=False, ack_mon=False):
     # ---- checksum correction ----
     # boot + program are ALWAYS recomputed (never bypassed). calibration is
     # recomputed only if a cal edit happened and no patch bypassed it.
+    # M5.2 and MS41 have more than one calibration checksum, marked "cal".
     want = {"boot", "program"}
     if "calibration" in edited_sections and "calibration" not in bypass:
-        want |= {"calibration", "data 2"}    # "data 2" exists on M5.2 only
+        want |= {"calibration", "data 2"}
+        want |= {b["name"].lower() for b in cs_blocks_for(bytes(buf)) if b.get("cal")}
     blocks = {b["name"].lower(): b for b in cs_blocks_for(bytes(buf))}
-    for name in ("boot", "program", "calibration", "data 2"):
+    for name in dict.fromkeys(["boot", "program", "calibration", "data 2", *blocks]):
         if name in bypass:
             report.append(f"checksum[{name}] BYPASSED by patch (check disabled in-image; not recomputed)")
             continue
