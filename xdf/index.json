@@ -685,5 +685,55 @@
     "version": "0261203277",
     "checked": false,
     "noChecksum": true
+  },
+  {
+    "file": "MS41.0_0641_1429861.xdf.gz",
+    "name": "MS41.0_0641_1429861",
+    "binSize": 24576,
+    "mask": "E36/E39 M52 (MS41.0, Europe)",
+    "app": "MS41.0 software 0641 (1429861), 24 KB calibration definition, also used on 256 KB files",
+    "version": "0641",
+    "ms41": "0641",
+    "checked": true
+  },
+  {
+    "file": "MS41.1_0941_1432402.xdf.gz",
+    "name": "MS41.1_0941_1432402",
+    "binSize": 24576,
+    "mask": "E36 M52 (MS41.1, US)",
+    "app": "MS41.1 software 0941 (1432402), 24 KB calibration definition, also used on 256 KB files",
+    "version": "0941",
+    "ms41": "0941",
+    "checked": true
+  },
+  {
+    "file": "MS41.1_0942_1430144.xdf.gz",
+    "name": "MS41.1_0942_1430144",
+    "binSize": 24576,
+    "mask": "E36 M52 (MS41.1, US)",
+    "app": "MS41.1 software 0942 (1430144), 24 KB calibration definition, also used on 256 KB files",
+    "version": "0942",
+    "ms41": "0942",
+    "checked": true
+  },
+  {
+    "file": "MS41.1_0960_1437806.xdf.gz",
+    "name": "MS41.1_0960_1437806",
+    "binSize": 24576,
+    "mask": "E36/E39 M52 (MS41.1, US / EOBD)",
+    "app": "MS41.1 software 0960 (1437806; 1440176 uses the same calibration layout), 24 KB calibration definition, also used on 256 KB files",
+    "version": "0960",
+    "ms41": "0960",
+    "checked": true
+  },
+  {
+    "file": "MS41.2_0912_1406464.xdf.gz",
+    "name": "MS41.2_0912_1406464",
+    "binSize": 24576,
+    "mask": "E36 M3 S52 (MS41.2, US)",
+    "app": "MS41.2 software 0912 (1406464), 24 KB calibration definition, also used on 256 KB files",
+    "version": "0912",
+    "ms41": "0912",
+    "checked": true
   }
 ]

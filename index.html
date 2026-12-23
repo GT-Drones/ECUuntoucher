@@ -550,7 +550,7 @@ async function runInspect(bytes, name, hashStr) {
   dump = bytes; dumpName = name; viewAddr = 0;
   say(`Inspecting ${name} (${dump.length} bytes)`);
   say("SHA-256: " + (hashStr || await sha256Bytes(dump)));
-  reportVersion(detectVersion(dump));
+  reportVersion(detectVersion(dump), dump);
   work = null;
   if (dump.length !== MS42.size) {
     say("Size is not 512 KB (0x80000), so the section layout doesn't apply. The hex viewer still works.");
@@ -793,6 +793,10 @@ function ms41Layout(d) {
   }
   return null;
 }
+// Four-digit software number of the calibration; map addresses depend on it.
+const ms41Software = d => { const l = ms41Layout(d); return l ? asciiAt(d, (l.cal ^ l.flip) + 12, 4) : null; };
+// Offset of the calibration in this file. Every built-in definition stays below +0x4000, so page swapping doesn't split it.
+const ms41Base = d => { const l = ms41Layout(d); return l ? l.cal ^ l.flip : 0; };
 function csMs41Blocks(d) {
   const { cal, flip } = ms41Layout(d), full = d.length === MS41_FULL;
   const le = a => d[a ^ flip] | d[(a ^ flip) + 1] << 8, be = a => d[a ^ flip] << 8 | d[(a ^ flip) + 1];
@@ -962,7 +966,7 @@ function detectVersion(d) {
   return r;
 }
 const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069"] };
-function reportVersion(v) {
+function reportVersion(v, d) {
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
     say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. Its DS2 flash is decoded (findings/03) but kept inert, so it will not write these images. Note: M5.2.1 units flash over K-line only if the program sits in in-system flash — an OTP chip (no window) needs a bench chip-swap.");
@@ -970,7 +974,10 @@ function reportVersion(v) {
   }
   if (v.family === "MS41") {
     say(`Siemens MS41 (BMW M52 6-cyl).  Calibration ID: ${v.calVer}${v.ident ? "    BMW no. " + v.ident : ""}`);
-    say("'Verify checksums' and the two fix buttons work on 256 KB full reads and 24 KB calibration reads. No MS41 map definition is built in: load your own .xdf in the map viewer.");
+    say("'Verify checksums' and the two fix buttons work on 256 KB full reads and 24 KB calibration reads.");
+    const sw = ms41Software(d), e = catalog.find(c => c.ms41 === sw);
+    say(e ? `Software ${sw}: press "Find best match" in the map viewer to select its definition (${e.name}).`
+          : `Software ${sw}: no built-in map definition for this version. The built-in MS41 ones have other addresses, so don't use them on this file.`);
     return;
   }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
@@ -1395,6 +1402,7 @@ function xdfWarn(fileName) {
   if (!dump || !xdf) return;
   const v = detectVersion(dump);
   if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS43 definitions describe the calibration region only
+  if (xdf.ms41) xdf.base = ms41Base(dump);
   if (xdf.seg) xdf.segOn = !!xdf.fullSize && dump.length === xdf.fullSize;
   if (xdf.seg) {
     if (xdf.segOn) say(`This definition describes a ${xdf.binSize / 1024} KB partial dump. Its addresses were mapped into your ${dump.length / 1024} KB full image (partial = ${xdf.seg.map(([f, l, t]) => hx(t) + "-" + hx(t + l - 1)).join(" + ")}).`);
@@ -1403,6 +1411,13 @@ function xdfWarn(fileName) {
   } else if (xdf.legacy) {
     if (xdf.binSize && dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte image but the loaded file is ${dump.length} bytes. Addresses will not line up.`);
     say("Note: this is an older-DME definition. No real dump from this ECU was available to test it, so byte order and scaling are as written in the file. Trust the 'Definition fit' line below, not the file name.");
+  } else if (xdf.ms41) {
+    const sw = ms41Software(dump);
+    if (sw === null) say("Warning: this definition is for a Siemens MS41 file (256 KB or 24 KB), and this file isn't one. Don't trust the values shown.");
+    else {
+      say(`MS41 definition applied at base ${hx(xdf.base)} (the calibration in this file).`);
+      if (sw !== xdf.ms41) say(`Warning: this definition is for MS41 software ${xdf.ms41}, but the file's calibration is software ${sw}. Addresses differ between versions, so don't edit with it.`);
+    }
   } else if (xdf.base512 != null) {
     if (dump.length === 0x80000) say(`MS43 definition applied at base ${hx(xdf.base)} (the calibration region of a 512 KB dump).${xdf.checked ? "" : " This software version has not been checked against a real dump here."}`);
     else if (dump.length !== 0x10000) say("Warning: this MS43 definition expects a 512 KB dump or the 64 KB calibration slice.");
@@ -1423,7 +1438,32 @@ function fitCount() {
   }
   return { tot, good };
 }
+// MS41 stores the address of each axis in front of its table, and the number of points in front of each axis.
+// Counting the tables where both agree with the definition shows whether the addresses are right for this file.
+function ms41Fit() {
+  let tot = 0, good = 0;
+  const word = a => readRaw(work, a, 16, false, true);
+  for (const it of xdf.items) {
+    if (it.kind !== "table") continue;
+    const ax = kids(it.el, "XDFAXIS"), z = ax.find(a => a.getAttribute("id") === "z");
+    const list = ["x", "y"].map(id => ax.find(a => a.getAttribute("id") === id)).filter(a => a && kid(a, "EMBEDDEDDATA") && kid(a, "EMBEDDEDDATA").getAttribute("mmedaddress"));
+    if (!z || !list.length) continue;
+    tot++;
+    const at = elemSpec(embOf(z), xdf.base, xdf.lsb).addr;
+    if (list.every((a, i) => {
+      const sp = elemSpec(embOf(a), xdf.base, xdf.lsb), len = sp.bits / 8, p = sp.addr - len;
+      return word(at - 2 * (list.length - i)) === p - xdf.base && readRaw(work, p, sp.bits, false, true) === num(ktext(a, "indexcount"));
+    })) good++;
+  }
+  return { tot, good };
+}
 function xdfFit() {
+  if (xdf.ms41) {
+    const { tot, good } = ms41Fit();
+    say(`Definition fit: ${good} of ${tot} tables have the axes this file itself points to (a matching file scores all of them).`);
+    if (good < tot) say("Warning: this definition does not match this file. Do not trust the values shown.");
+    return;
+  }
   const { tot, good } = fitCount();
   if (!tot) { say("Definition fit: this definition has no value limits to test against, so it can't be sanity-checked."); return; }
   const pct = 100 * good / tot, typ = xdf.fitTypical != null ? xdf.fitTypical : 100;
@@ -1550,6 +1590,7 @@ async function catFetch(e) {
   if (!p) throw new Error("not a valid XDF");
   p.binSize = e.binSize || p.binSize; p.mask = e.mask; p.app = e.app; p.checked = !!e.checked;
   if (e.base512 != null) p.base512 = e.base512;
+  if (e.ms41) p.ms41 = e.ms41;
   if (e.fitTypical != null) p.fitTypical = e.fitTypical;
   if (e.noChecksum) p.noChecksum = true;
   if (e.full) { p.seg = e.full.seg; p.fullSize = e.full.size; }
@@ -1564,7 +1605,7 @@ async function catInit() {
     catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
     sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
     const nChk = catalog.filter(e => e.checked).length;
-    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the MS43 430069 one and the S54 ones whose hardware matches a published dump); the older-DME ones are as supplied and untested here.`;
+    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the MS41 ones, the MS43 430069 one and the S54 ones whose hardware matches a published dump, among others); the older-DME ones are as supplied and untested here.`;
   } catch (err) {
     sel.innerHTML = '<option value="">(not available)</option>';
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
@@ -1576,7 +1617,8 @@ $("xdfBuiltinLoad").onclick = async () => {
 };
 $("xdfFind").onclick = async () => {
   if (!dump || !catalog.length) { say("Inspect a dump first (and the built-in list must be available)."); return; }
-  const cands = catalog.filter(e => e.binSize === dump.length || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
+  const sw41 = ms41Software(dump);
+  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : catalog.filter(e => e.binSize === dump.length || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
@@ -1584,15 +1626,22 @@ $("xdfFind").onclick = async () => {
     for (const e of cands) {
       const p = await catFetch(e);
       if (p.base512 != null) p.base = dump.length === 0x80000 ? p.base512 : 0;
+      if (p.ms41) p.base = ms41Base(dump);
       if (p.seg) p.segOn = dump.length === p.fullSize;
       xdf = p; work = dump;
-      const { tot, good } = fitCount();
+      const { tot, good } = p.ms41 ? ms41Fit() : fitCount();
       res.push({ e, tot, good, pct: tot ? 100 * good / tot : -1 });
     }
   } catch (err) { say("Stopped: " + err.message); } finally { xdf = saveX; work = saveW; }
   res.sort((a, b) => b.pct - a.pct);
-  for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} items in range)  ${r.e.mask}`);
-  if (res.length && res[0].pct >= 0) {
+  for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} ${r.e.ms41 ? "tables line up" : "items in range"})  ${r.e.mask}`);
+  if (sw41 !== null) {                                       // the file names its software, so no guessing
+    const t = res.find(x => x.e.ms41 === sw41);
+    say(t && t.good === t.tot ? `Best match: ${t.e.name}, by software number ${sw41}. Pick it in the list and press Load.`
+      : t ? `${t.e.name} is for software ${sw41}, but its tables don't all line up with this file. Don't rely on it.`
+      : `No built-in definition is for MS41 software ${sw41}. Don't use one made for another version.`);
+    if (t) $("xdfBuiltin").value = String(catalog.indexOf(t.e));
+  } else if (res.length && res[0].pct >= 0) {
     const t = res[0], second = res[1] ? res[1].pct : -1;
     say(t.pct >= (t.e.fitTypical != null ? t.e.fitTypical : 100) - 3 && t.pct - second >= 2 ? `Best match: ${t.e.name}. Pick it in the list and press Load.` : "No clear winner. Several definitions fit about equally (normal for hardware variants of the same ECU, whose maps sit in the same places), or none fit well. Match the hardware number printed on your DME instead and don't rely on the fit alone.");
     const idx = catalog.indexOf(t.e); if (idx >= 0) $("xdfBuiltin").value = String(idx);
