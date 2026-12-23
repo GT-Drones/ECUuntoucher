@@ -1311,7 +1311,20 @@ function writeRaw(d, addr, bits, lsb, raw) {
 }
 function fmtAxis(v) { if (typeof v === "string") return v; return Number.isFinite(v) ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : "?"; }
 
+// Bosch Motronic axes are stored as an input byte, a count, then differences that count back from 256.
+// Returns the breakpoints, null if the axis isn't this kind, or false if the dump has no such axis there.
+function boschAxis(ax, count, d, base) {
+  const b = ax ? kid(ax, "BOSCHAXIS") : null; if (!b) return null;
+  const at = xl(num(b.getAttribute("address")) + base), n = num(b.getAttribute("count"));
+  if (n !== count || at < 2 || at + n > d.length || d[at - 2] !== num(b.getAttribute("input")) || d[at - 1] !== n) return false;
+  const out = []; let v = 256;
+  for (let i = n - 1; i >= 0; i--) { if (!d[at + i]) return false; v -= d[at + i]; out.unshift(v); }
+  if (v < 0) return false;
+  const m = mathOf(ax);
+  return m ? out.map(m.f) : out;
+}
 function axisValues(ax, count, d, base, defLsb) {
+  const live = boschAxis(ax, count, d, base); if (live) return live;
   const emb = ax ? kid(ax, "EMBEDDEDDATA") : null, out = [];
   if (emb && emb.getAttribute("mmedaddress")) {
     const sp = elemSpec(emb, base, defLsb), m = mathOf(ax), step = (sp.stride ? sp.stride : sp.bits) / 8;   // bytes between elements; negative runs downwards
@@ -1354,7 +1367,8 @@ function buildModel(item, d) {
   const rows = sp.rows || yn || 1, cols = sp.cols || xn || 1;
   if (rows * cols > 4096) return null;
   const zlim = limitsOf(axes.z);
-  return { title, lim: zlim, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
+  const bosch = [boschAxis(axes.x, cols, d, xdf.base), boschAxis(axes.y, rows, d, xdf.base)].filter(b => b !== null);
+  return { title, lim: zlim, axesOk: bosch.length ? bosch.every(Boolean) : null, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
            sp, math: m, rows, cols, colMajor: sp.colMajor, xs: axisValues(axes.x, cols, d, xdf.base, xdf.lsb), ys: axisValues(axes.y, rows, d, xdf.base, xdf.lsb),
            xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
 }
@@ -1367,6 +1381,8 @@ function renderMap() {
   const lo = m.sp.addr, hi = cellAddr(m, m.rows - 1, m.cols - 1) + m.sp.bits / 8 - 1;
   let h = `<p class="mapinfo"><b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}<br>${esc((m.desc || "").replace(/\s+/g, " "))}<br>`
         + `Address ${hx(lo)} - ${hx(hi)}, ${m.sp.bits}-bit ${m.sp.signed ? "signed" : "unsigned"}, ${m.rows} x ${m.cols}.`
+        + (m.axesOk === false ? " <b>The axes are not where this definition expects them, so it does not match this file. Do not edit this map.</b>" : "")
+        + (m.xUnits || m.yUnits ? `<br>${[m.xUnits && "Across: " + esc(m.xUnits), m.yUnits && "Down: " + esc(m.yUnits)].filter(Boolean).join(". ")}.` : "")
         + (m.editable ? "" : " Read-only (the scaling isn't a straight line, so edits can't be converted back safely).") + "</p>";
   h += "<table><tr><th></th>" + m.xs.map(x => `<th>${esc(fmtAxis(x))}</th>`).join("") + "</tr>";
   for (let r = 0; r < m.rows; r++) {
@@ -1430,10 +1446,10 @@ function fitCount() {
   let tot = 0, good = 0;
   for (const it of xdf.items) {
     const m = buildModel(it, work);
-    if (!m || !m.lim) continue;
+    if (!m || (!m.lim && m.axesOk == null)) continue;
     tot++;
-    let ok = true;
-    for (let r = 0; r < m.rows && ok; r++) for (let c = 0; c < m.cols; c++) { const v = cellValue(m, r, c).v; if (!(v >= m.lim.mn - 1e-6 && v <= m.lim.mx + 1e-6)) { ok = false; break; } }
+    let ok = m.axesOk !== false;
+    if (m.lim) for (let r = 0; r < m.rows && ok; r++) for (let c = 0; c < m.cols; c++) { const v = cellValue(m, r, c).v; if (!(v >= m.lim.mn - 1e-6 && v <= m.lim.mx + 1e-6)) { ok = false; break; } }
     if (ok) good++;
   }
   return { tot, good };
@@ -1465,9 +1481,9 @@ function xdfFit() {
     return;
   }
   const { tot, good } = fitCount();
-  if (!tot) { say("Definition fit: this definition has no value limits to test against, so it can't be sanity-checked."); return; }
+  if (!tot) { say("Definition fit: this definition has no value limits or stored axes to test against, so it can't be sanity-checked."); return; }
   const pct = 100 * good / tot, typ = xdf.fitTypical != null ? xdf.fitTypical : 100;
-  say(`Definition fit: ${good} of ${tot} items sit inside their own limits (${pct.toFixed(1)}%; matching stock files score about ${xdf.fitTypical != null ? xdf.fitTypical + "% for this definition, because some of its limits are loose" : "99%"}).`);
+  say(`Definition fit: ${good} of ${tot} items sit inside their own limits and have their axes in place (${pct.toFixed(1)}%; matching stock files score about ${xdf.fitTypical != null ? xdf.fitTypical + "% for this definition, because some of its limits are loose" : "99%"}).`);
   if (pct < typ - 3) say("Warning: this definition does not match this dump well. It may be for a different software version or ECU, or the dump may be heavily edited. Do not trust the values shown until you have checked them.");
 }
 function mapSelect(i) {
