@@ -22,13 +22,13 @@ Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
-MS43 430069 detection/checksums were checked against real stock files; the K-line fault,
+MS43 430069 detection/checksums, and M5.2 checksums, were checked against real stock files; the K-line fault,
 all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
 have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
 matching the page's EEPROM programmer.
 """
-import argparse, hashlib, json, os, stat, struct, subprocess, sys
+import argparse, hashlib, json, os, re, stat, struct, subprocess, sys
 
 PROFILES = {
     "MS43": {"cars": "E46/E39 M54, Z3/Z4", "proto": "ds2", "addr": 0x12,
@@ -66,8 +66,17 @@ def ascii_at(d, a, n):
     return "".join(chr(b) for b in d[a:a + n] if 32 <= b < 127)
 
 
+M52_FULL, M52_PARTIAL = 0x20000, 0x4000    # whole M5.2 chip, or just the 16 KB at 0x8000
+
+
 def detect_version(d):
     r = {"family": None, "ident": None, "cal_ver": None, "size": len(d)}
+    if len(d) in (M52_FULL, M52_PARTIAL):
+        m = re.search(rb"M5\.2/\d+/\d+", d)      # DAMOS tag, e.g. .../M5.2/11/166/DAMOS40/...
+        if m:
+            bosch = re.search(rb"0261\d{6}", d)
+            r.update(family="M5.2", cal_ver=m[0].decode(), ident=bosch[0].decode() if bosch else None)
+        return r
     if len(d) != 0x80000:
         return r
     ident = ascii_at(d, 0x3F80, 64)
@@ -128,9 +137,98 @@ CS_MS43_ADD = [("Program _mon addition", 0x6FDAE), ("Calibration _mon addition",
 CS_BOOT_MS43 = CS_MS43[0]
 
 
+# Bosch M5.2 (M44). Decoded from the ECU's own check routine (0x2D78 onwards in the
+# USA Z3 full read) and confirmed on every clean M5.2 read in dumps/. See findings/11.
+# CRC-16/CCITT: poly 0x1021, not reflected, start 0, no final XOR.
+#   Program      LE16 at 0x4000. Covers the start/length pairs in the header at 0x4006,
+#                then banks 3, 0, 1, 2 of the 0xC000 window (file 0xC000, 0x10000, ...).
+#   Calibration  BE16 in the last two bytes of the calibration. Covers 0x8002 up to
+#                there; the end address is in the descriptor.
+#   Data 2       LE16 straight after the data that follows the calibration. The ECU's
+#                program holds its start, length and store address as constants, so
+#                they are read from that code; a 16 KB read has no code, so there
+#                they come from where the data ends.
+#   Descriptor   byte sum of 24 bytes, BE16. It guards the record holding that end
+#                address, so it is checked but never rewritten.
+M52_BANKS = (0xC000, 0x10000, 0x14000, 0x18000)
+
+
+def _crc_ccitt_table():
+    t = []
+    for i in range(256):
+        c = i << 8
+        for _ in range(8):
+            c = (c << 1) ^ 0x1021 if c & 0x8000 else c << 1
+        t.append(c & 0xFFFF)
+    return t
+
+
+CRC_CCITT = _crc_ccitt_table()
+
+
+def cs_m52_blocks(d):
+    full = len(d) == M52_FULL
+    base = 0 if full else -0x8000             # ECU address + base = file offset
+    le = lambda a: struct.unpack_from("<H", d, a)[0]
+    be = lambda a: struct.unpack_from(">H", d, a)[0]
+    out = []
+    if full:
+        pairs = [(le(a), le(a + 2)) for a in (0x4006, 0x400C, 0x4010, 0x4014, 0x4018)]
+        # end marker 5A A5 sits in the bank named at 0x4003
+        bank, mark = M52_BANKS[(d[0x4003] + 1) & 3], le(0x4004)
+        ok = (pairs[0][0] == 0x4002 and 0 < pairs[0][1] <= 0x3FFE
+              and all(a >= 0xC000 and a + n <= 0x10000 for a, n in pairs[1:])
+              and 0xC000 <= mark < 0xFFFF and le(bank + mark - 0xC000) == 0xA55A)
+        ranges = [(pairs[0][0], pairs[0][0] + pairs[0][1] - 1)]
+        ranges += [(b + a - 0xC000, b + a - 0xC000 + n - 1) for b, (a, n) in zip(M52_BANKS, pairs[1:])]
+        out.append({"name": "Program", "at": 0x4000, "m52": True, "layout_ok": ok,
+                    "ranges": [(a, b) for a, b in ranges if b >= a],
+                    "note": "confirmed on 2 full reads with different program code"})
+    # The ECU scans down from 0xBC52 in 16-byte steps for the first blank record;
+    # the record above it is the current one.
+    last = 0xBC71
+    for a in range(0xBC52, 0xBB32, -16):
+        if d[a + base:a + base + 16] == b"\xff" * 16:
+            last = a + 31
+            break
+    desc, end = last - 15, be(last + 5 + base)
+    marked = le(0xBFFA + base) == 0x5AA5
+    descriptor = {"name": "Descriptor", "at": desc + 24 + base, "m52": True, "be": True, "sum": True,
+                  "read_only": True, "layout_ok": marked, "ranges": [(desc + base, desc + 23 + base)],
+                  "note": "byte sum over the record that says where the calibration ends"}
+    desc_ok = marked and cs_compute(d, descriptor) == be(descriptor["at"])
+    cal_ok = desc_ok and (not full or le(0x400A) == 0x8002) and 0x8004 < end <= 0xBC42
+    start2, store2 = end + (end & 1), 0xBC42
+    while store2 > start2 and d[store2 - 1 + base] == 0xFF:
+        store2 -= 1
+    store2 += (store2 & 1) - 2
+    ok2 = cal_ok and store2 > start2
+    if ok2 and full:
+        # LD E4,#start / LD E6,#length / CLR E8 / LCALL crc / CMP E8,store
+        hits = re.findall(rb"\xa1(..)\xe4\xa1(..)\xe6\x01\xe8\xef..\x8b\x01(..)\xe8", d[0xC000:0x1C000], re.S)
+        ok2 = hits == [tuple(struct.pack("<H", x) for x in (start2, store2 - start2, store2))]
+    out.insert(0, {"name": "Data 2", "at": store2 + base, "m52": True, "cal": True, "layout_ok": ok2,
+                   "ranges": [(start2 + base, store2 - 1 + base)],
+                   "note": "second data block; confirmed on 3 different calibrations"})
+    out.insert(0, {"name": "Calibration", "at": end - 2 + base, "m52": True, "be": True,
+                   "layout_ok": cal_ok,
+                   "ranges": [(0x8002 + base, end - 3 + base)],
+                   "note": "confirmed on 3 different calibrations"})
+    out.append(descriptor)
+    return out
+
+
 def cs_blocks_for(d):
     f = detect_version(d)["family"]
-    return CS_BLOCKS if f == "MS42" else CS_MS43 if f == "MS43" else []
+    return CS_BLOCKS if f == "MS42" else CS_MS43 if f == "MS43" else cs_m52_blocks(d) if f == "M5.2" else []
+
+
+def cs_stored(d, blk):
+    return struct.unpack_from(">H" if blk.get("be") else "<H", d, blk["at"])[0]
+
+
+def cs_put(d, blk, value):
+    struct.pack_into(">H" if blk.get("be") else "<H", d, blk["at"], value)
 
 
 def cs_entry(d, at):
@@ -147,6 +245,8 @@ def cs_ranges(d, blk):
 
 
 def cs_layout_ok(d, blk):
+    if blk.get("m52"):
+        return blk["layout_ok"]
     if blk.get("file_ranges"):
         r = cs_ranges(d, blk)
         return 1 <= len(r) <= 16 and all(a <= b and b < len(d) for a, b in r)
@@ -155,6 +255,12 @@ def cs_layout_ok(d, blk):
 
 
 def cs_compute(d, blk):
+    if blk.get("m52"):
+        c = 0
+        for a, b in blk["ranges"]:
+            for x in d[a:b + 1]:
+                c = c + x if blk.get("sum") else (c << 8 & 0xFFFF) ^ CRC_CCITT[c >> 8 ^ x]
+        return c & 0xFFFF
     c = blk["init"]
     for a, b in cs_ranges(d, blk):
         for i in range(a, b + 1):
@@ -172,15 +278,29 @@ def cs_status(d):
         if not cs_layout_ok(d, blk):
             out.append((blk, None, None, False))
             continue
-        stored, calc = cs_entry(d, blk["at"])[0], cs_compute(d, blk)
+        stored, calc = cs_stored(d, blk), cs_compute(d, blk)
         out.append((blk, stored, calc, stored == calc))
     return out
+
+
+def print_cs_status(d):
+    for blk, stored, calc, ok in cs_status(d):
+        if stored is None:
+            print(f"  {blk['name']:12} block table differs from the known layout; not checked")
+        else:
+            print(f"  {blk['name']:12} stored 0x{stored:04X} calculated 0x{calc:04X}  {'OK' if ok else 'MISMATCH'}  ({blk['note']})")
 
 
 def cmd_inspect(a):
     d = open(a.file, "rb").read()
     print(f"{a.file}: {len(d)} bytes  SHA-256 {hashlib.sha256(d).hexdigest()}")
     v = detect_version(d)
+    if v["family"] == "M5.2":
+        print(f"Bosch Motronic M5.2 (BMW M44)  Bosch no. {v['ident'] or 'not found'}  DAMOS tag {v['cal_ver']}")
+        print_cs_status(d)
+        if len(d) == M52_PARTIAL:
+            print("  16 KB calibration-only read: the program checksum is not in this file.")
+        return
     if not v["ident"]:
         print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS4x dump.")
         print("(Older-DME, S54 and other files: use the web page's map viewer; this tool has no checksum rules for them.)")
@@ -190,11 +310,7 @@ def cmd_inspect(a):
     known = v["family"] and v["cal_ver"] in KNOWN_VERSIONS.get(v["family"], [])
     print("Version has been checked against real dumps." if known else
           "WARNING: this software version has not been checked. Layouts and checksum tables may differ.")
-    for blk, stored, calc, ok in cs_status(d):
-        if stored is None:
-            print(f"  {blk['name']:12} block table differs from the known layout; not checked")
-        else:
-            print(f"  {blk['name']:12} stored 0x{stored:04X} calculated 0x{calc:04X}  {'OK' if ok else 'MISMATCH'}  ({blk['note']})")
+    print_cs_status(d)
     if v["family"] == "MS43":
         print("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock bins.")
         for name, at in CS_MS43_ADD:
@@ -204,29 +320,39 @@ def cmd_inspect(a):
 def cmd_checksum(a):
     d = bytearray(open(a.file, "rb").read())
     v = detect_version(bytes(d))
-    if v["family"] not in ("MS42", "MS43"):
-        sys.exit("Checksum correction is only available for MS42 and MS43 512 KB files.")
+    if not cs_blocks_for(bytes(d)):
+        sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB) and M5.2 (128 KB or 16 KB) files.")
+    for blk, _, _, ok in cs_status(bytes(d)):
+        if blk.get("read_only") and not ok:
+            sys.exit(f"Refusing: the {blk['name']} checksum is wrong, so the address saying where the "
+                     "calibration ends can't be trusted. Re-read the ECU instead of correcting this file.")
     before = {b["name"]: ok for b, _, _, ok in cs_status(bytes(d))}
     names = ["Calibration"] + (["Boot", "Program"] if a.fix_all else [])
     if a.fix_all and not a.yes:
         prog_note = ("" if v["family"] == "MS43" else
                      "The program method rests on one stock reference, and ")
+        if v["family"] == "M5.2":
+            sys.exit("--fix-all rewrites the program checksum too. If you did not change program code "
+                     "yourself, a wrong value points to a bad read. Re-run with --yes to go ahead.")
         sys.exit("--fix-all rewrites the boot and program checksums too. " + prog_note +
                  "a changed boot area needs boot-mode flashing. Re-run with --yes if you understand that.")
     changed = []
     for blk in cs_blocks_for(bytes(d)):
-        if blk["name"] not in names:
+        if blk["name"] not in names and not blk.get("cal"):
             continue
         if not cs_layout_ok(bytes(d), blk):
             print(f"{blk['name']}: block table differs from the known layout; NOT touched.")
             continue
-        was, calc = cs_entry(bytes(d), blk["at"])[0], cs_compute(bytes(d), blk)
+        was, calc = cs_stored(d, blk), cs_compute(bytes(d), blk)
         if was != calc:
-            d[blk["at"]], d[blk["at"] + 1] = calc & 0xFF, calc >> 8
+            cs_put(d, blk, calc)
             changed.append(blk["name"])
             print(f"{blk['name']}: 0x{was:04X} -> 0x{calc:04X}")
     if not changed:
         print("Nothing to fix.")
+        for blk, _, _, ok in cs_status(bytes(d)):
+            if not ok:
+                print(f"{blk['name']} is still wrong or unreadable; see `inspect`.")
         return
     for blk, stored, calc, ok in cs_status(bytes(d)):
         if before.get(blk["name"]) and not ok:
@@ -374,9 +500,9 @@ def apply_patchset(d, patchset, select, force_unverified=False, ack_mon=False):
     # recomputed only if a cal edit happened and no patch bypassed it.
     want = {"boot", "program"}
     if "calibration" in edited_sections and "calibration" not in bypass:
-        want.add("calibration")
+        want |= {"calibration", "data 2"}    # "data 2" exists on M5.2 only
     blocks = {b["name"].lower(): b for b in cs_blocks_for(bytes(buf))}
-    for name in ("boot", "program", "calibration"):
+    for name in ("boot", "program", "calibration", "data 2"):
         if name in bypass:
             report.append(f"checksum[{name}] BYPASSED by patch (check disabled in-image; not recomputed)")
             continue
@@ -388,9 +514,9 @@ def apply_patchset(d, patchset, select, force_unverified=False, ack_mon=False):
         if not cs_layout_ok(bytes(buf), blk):
             raise ValueError(f"checksum[{name}] block table is not in the known layout; refusing to "
                              "guess. Image left unwritten.")
-        was = cs_entry(bytes(buf), blk["at"])[0]
+        was = cs_stored(buf, blk)
         calc = cs_compute(bytes(buf), blk)
-        struct.pack_into("<H", buf, blk["at"], calc)
+        cs_put(buf, blk, calc)
         report.append(f"checksum[{name}] 0x{was:04X} -> 0x{calc:04X}"
                       + ("  (unchanged)" if was == calc else ""))
     if mon_touch:
