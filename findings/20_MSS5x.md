@@ -6,7 +6,7 @@ These DMEs have two processors, a master and a slave. Each has its own flash chi
 |---|---|---|---|---|
 | MSS54 | E46 M3, Z3 M | `211322` | proven on real reads | 6 definitions |
 | MSS54HP, CSL | E46 M3, Z4 M, M3 CSL | `211323`, `211325` | proven on real reads | 7 definitions |
-| MSS52 | E39 M5, Z8 | `211321` | same rule as MSS54, no MSS52 calibration file or full read was available here | `hw1301` |
+| MSS52 | E39 M5, Z8 | `211321` | same rule as MSS54, all six sums match on one full read (0201) | `hw1301` |
 | MSS50 | E36 M3 3.2 Euro | `211318` | proven on one real read, version 4.16 | 2 definitions, checked on that read |
 
 ## Files
@@ -94,7 +94,7 @@ An unedited read of version 3.18 or 4.13 would show whether the same rule and ad
 
 ## Limits
 - No corrected or edited file has been run on an ECU.
-- Reads of a single chip (one processor), and reads with every pair of bytes swapped, are not recognised.
+- A read of one chip alone is not recognised. A master and slave pair, also byte-swapped, can be joined with "Join master + slave".
 - `hw1301` was listed as an E46 M3 definition, but its number `211321001301` is MSS52. The list now says so.
 
 ## Reproduce

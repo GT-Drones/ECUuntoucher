@@ -35,6 +35,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ |
 | MS41 | ✅ | ✅ ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ✅ ⁵ | ✅ | ❌ ⁵ |
+| MSS52 (E39 M5, Z8) | ✅ | 🟡 `0201`, `1301`, `1601` | ✅ | ✅ | ❌ |
 | MSS50 (E36 M3 3.2 Euro) | ✅ ²¹ | 🟡 ²¹ | ✅ ²¹ | ✅ | ❌ |
 | M5.2 (M44) | ✅ | ✅ ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
 | MS45 (PowerPC) | ✅ ⁷ | ✅ ⁷ | ✅ ⁷ | ✅ | ❌ inert ⁴ |
@@ -116,12 +117,13 @@ M42 is covered by the M1.7 definitions, plus the older supplied ones (`BMW_175_3
 ## Files
 
 - `index.html` - the page.
-- `xdf/` - 150 built-in map definitions (gzip) and `index.json`. The eight MS41 files, the MS42 file and the seven MS43 files are modified from the ms4x-net projects and are GPL-3.0 (`xdf/LICENSE-GPL-3.0.txt`), not MIT. The BMS43 and BMS46 files use names and scalings from two MIT projects (`xdf/LICENSE-BMS46.txt`). Keep this folder beside `index.html`.
+- `xdf/` - 151 built-in map definitions (gzip) and `index.json`. The eight MS41 files, the MS42 file and the seven MS43 files are modified from the ms4x-net projects and are GPL-3.0 (`xdf/LICENSE-GPL-3.0.txt`), not MIT. The BMS43 and BMS46 files use names and scalings from two MIT projects (`xdf/LICENSE-BMS46.txt`). Keep this folder beside `index.html`.
 - `dumps/` - built-in sample reads and `index.json`, loadable from the inspector's **Sample dumps** picker: the 16-file MS42 `0110C6` stock reference set (E36/Z3/E38/E39/E46, M52TUB20/24/25/28) and four Bosch M5.2 (M44) reads. Keep this folder beside `index.html`. It also holds one deliberately corrupted M5.2 read, kept for reference and not listed as loadable.
 - `tools/build_m52_xdf.py` - builds the three M5.2 definitions in `xdf/` from the reads in `dumps/`. Not part of the page.
 - `tools/build_ms41_xdf.py`, `tools/ms41_layouts.json` - build the eight MS41 definitions from the ms4x-net one. Not part of the page.
 - `tools/build_ms4x_xdf.py` - builds the MS42 and stock MS43 definitions from the ms4x-net ones. Not part of the page.
 - `tools/build_mss52_xdf.py` - builds the MSS52 `1601` definition from kmalinich/MSS52-XDF (MIT; its licence text is inside the file). Not part of the page.
+- `tools/build_mss52_0201_xdf.py`, `tools/mss52_0201_maps.json` - build the MSS52 `0201` definition. Not part of the page.
 - `tools/build_ms45_xdf.py`, `tools/ms45_maps.json` - build the four MS45 definitions. Not part of the page.
 - `tools/build_m17_xdf.py` - builds the 21 M1.7 definitions from EPROM reads you supply, with the map names in `tools/m17_slots.py`. Not part of the page.
 - `tools/build_motronic_xdf.py` - the same for the 51 M1.1, M1.3, V12, S38 and M3.x definitions.
@@ -178,7 +180,7 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 
 - **MS43 checksums** — three CRC16 pinned and verified on 13 stock `430069` reads (`findings/10`). The `_mon` additions sum a scattered, pointer-referenced set that can't be reconstructed from static images, so they're preserved and you're warned if an edit touches `_mon` data. The program section is byte-identical across all 13 reads, so its addition never changes under cal tuning.
 - **MS42** — cal + boot verified on 16 files; the program checksum rests on one reference and the page warns about it.
-- **S54** — 14 `hwNNNN` definitions, big-endian, verified byte-for-byte on 11 full dumps (partials map into full images). `hw1301`/`hw1401` have no published dump, and `hw1301` is for the MSS52 (E39 M5), not the S54. MSS52 software `1601` has its own definition, also without a real file to check it on. Checksums are in `findings/20_MSS5x.md`. ~97 items per def are unsupported 32-bit layouts. Two E30-swap donor definitions are included but untested.
+- **S54** — 14 `hwNNNN` definitions, big-endian, verified byte-for-byte on 11 full dumps (partials map into full images). `hw1301`/`hw1401` have no published dump, and `hw1301` is for the MSS52 (E39 M5), not the S54. MSS52 software `1601` has its own definition, also without a real file to check it on. MSS52 software `0201` has 199 items placed on a real full read (`findings/21`). Separate master and slave chip files, also byte-swapped, can be joined and split again in the inspector. Checksums are in `findings/20_MSS5x.md`. ~97 items per def are unsupported 32-bit layouts. Two E30-swap donor definitions are included but untested.
 - **MS41 checksums** — boot, program and 16-17 calibration CRC16, verified on real files (`findings/12`); not yet run on an ECU.
 - **M5.2 checksums** — verified on four clean reads (`findings/11`); not yet run on an ECU.
 - **BMS43 (E36 M43)** — checksums and one definition checked on three reads from two different ECUs (`findings/16_BMS43.md`). Maps were named by comparison with BMS46 and by following the program; uncertain names say so. Ignition has a cool-air and a hot-air map that the ECU blends, so change both. Nothing edited has been run on an ECU.

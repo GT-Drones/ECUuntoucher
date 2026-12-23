@@ -64,3 +64,25 @@ shows on your own file whether the tables line up.
 Source: kmalinich/MSS52-XDF, MIT, made for 1601 D409 and D444. Built by `tools/build_mss52_xdf.py`. No real 1601 file was available. The
 main fuel and ignition maps sit at the same addresses as in the `hw1301` definition, which has another
 author. Eight of its 319 items have scalings the page can't show.
+
+## MSS52 0201
+Two bench reads (master and slave chip, 256 KB each, every pair of bytes swapped) of software `211321000201D424`. Joined in
+normal order they form a 512 KB image on which all six checksums fit, the first full MSS52 read checked here.
+The `hw1301` and `1601` definitions do not fit it: 4 of 213 and 1 of 66 maps have rising axes there.
+
+`xdf/MSS52_0201` (199 items) was made by finding the same maps in this read:
+
+- Every map starts with its number of points per axis, and its axes must rise.
+- The program names each map once, as `48 79 00 04 xx xx` (`pea 0x0004xxxx`, calibration address + 0x40000). It names 176 blocks on
+  the slave and 174 on the master. Only those addresses were allowed.
+- The maps come in the same order as in 1301, and stretches of neighbours moved by the same distance. A map was accepted only
+  inside a stretch of at least three, apart from five large ones with a shape of their own next to such a stretch.
+- The values make sense throughout: base ignition 0 to 45 degrees, fuel factor 0.91 to 1.75, idle target 620 to 800 rpm,
+  exhaust VANOS target 4 to 53. On the slave, many maps are identical to those in another M5 read.
+
+Items whose values made no sense, or whose scaling the page can't edit, were left out. Single values (rev limit, speed limit,
+switches) are not included, because they have no point count and no `pea` to find them by. The names and scalings come
+from the 1301 and 1601 definitions. An edited file has not been run on an ECU.
+
+The page can now join a master and a slave chip file (also when byte-swapped) and split the image again. Joining and
+splitting gives back both original files byte for byte.

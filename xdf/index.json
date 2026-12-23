@@ -1730,5 +1730,30 @@
         ]
       ]
     }
+  },
+  {
+    "file": "MSS52_0201.xdf.gz",
+    "name": "MSS52_0201",
+    "binSize": 32768,
+    "mask": "E39 M5 / Z8 S62 (MSS52)",
+    "app": "MSS52 software 0201 (211321000201D424). 199 items: fuel, ignition, VANOS, knock, torque, idle, throttle. Placed on one real full read; rev and speed limits are not included",
+    "version": "0201",
+    "checked": true,
+    "mss": "MSS52 0201",
+    "full": {
+      "size": 524288,
+      "seg": [
+        [
+          0,
+          16384,
+          294912
+        ],
+        [
+          16384,
+          16384,
+          32768
+        ]
+      ]
+    }
   }
 ]

@@ -154,6 +154,10 @@
         <button id="csFixAll">Fix all checksums</button>
         <button id="swapBytes" title="Swaps every pair of bytes and saves the result as a new file. Some tools read a BMS46 this way round.">Save byte-swapped copy</button>
         <button id="saveHalf" title="Some Motronic files are 64 KB and hold the same 32 KB read twice. This saves one of the two.">Save 32 KB half</button></div>
+      <div style="margin-top:4px"><label>Two chip files (MSS5x):</label><input type="file" id="pairFiles" multiple>
+        <button id="pairJoin" title="Joins separate master and slave chip reads into one full image, so the maps and checksums work.">Join master + slave</button>
+        <button id="pairSplit" title="Saves the inspected full image as a master and a slave chip file.">Split into chip files</button>
+        <label style="width:auto"><input type="checkbox" id="pairSwap"> chip files are byte-swapped</label></div>
       <div style="margin-top:4px"><label>Save section:</label>
         <select id="secSel" style="max-width:200px"></select>
         <button id="secSave">Save</button></div>
@@ -1125,6 +1129,49 @@ $("swapBytes").onclick = () => {
   link.download = dumpName.replace(/\.[^.]*$/, "") + "_swapped.bin"; link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   say("Saved a copy with every pair of bytes swapped. The loaded file is unchanged. Write a file back only in the byte order your tool reads.");
+};
+// MSS5x has two processors, each with its own flash chip. A bench reader gives one file per chip, often with every pair of bytes swapped.
+const swapPairs = d => { const out = d.slice(); for (let i = 0; i < out.length; i += 2) { out[i] = d[i + 1]; out[i + 1] = d[i]; } return out; };
+function saveBin(bytes, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+// Only the master holds the calibration ID, so one order in one byte order gives a recognised image.
+function joinChips(a, b) {
+  for (const swapped of [false, true]) for (const flip of [false, true]) {
+    const [m, s] = (flip ? [b, a] : [a, b]).map(x => swapped ? swapPairs(x) : x), out = new Uint8Array(m.length * 2);
+    out.set(m); out.set(s, m.length);
+    if (mssLayout(out)) return { out, swapped, flip };
+  }
+  return null;
+}
+$("pairJoin").onclick = async () => {
+  const fs = [...$("pairFiles").files];
+  if (fs.length !== 2) { say("Pick exactly two files: the master chip's and the slave chip's."); return; }
+  const [a, b] = await Promise.all(fs.map(async f => new Uint8Array(await f.arrayBuffer())));
+  const j = a.length === b.length && (a.length === 0x40000 || a.length === 0x80000) ? joinChips(a, b) : null;
+  if (!j) { say("These two files aren't a master and a slave chip read of one MSS50, MSS52 or MSS54 (two files of 256 KB, or of 512 KB on an MSS54HP)."); return; }
+  const [m, s] = j.flip ? [fs[1], fs[0]] : fs, name = m.name.replace(/\.[^.]*$/, "") + "_joined.bin";
+  $("pairSwap").checked = j.swapped;
+  say(`Master: ${m.name}. Slave: ${s.name}. ${j.swapped ? "Every pair of bytes is swapped in them; the joined image is in normal order." : "Their bytes are in normal order."}`);
+  await runInspect(j.out, name);
+  const bad = csStatus(j.out).filter(x => !x.ok);
+  say(bad.length ? `Warning: these checksums are wrong: ${bad.map(x => x.blk.name).join(", ")}. The two files may not belong together, or one was edited.` : "All checksums of both processors are correct.");
+  say("Edit and save the joined image, inspect the saved file, then use 'Split into chip files' to get the two chip files back.");
+};
+$("pairSplit").onclick = () => {
+  const m = dump && mssLayout(dump);
+  if (!m || !m.full) { say("Inspect a full MSS50, MSS52 or MSS54 image first."); return; }
+  const wrong = csStatus(dump).filter(x => !x.ok);
+  if (wrong.length) { say(`Not split: these checksums are wrong: ${wrong.map(x => x.blk.name).join(", ")}. Correct them first.`); return; }
+  const swapped = $("pairSwap").checked, base = dumpName.replace(/\.[^.]*$/, "");
+  for (const [cpu, at] of [["master", 0], ["slave", m.half]]) {
+    const part = dump.slice(at, at + m.half);
+    saveBin(swapped ? swapPairs(part) : part, `${base}_${cpu}.bin`);
+  }
+  say(`Saved a master and a slave file with their bytes in ${swapped ? "swapped" : "normal"} order. Each goes to its own chip, so don't mix them up.`);
 };
 // One line per checksum, except that MS41's calibration sections (up to 17) are
 // counted together and only the wrong ones are listed.
