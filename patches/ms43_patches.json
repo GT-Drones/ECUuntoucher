@@ -1,27 +1,94 @@
 {
   "format": "bmw-dme-patchset/1",
-  "target": "Siemens MS43 (software 430069 and relatives)",
+  "target": "Siemens MS43 (software 430037 / 430056 / 430066 / 430069)",
   "notes": [
-    "These are TEMPLATES. 'offset', 'original' and 'patched' are intentionally blank.",
-    "Fill them with bytes you have derived and VERIFIED on your own dump, then set",
-    "'verified' to true. The tool refuses to apply a patch while the payload is blank",
-    "or 'verified' is false (unless you pass --force-unverified for your own bytes).",
-    "'original' is the exact bytes expected at 'offset' in a stock bin of this version.",
-    "If they do not match the file, the patch is rejected - that is the wrong-version guard.",
-    "Offsets are file offsets into the 512 KB (0x80000) image. Bytes are hex, e.g. \"3E 75 20\"."
+    "The EWS-delete offsets and bytes below were taken from the open-source MS43",
+    "immobiliser patcher (ayyo42069/MS43EWSPATCHER) and are cross-referenced in",
+    "findings/22_EWS_delete.md. For 430069 the 'original' bytes were confirmed to",
+    "match at the stated offset in all 13 stock 430069 reads we hold; for the other",
+    "versions we had no stock read here, so their originals are unconfirmed by us -",
+    "the tool's expected-original guard still rejects a wrong file, so a mismatch is",
+    "safe, not silent.",
+    "verified=false everywhere: no one has run these on a DME in this project. They",
+    "are derived, not bench-tested. The tool therefore still refuses to apply them",
+    "unless you pass --force-unverified for bytes you have tested on your OWN ECU.",
+    "EWS delete is for an engine swap or track car you own. It is also how a stolen",
+    "DME is made to run - see DISCLAIMER.md.",
+    "Offsets are file offsets into the 512 KB (0x80000) image. Bytes are hex.",
+    "The 'cs_bypass' calibration-checksum patch at the end is still a blank template."
   ],
   "patches": [
     {
       "id": "ews_bypass",
       "name": "Immobilizer (EWS) Bypass",
-      "description": "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. Effect: starts with no EWS module / any key. For an engine swap or track car you own. See findings/22_EWS_delete.md.",
+      "description": "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. Starts with no EWS module / any key. For an engine swap or track car you own. See findings/22_EWS_delete.md.",
       "applies_to": { "family": "MS43", "cal_ver": "430069" },
       "verified": false,
-      "touches_mon": true,
-      "comment_touches_mon": "Set to false only if your EWS offset is outside the program _mon-summed parameter set (MS43 program _mon addition is at 0x6FDAE, not recomputed here).",
-      "comment_status": "STILL A TEMPLATE. The repo has no verified EWS-delete byte for the MS43: our 13 stock 430069 reads are byte-identical from 0x00000 to 0x6FFFF, so they expose no per-car pairing to diff, and the project has no C167 disassembler. Fill 'offset'/'original'/'patched' from a C167 disassembly of the program EWS branch (or an active-vs-deleted read pair of the same software), bench-test, then set verified=true. Evidence and next steps: findings/22_EWS_delete.md.",
+      "touches_mon": false,
+      "comment_touches_mon": "The two edits are in the program CODE, not in the pointer-referenced _mon parameter set (findings/10), and the field patcher this came from recomputes no _mon sum; our tool corrects the program CRC16, which does cover these bytes.",
+      "comment_status": "Offsets+originals confirmed on 13 stock 430069 reads (findings/22). Derived, NOT bench-tested here - set verified=true only after it starts and runs cleanly on your own car, or apply with --force-unverified.",
       "edits": [
-        { "section": "program", "offset": null, "original": "", "patched": "", "note": "EWS-check branch / enable flag (fill from your dump - see findings/22_EWS_delete.md)" }
+        { "section": "program", "offset": "0x600D8", "original": "DA 0A 6C DD", "patched": "DA 0D F8 3B", "note": "Jump: redirect the EWS-check CALLS to the stub below" },
+        { "section": "program", "offset": "0x53BF8", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0A E4 FC 0E 1A DB 00", "note": "Code: stub written in free space; calls the post-check code and returns 'authorised'" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "ews_dtc_off",
+      "name": "EWS fault-code (DTC) off",
+      "description": "Calibration byte that stops the DME storing the EWS/immobiliser diagnostic the delete would otherwise set. Optional companion to ews_bypass. This is the EWS fault, not an emissions monitor; its exact DTC mapping has not been independently decoded here.",
+      "applies_to": { "family": "MS43", "cal_ver": "430069" },
+      "verified": false,
+      "touches_mon": false,
+      "comment_status": "Original confirmed = 0x02 on all 13 stock 430069 reads. Derived from the field patcher, not bench-tested here.",
+      "edits": [
+        { "section": "calibration", "offset": "0x70A6E", "original": "02", "patched": "00", "note": "EWS DTC enable flag -> off (fill/verify on your own dump)" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "ews_bypass_430037",
+      "name": "Immobilizer (EWS) Bypass (430037)",
+      "description": "EWS delete for MS43 software 430037. Program-side, same method as 430069. See findings/22_EWS_delete.md.",
+      "applies_to": { "family": "MS43", "cal_ver": "430037" },
+      "verified": false,
+      "touches_mon": false,
+      "comment_status": "From ayyo42069/MS43EWSPATCHER. No stock 430037 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "edits": [
+        { "section": "program", "offset": "0x54E8C", "original": "DA 0B 5A 1C", "patched": "DA 0D 0C 35", "note": "Jump" },
+        { "section": "program", "offset": "0x5350C", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B E6 39 6E 18 DB 00", "note": "Code stub" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "ews_bypass_430056",
+      "name": "Immobilizer (EWS) Bypass (430056)",
+      "description": "EWS delete for MS43 software 430056 (hardware 5WK90015 and 5WK90017; identical bytes). Program-side, same method as 430069. See findings/22_EWS_delete.md.",
+      "applies_to": { "family": "MS43", "cal_ver": "430056" },
+      "verified": false,
+      "touches_mon": false,
+      "comment_status": "From ayyo42069/MS43EWSPATCHER. No stock 430056 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "edits": [
+        { "section": "program", "offset": "0x57D76", "original": "DA 0B 40 20", "patched": "DA 0D B2 3B", "note": "Jump" },
+        { "section": "program", "offset": "0x53BB2", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B B8 3F 9E 19 DB 00", "note": "Code stub" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "ews_bypass_430066",
+      "name": "Immobilizer (EWS) Bypass (430066)",
+      "description": "EWS delete for MS43 software 430066. Program-side, same method as 430069. See findings/22_EWS_delete.md.",
+      "applies_to": { "family": "MS43", "cal_ver": "430066" },
+      "verified": false,
+      "touches_mon": false,
+      "comment_status": "From ayyo42069/MS43EWSPATCHER. No stock 430066 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "edits": [
+        { "section": "program", "offset": "0x600D8", "original": "DA 0A 64 DD", "patched": "DA 0D F8 3B", "note": "Jump" },
+        { "section": "program", "offset": "0x53BF8", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0A DC FC 0E 1A DB 00", "note": "Code stub" }
       ],
       "fix_checksums": ["boot", "program"],
       "bypass_checksums": []
@@ -33,6 +100,7 @@
       "applies_to": { "family": "MS43", "cal_ver": "430069" },
       "verified": false,
       "touches_mon": false,
+      "comment_status": "STILL A TEMPLATE. Fill from your own dump and bench-test before use.",
       "edits": [
         { "section": "calibration", "offset": null, "original": "", "patched": "", "note": "cal checksum verify routine -> skip/return-ok (fill from your dump)" }
       ],

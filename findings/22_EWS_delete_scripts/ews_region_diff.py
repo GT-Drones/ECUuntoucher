@@ -12,8 +12,54 @@ i.e. the set carries no per-car EWS/ISN pairing to derive a delete from.
 
 It also greps a directory tree (pass --scan DIR) for any XDF or map JSON that
 defines an EWS/immobiliser parameter.
+
+Pass --verify to check the EWS-delete 'original' bytes (from the open-source
+patchers, mirrored in patches/ms43_patches.json and patches/ms42_patches.json)
+against the stock reads you give it, so you can confirm an offset is right for a
+software version before trusting it.
 """
 import sys, os, glob, re
+
+# (software id) -> list of (patch name, file offset, expected original bytes)
+EWS_ORIGINALS = {
+    "430069": [("Jump", 0x600D8, "DA 0A 6C DD"),
+               ("Code", 0x53BF8, "00 00 FF FF FF FF FF FF"),
+               ("DTC",  0x70A6E, "02")],
+    "430066": [("Jump", 0x600D8, "DA 0A 64 DD"),
+               ("Code", 0x53BF8, "00 00 FF FF FF FF FF FF"),
+               ("DTC",  0x70A77, "02")],
+    "430056": [("Jump", 0x57D76, "DA 0B 40 20"),
+               ("Code", 0x53BB2, "00 00 FF FF FF FF FF FF"),
+               ("DTC",  0x70A14, "02")],
+    "430037": [("Jump", 0x54E8C, "DA 0B 5A 1C"),
+               ("Code", 0x5350C, "00 00 FF FF FF FF FF FF"),
+               ("DTC",  0x7099B, "02")],
+    "0110C6": [("EWS",  0x283BA, "88 90 88 60 8A 0E 02 F0 EA 00")],
+    "0110C7": [("EWS",  0x283BA, "88 90 88 60 8A 0E 02 F0 EA 00")],
+    "0110CA": [("EWS",  0x283BA, "88 90 88 60 8A 0F 02 10 EA 00")],
+    "0110AD": [("EWS",  0x26A0C, "88 90 88 60 8A 0D 02 80 EA 00")],
+}
+
+
+def verify(files):
+    for f in files:
+        d = open(f, "rb").read()
+        name = os.path.basename(f)
+        ver = next((v for v in EWS_ORIGINALS if v in name), None)
+        if ver is None:
+            for at in (0x70008, 0x48008):          # MS43 / MS42 ascii id
+                tag = d[at:at + 6].decode("latin1", "replace")
+                if tag in EWS_ORIGINALS:
+                    ver = tag; break
+        if ver is None:
+            print(f"{name}: no known EWS software id — skipped"); continue
+        print(f"{name}  [{ver}]")
+        for pname, off, hexs in EWS_ORIGINALS[ver]:
+            want = bytes.fromhex(hexs.replace(" ", ""))
+            cur = bytes(d[off:off + len(want)])
+            ok = cur == want
+            print(f"   {pname:5} @0x{off:05X}  {'OK' if ok else 'MISMATCH'}"
+                  + ("" if ok else f"  file={cur.hex(' ')} want={want.hex(' ')}"))
 
 REGIONS = [
     ("boot + EWS low", 0x00000, 0x08000),
@@ -78,5 +124,9 @@ if __name__ == "__main__":
         i = args.index("--scan")
         scan(args[i + 1])
         args = args[:i] + args[i + 2:]
-    if args:
+    do_verify = "--verify" in args
+    args = [a for a in args if a != "--verify"]
+    if do_verify:
+        verify(collect(args))
+    elif args:
         region_report(collect(args))

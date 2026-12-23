@@ -41,7 +41,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 | Edit maps | ✅ | 151 built-in definitions, or your own `.xdf`. "Find best match" ranks them |
 | Correct checksums | ✅ | every family in the table below, except where it says otherwise |
 | Save | ✅ | always a new file; the original is never changed |
-| Binary patches | 🟡 | the engine works, but the included MS43/MS42 patches (EWS and checksum) are blank templates |
+| Binary patches | 🟡 | the engine works; MS43/MS42 EWS-delete patches are filled and original-checked on stock reads but not bench-tested (so still gated), checksum patches are blank templates |
 | K-line diagnostics | 🟡 | MS41, MS42, MS43. Ident and battery voltage; other live values and fault memory are untested on a car |
 | Read a backup over the cable | 🟡 | read twice and compared; not yet proven on an ECU |
 | EEPROM programmer | 🟡 | needs a programmer you build yourself |
@@ -180,12 +180,12 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 - **Not recomputed:** two 32-bit sums over the monitoring (`_mon`) values. They are kept as they are, and only matter if you change such a value.
 - **Maps:** ms4x-net v1.16 for `430037`, `430055`, `430056`, `430064`, `430066` and `430069`, with 3,406 to 3,745 items each. Every axis matches real reads, except on `430064` and `430066`, where no read was available. Checksums and layout are tested on `430069` only, and the page warns on the others. ([findings/21](findings/21_more_definitions.md))
 - **MS43X001:** checked entry by entry on the five release files, with two mistakes in the published definition corrected. All three CRC16 match on all five. ([findings/13](findings/13_MS43X001_definition.md))
-- **EWS delete:** template only, no verified byte. The delete would be an OBD program-side edit; our 13 stock reads expose no pairing to derive it from. ([findings/22](findings/22_EWS_delete.md))
+- **EWS delete:** filled for `430069` (OBD program-side, two edits) with the `original` bytes confirmed at their offsets on all 13 stock reads; `430037`, `430056` and `430066` filled from the same public source but unconfirmed here. Not bench-tested, so still gated behind the unverified override. ([findings/22](findings/22_EWS_delete.md))
 
 ### MS42
 - **Checksums:** calibration and boot verified on 16 stock `0110C6` reads. The program rule rests on one reference, and the page says so. They need a full 512 KB read.
 - **Maps:** ms4x-net v1.3 for `0110C6`, with 2,308 items. Every axis matches. Other software, such as `0110AD`, has other addresses and no definition. ([findings/21](findings/21_more_definitions.md))
-- **EWS delete:** template only (`patches/ms42_patches.json`), no verified byte, and bench-only here for now. ([findings/22](findings/22_EWS_delete.md))
+- **EWS delete:** filled for `0110C6` (one program-side edit) with the `original` bytes confirmed at `0x283BA` on all 16 stock reads; `0110AD`, `0110C7` and `0110CA` filled from the same public source but unconfirmed here. Not bench-tested, and the MS42 is bench-only here for now. ([findings/22](findings/22_EWS_delete.md))
 
 ### MS41
 - **Checksums:** boot, program and all 16 or 17 calibration sums, on 256 KB and 24 KB files. Verified on two programs and five calibrations. ([findings/12](findings/12_MS41_checksums.md))
@@ -300,7 +300,7 @@ The Patches tab, and `patch-list` / `patch-apply` in the Python tool, apply name
 - **Program and boot checksums are always corrected.** So is the calibration's, if the patch edits it. Only a patch that says so may switch off the calibration check.
 - **Monitoring values.** A patch marked as touching the `_mon` area needs an extra confirmation, because that sum can't be recomputed here.
 
-**The included patches do nothing yet.** `patches/ms43_patches.json` and `patches/ms42_patches.json` each carry an "Immobilizer (EWS) Bypass" and a "Checksum Bypass", and both are templates without addresses or bytes, so the tool refuses to apply them. You fill in what you have worked out and tested on your own ECU.
+**The EWS-delete patches are filled; the checksum patches are still blank.** `patches/ms43_patches.json` and `patches/ms42_patches.json` now carry real EWS-delete bytes (see below). Their "Checksum Bypass" entries are still templates without addresses or bytes, so the tool refuses those until you fill in what you have worked out on your own ECU.
 
 ### EWS delete (immobiliser delete)
 
@@ -308,7 +308,11 @@ For an engine swap or a track car **you own**, so a DME runs without being paire
 
 > ⚠️ EWS delete is also how a stolen DME is made to run. Only do this on a car you own or are authorised to work on.
 
-**No ECU has a verified EWS-delete byte yet, and the tool will not fabricate one.** The 13 stock MS43 `430069` reads are byte-identical from `0x00000` to `0x6FFFF`, so they show no per-car pairing to work backwards from, and the project has no C167 disassembler. To fill a template you need a disassembly of the program's EWS branch, or an active-vs-deleted read pair of the same software, then a bench test. What is worked out and what each ECU still needs is set out per ECU in [findings/22](findings/22_EWS_delete.md). In short: the MS43 delete would be an **OBD** job (the branch is in the program region the toolbox flashes); the MS45 delete sits in a program region the toolbox does **not** flash, so it would need the bench even once found; the rest are bench-only here.
+The **MS43** and **MS42** deletes are filled in, from the open-source immobiliser patchers ([MS43EWSPATCHER](https://github.com/ayyo42069/MS43EWSPATCHER), [MS42EWSPATCHER](https://github.com/ayyo42069/MS42EWSPATCHER)), and then cross-checked here: for `430069` and `0110C6` — the versions we hold stock reads of — the patch's expected-original bytes were confirmed to sit at the stated offsets in every one of our 13 and 16 reads. The other listed versions are filled from the same source but unconfirmed here; the expected-original guard still rejects a wrong file, so that is safe.
+
+**They are still `verified: false`, because none has been started on a car.** The tool keeps refusing them unless you pass `--force-unverified` (or tick the unverified box on the page) — the deliberate "my own bytes, my own car" override. The file the tool produces is well-formed and checksum-correct (the MS43 and page engines give byte-identical output); what remains is a real start-and-run test, after which you set `verified: true` for that software.
+
+**Not yet worked out:** MS41, MS45, M5.2, the MSS5x and BMS families — no public per-version bytes were found, and for the MS45 the delete sits in a PowerPC program region this toolbox does not flash. What each still needs is set out per ECU in [findings/22](findings/22_EWS_delete.md).
 
 ## Python tool
 

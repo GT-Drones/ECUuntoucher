@@ -264,7 +264,7 @@
     <section class="tab" id="tab-patches">
       <fieldset>
       <legend>Binary patches &mdash; checkbox patching (version-locked)</legend>
-      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The two shipped patches are <b>templates</b> (no bytes yet): fill the offsets/bytes you've verified on your own dump into the patchset JSON and set <code>verified:true</code>. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (which stays inert) or on the bench.</p>
+      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (which stays inert) or on the bench.</p>
       <div><label>Patchset JSON:</label><input type="file" id="pFile" accept=".json">
         <button id="pBuiltin">Load built-in MS43 template</button></div>
       <div style="margin-top:4px"><label>Target bin:</label><input type="file" id="pFw">
@@ -3059,9 +3059,12 @@ const PATCH_BUILTIN = {
   target: "Siemens MS43 (software 430069 and relatives)",
   patches: [
     { id: "ews_bypass", name: "Immobilizer (EWS) Bypass",
-      description: "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. For an engine swap or track car you own.",
-      applies_to: { family: "MS43", cal_ver: "430069" }, verified: false, touches_mon: true,
-      edits: [{ section: "program", offset: null, original: "", patched: "", note: "EWS-check branch / enable flag (fill from your dump)" }],
+      description: "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. For an engine swap or track car you own. Derived + original-verified on 13 stock reads, NOT bench-tested — tick the unverified box and test on your own car. See findings/22.",
+      applies_to: { family: "MS43", cal_ver: "430069" }, verified: false, touches_mon: false,
+      edits: [
+        { section: "program", offset: 0x600D8, original: "DA 0A 6C DD", patched: "DA 0D F8 3B", note: "Jump: redirect the EWS-check call to the stub" },
+        { section: "program", offset: 0x53BF8, original: "00 00 FF FF FF FF FF FF", patched: "DA 0A E4 FC 0E 1A DB 00", note: "Code: stub in free space, returns authorised" }
+      ],
       fix_checksums: ["boot", "program"], bypass_checksums: [] },
     { id: "cs_bypass", name: "Checksum Bypass",
       description: "Calibration-side edit that disables the two calibration checksum checks so edited maps don't fault. Boot/program checksums are still corrected; only the calibration check is disabled.",
@@ -3075,9 +3078,9 @@ const PATCH_BUILTIN_MS42 = {
   target: "Siemens MS42 (software 0110C6 and relatives)",
   patches: [
     { id: "ews_bypass", name: "Immobilizer (EWS) Bypass",
-      description: "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. For an engine swap or track car you own.",
-      applies_to: { family: "MS42", cal_ver: "0110C6" }, verified: false, touches_mon: true,
-      edits: [{ section: "program", offset: null, original: "", patched: "", note: "EWS-check branch / enable flag (fill from your dump)" }],
+      description: "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. For an engine swap or track car you own. Derived + original-verified on 16 stock 0110C6 reads, NOT bench-tested — tick the unverified box and test on your own car. See findings/22.",
+      applies_to: { family: "MS42", cal_ver: "0110C6" }, verified: false, touches_mon: false,
+      edits: [{ section: "program", offset: 0x283BA, original: "88 90 88 60 8A 0E 02 F0 EA 00", patched: "DA 07 C8 59 FE 0E 2E 0F DB 00", note: "EWS check replaced in place with a trampoline" }],
       fix_checksums: ["boot", "program"], bypass_checksums: [] },
     { id: "cs_bypass", name: "Checksum Bypass",
       description: "Calibration-side edit that disables the calibration checksum check so edited maps don't fault. Boot/program checksums are still corrected; only the calibration check is disabled.",

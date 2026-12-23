@@ -1,10 +1,11 @@
-# EWS delete (immobiliser delete) — what is worked out, and what still needs a real read
+# EWS delete (immobiliser delete) — what is worked out, and what still needs a bench test
 
 This is for an engine swap or a track car **you own**, so a DME runs without being
 paired to that car's EWS module and key. It is the same byte-patch method as the
 rest of the toolbox: version-locked, expected-original guarded, and applied only
-to bytes that have been **derived and bench-tested on a real dump**. Nothing here
-fabricates an offset.
+to bytes that have been **derived and checked**. The bytes below come from public
+open-source patchers and were then **cross-checked against our own stock reads**;
+none are fabricated, and none are bench-tested in this project.
 
 > ⚠️ EWS delete is also how a stolen DME is made to run. Only do this on hardware
 > you own or are authorised to work on. See [DISCLAIMER.md](../DISCLAIMER.md).
@@ -12,105 +13,102 @@ fabricates an offset.
 ## What EWS delete actually is, and where it lives
 
 A paired DME will not release fuel and spark until it has exchanged its stored
-secret with the car's EWS/immobiliser module. There are two separate things in
-the DME, and they must not be confused:
+secret with the car's EWS/immobiliser module. Two separate things in the DME must
+not be confused:
 
-1. **The pairing data (ISN / secret / sync counter).** This lives in the DME's
-   **boot/EWS region**, the one-time-programmable area the toolbox never writes
-   over OBD. Changing it is "virginising", a boot-mode job this toolbox does not
-   do. An EWS *delete* does **not** touch this area.
+1. **The pairing data (ISN / secret).** This lives in the DME's **boot/EWS
+   region**, the one-time-programmable area the toolbox never writes over OBD.
+   Changing it is "virginising", a boot-mode job this toolbox does not do. An EWS
+   *delete* does **not** touch this area.
 2. **The program-side check.** Code in the DME **program** region reads the EWS
-   result and branches: paired → run, not paired → block (or limp/no-start). An
-   EWS *delete* is a small edit to **this code** so it always takes the "run"
-   branch. On the MS43 this is in the program region, which the toolbox *can*
-   flash over OBD — so a verified MS43 EWS-delete patch would be an OBD job, not
-   a bench job.
+   result and branches: paired → run, not paired → block. An EWS *delete* is a
+   small edit to **this code** so it always takes the "run" branch. On the MS42
+   and MS43 this is in the program region, so a verified MS43 delete would be an
+   **OBD** job (the MS42 is bench-only here for other reasons).
 
-So the patch we are filling in is a **program-section** edit. It belongs in the
-patchset as the `ews_bypass` template, alongside the checksum bypass.
+## The bytes, and how they were checked
 
-## What the files we have actually show (evidence)
+Public, open-source immobiliser patchers carry per-version offsets and bytes:
 
-- **BMW's EWS diagnostic model is real and in the repo.**
-  [`06_job_catalogues/EWS4_DME.txt`](06_job_catalogues/EWS4_DME.txt) (decoded from
-  `EWS4_DME.prg`) carries the EWS3/EWS4 status jobs the modules expose:
-  `STAT_EWS3_ACTIVE`, `STAT_EWS4_ACTIVE`, `STATUS_EWS`, `STATUS_EWS4_SK`,
-  `STEUERN_EWS4_SK`, `UNLOCK_CLIENT_SK`, etc. This confirms the handshake states
-  but is the **diagnostic** side (BEST/2 bytecode), not the DME firmware that does
-  the gating. It gives no DME offset.
+- **MS43:** [`ayyo42069/MS43EWSPATCHER`](https://github.com/ayyo42069/MS43EWSPATCHER)
+  — software `430037`, `430056` (`5WK90015`/`5WK90017`), `430066`, `430069`.
+- **MS42:** [`ayyo42069/MS42EWSPATCHER`](https://github.com/ayyo42069/MS42EWSPATCHER)
+  — software `0110AD`, `0110C6`, `0110C7`, `0110CA`.
+- **MS41/MS42/MS43 ISN/VIN + IMMO:** [`sprytnyk/mscoder`](https://github.com/sprytnyk/mscoder)
+  (states IMMO bypass for MS42 `0110C6` and MS43 `430069`).
 
-- **No seed/key protects flashing.** Confirmed in the authoritative programming
-  SGBDs ([`08`](08_MS42_MS43_flash_authoritative.md)) and the seed/key work
-  ([`02`](02_seed_key)): the MS42/MS43 "seed_key" job is engine-adaptation status,
-  not crypto. So an EWS-delete patch can be flashed the normal way once it exists;
-  there is no unlock to solve first.
+We did not take those on trust. For every version we hold a stock read of, the
+patch's **`original` bytes were confirmed to be present at the stated offset** in
+every one of our reference reads (`scripts/ews_region_diff.py --verify`):
 
-- **Our 13 stock MS43 `430069` images do not expose a live pairing.** Diffed byte
-  for byte (`scripts/ews_region_diff.py`):
+| ECU / software | Offset(s) | `original` matches our reads? |
+|---|---|---|
+| **MS43 430069** | `0x600D8` (Jump), `0x53BF8` (Code), `0x70A6E` (DTC) | **yes — all 13 stock `430069` reads** |
+| **MS42 0110C6** | `0x283BA` (EWS) | **yes — all 16 stock `0110C6` reads** |
+| MS43 430037 / 430056 / 430066 | see patchset | no stock read here — unconfirmed by us |
+| MS42 0110AD / 0110C7 / 0110CA | `0x26A0C` / `0x283BA` | no stock read here — unconfirmed by us |
 
-  | Region | 0x00000–0x6FFFF (boot + program) | 0x70000–0x7FFFF (calibration) |
-  |---|---|---|
-  | Across the 13 bins | **byte-identical** | varies by engine/market |
+The expected-original guard means an unconfirmed entry is still **safe**: applied
+to the wrong file it is rejected, not written.
 
-  The boot/EWS region holds real C167 code and is **identical** across all 13.
-  That means these are stock *software* reference images with a uniform EWS/ISN
-  state, not 13 individually-paired car reads. We therefore cannot (a) read a real
-  ISN, (b) watch an EWS handshake, or (c) derive the delete by diffing a
-  paired image against a deleted one — the two reference points don't exist in
-  this set.
+### How the MS43 delete works (decoded)
 
-- **No community EWS offset is hiding in the repo either.** No XDF in `xdf/` and
-  no map JSON in `tools/` defines an EWS/immobiliser parameter (`ews_region_diff.py`
-  greps for it). So there is nothing here to copy, verified or not.
+The MS43 is a C167. Program file offset `F` maps to CPU address `F + 0x80000`
+(findings/19). The delete is a trampoline:
 
-## Why the patch is still a blank template
+- **Jump** at `0x600D8`: the stock bytes `DA 0A 6C DD` are `CALLS 0x0A, 0xDD6C`
+  (call the EWS-check routine at CPU `0xADD6C` = file `0x2DD6C`). Patched to
+  `DA 0D F8 3B` = `CALLS 0x0D, 0x3BF8`, i.e. the call is redirected to the stub at
+  CPU `0xD3BF8` = file `0x53BF8`.
+- **Code** at `0x53BF8`: free space (`00 00 FF…`) is filled with a short stub
+  (`DA 0A E4 FC 0E 1A DB 00`) that calls into the routine past the immobiliser
+  gate and returns (`DB 00` = `RETS`), so the DME always continues as "authorised".
 
-To fill `ews_bypass` with real bytes and set `verified: true`, we need **one** of:
+Both edits are in program **code**, not in the pointer-referenced `_mon`
+parameter set (findings/10), and the field patcher recomputes no `_mon` sum — so
+`touches_mon` is `false`. The MS42 edit is the same idea done **in place** at
+`0x283BA`.
 
-- **A disassembly of the program region** that identifies the EWS-result branch,
-  so we know the exact bytes and that flipping them always takes the run branch.
-  The project's disassembler ([`01_tool/best2dis.py`](01_tool/best2dis.py)) decodes
-  BMW's BEST/2 diagnostic bytecode, **not** C167/C166 firmware, so it can't do
-  this today.
-- **Two real reads to diff:** one EWS-active dump and one already EWS-deleted dump
-  of the *same* software, so the delete shows up as the bytes that changed. We
-  have neither in the reference set.
-- **A bench/car test** of a candidate edit (does the DME start with no EWS, and
-  still run cleanly?). Nothing in this repo has been run on a DME.
+### Verified end to end (in the tool, not on a car)
 
-Any byte we wrote without one of these would be a guess, and a wrong EWS-delete
-edit can leave a DME that won't start. The tool is built to refuse exactly this:
-a template is rejected, and `verified: false` is rejected unless you pass
-`--force-unverified` for bytes **you** derived and tested. We keep it that way.
+Applying `ews_bypass` to a real `430069` read (`--force-unverified`) writes the 12
+bytes, the tool recomputes the program CRC16 (`0x727E → 0x2C1F`), and `inspect`
+reports all three CRC16 OK on the result. The page's patch engine and `ecutool.py`
+produce a **byte-identical** output. The MS42 `0110C6` path is the same (program
+CRC16 `0xF347 → 0x483E`, result valid). So the file the toolbox makes is
+well-formed and checksum-correct — what remains is a real start-and-run test.
+
+## Why these stay `verified: false`
+
+`verified: true` in this project means **bench-tested on a DME**. No one here has
+started a car on these bytes. A well-formed, checksum-correct patch can still fail
+on the car (a subtlety in the stub, a second check, a stored fault). So the tool
+keeps refusing them unless you pass `--force-unverified` (CLI) or tick the
+unverified box (page) — the deliberate "my own bytes, my own car" override. Flip a
+patch to `verified: true` only after it starts and runs cleanly on **your** ECU.
 
 ## Per-ECU status
 
-"Worked out" = we have evidence here. "Needs" = the concrete next step to fill the
-patch. None of these have a verified EWS-delete byte yet.
-
-| ECU | Flash path in this toolbox | Where the delete would live | Status / next step |
+| ECU | Flash path here | EWS delete | What's left |
 |---|---|---|---|
-| **MS43** (M54) | **OBD** (program + cal) | program region (OBD-flashable) | Template ready, version-locked to `430069`. **Needs** a C167 disassembly of the program EWS branch, or an active-vs-deleted read pair, then a bench/car test. |
-| **MS42** (M52TU) | bench now, OBD later | program region | Template added (`patches/ms42_patches.json`), locked to `0110C6`. Same flash routine as MS43. **Needs** the same derivation + test. |
-| **MS41** (M52) | bench (boot mode) | program region | Immobiliser DME. No template yet. **Needs** derivation + test; delete, if found, would be written in boot mode here. |
-| **MS45** (N42/N46) | OBD **calibration only** | program region (PowerPC) | The delete would sit in the **program**, which this toolbox does **not** flash on the MS45 (BDM/bench only). So even a verified byte couldn't be applied over OBD here. **Needs** program-side derivation **and** a bench flash path. |
-| **M5.2 (M44)** | bench | program region | EWS generation not confirmed from our files. **Needs** derivation + test. |
-| **MSS50 / MSS52 / MSS54** (S50/S52/S54) | bench only | program region | No OBD procedure worked out; MSS54 programming file not available to the project ([`20`](20_MSS5x.md)). **Needs** both a flash path and the derivation. |
-| **BMS43 / BMS46** (M43) | bench only | program region | No OBD procedure worked out. **Needs** both. |
-| **MS40 and older Motronic** | chip / EPROM | — | Pre-immobiliser or EWS1 on most; no program-side EWS gate to delete in the same sense. Out of scope. |
+| **MS43** (M54) | **OBD** (program + cal) | **Filled.** `430069` offsets+originals confirmed on 13 reads; `430037`/`430056`/`430066` filled from source, unconfirmed here. | Bench/car test, then `verified: true`. |
+| **MS42** (M52TU) | bench now, OBD later | **Filled.** `0110C6` confirmed on 16 reads; `0110AD`/`0110C7`/`0110CA` filled from source, unconfirmed here. | Bench/car test; and the MS42 OBD write path. |
+| **MS41** (M52) | bench (boot mode) | **Not filled.** No open per-version bytes found (`mscoder` edits ISN/VIN, not a program EWS delete). | A real read + derivation, or a public offset to confirm; then bench. |
+| **MS45** (N42/N46) | OBD **cal only** | **Not filled.** Paid services exist; no public offsets found. The delete sits in the PowerPC **program**, which this toolbox does **not** flash. | Program-side derivation **and** a bench/BDM flash path. |
+| **M5.2 (M44)** | bench | **Not filled.** No public offsets found. | A real read + derivation; then bench. |
+| **MSS50 / MSS52 / MSS54** | bench only | **Not filled.** Paid services exist; no public offsets; no OBD path worked out (findings/20). | A flash path **and** derivation. |
+| **BMS43 / BMS46** (M43) | bench only | **Not filled.** No public offsets found. | A flash path **and** derivation. |
+| **MS40 / older Motronic** | chip / EPROM | **n/a.** Pre-immobiliser or EWS1; no program-side EWS gate to delete. | — |
 
-## If you are filling this in yourself
+## If you are finishing one of these yourself
 
 1. Read your own DME twice and keep an untouched backup (hash-compare the two).
-2. Work out the EWS-result branch in the program region, or diff an active read
-   against a known-deleted read of the **same** software number.
-3. Put the exact `offset`, `original` (the stock bytes at that offset) and
-   `patched` bytes into the patchset, set `verified: true` only after a bench/car
-   test, and keep `touches_mon` honest (true if the offset is inside the program
-   `_mon` summed set — the MS43 `_mon` addition at `0x6FDAE` is not recomputed
-   here, see [`10`](10_MS43_checksums.md)).
-4. Apply with the Python tool or the Patches tab; boot and program CRC16 are
-   corrected automatically. For bytes you derived but have not yet set
-   `verified: true`, `--force-unverified` is the explicit, deliberate override.
+2. Load it, load the matching patchset (or the built-in template), and apply with
+   the unverified override. Boot and program CRC16 are corrected automatically;
+   a calibration edit (e.g. the DTC byte) also corrects the calibration CRC16.
+3. Start and run the car. Only then set `verified: true` for that software.
+4. For a software we have **not** confirmed here, double-check the `original`
+   bytes the tool reports against your own read before trusting the offset.
 
-Scripts for the diffs above: [`22_EWS_delete_scripts/ews_region_diff.py`](22_EWS_delete_scripts/ews_region_diff.py).
+Scripts: [`22_EWS_delete_scripts/ews_region_diff.py`](22_EWS_delete_scripts/ews_region_diff.py)
+(`--verify` checks the offsets above against a directory of stock reads).
