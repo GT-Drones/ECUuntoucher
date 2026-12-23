@@ -174,6 +174,6 @@ The reads are not in this repository.
 
 ## Sources
 - [kaivyy/apexecuvault](https://github.com/kaivyy/apexecuvault): the reads.
-- `matiss/motronic-checksum` (MIT): the M3.1 and M3.3.1 ranges, checked here against the program code and the reads.
+- [matiss/motronic-checksum](https://github.com/matiss/motronic-checksum) (MIT): the M3.1 and M3.3.1 ranges, checked here against the program code and the reads.
 - The older definitions in `xdf/`: names and most scales.
-- `rustle333/m3.3.1`: compared for the M3.x temperature scale only; nothing was copied.
+- [rustle333/m3.3.1](https://github.com/rustle333/m3.3.1): compared for the M3.x temperature scale only; nothing was copied.

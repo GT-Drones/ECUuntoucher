@@ -1,0 +1,40 @@
+{
+  "family": "4570LO00S",
+  "name": "MS45.1 457LO02S (E46 330i ZHP) calibration",
+  "note": "Own-authored, calibration-scoped. Addresses are offsets into the 116 KiB calibration region (0x40000 window of a full read). Verified against 32 real 4570LO00S reads; see findings/17.",
+  "source": "zarboz community ZHP definition (full-flash addresses, dropped -0x40000); scalings re-checked here.",
+  "tables": [
+    {
+      "title": "Vehicle-speed limiter",
+      "kind": "scalar",
+      "addr": "0x5F44",
+      "bits": 16,
+      "equation": "X/125",
+      "unit": "km/h",
+      "min": 0,
+      "max": 300
+    },
+    {
+      "title": "Vehicle-speed limiter 2",
+      "kind": "scalar",
+      "addr": "0x5F46",
+      "bits": 16,
+      "equation": "X/125",
+      "unit": "km/h",
+      "min": 0,
+      "max": 300
+    },
+    {
+      "title": "RPM limiter map",
+      "kind": "map",
+      "addr": "0x60D4",
+      "bits": 16,
+      "rows": 6,
+      "cols": 9,
+      "equation": "X",
+      "unit": "rpm",
+      "min": 0,
+      "max": 8000
+    }
+  ]
+}

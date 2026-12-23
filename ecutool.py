@@ -18,7 +18,7 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py eeprom read  --port COM3 --chip 95160 --out eeprom_backup.bin
   python ecutool.py eeprom write --port COM3 --chip 95160 --in new.bin --yes   (bench; see warning)
 
-Profiles: MS43, MS42, MS41, MS40, S54 (MSS54), M5.2 (Bosch M44), BMS43 and BMS46 (M43), M1.x, M3.x.
+Profiles: MS43, MS42, MS41, MS40, S54 (MSS54), M5.2 (Bosch M44), BMS43 and BMS46 (M43), M1.x, M3.x, MS45 (PowerPC).
 Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only).
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
@@ -62,6 +62,9 @@ PROFILES = {
     "MS40": {"cars": "E36 320i, E34 520i M50TU (Siemens MS40)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
              "notes": "64 KB EPROM; checksums only, no maps known"},
+    "MS45": {"cars": "late M54 / early N52 (E46/E60/E83/E85)", "proto": None, "addr": None,
+             "programmer": None, "chip": None,
+             "notes": "PowerPC MPC5xx; KWP2000 OBD flash. Cal checksums only (findings/17)"},
 }
 
 WRITE_CHECKLIST = """BEFORE YOU WRITE THIS TO A DME:
@@ -205,6 +208,76 @@ def bms43_layout(d):
     return None
 
 
+# Siemens MS45.0 / MS45.1 (PowerPC MPC5xx). The calibration region is a 116 KiB
+# (0x1D000) partial on its own, or the 0x40000 window of a 1 MiB full read.
+# Two sums over that region (see findings/17):
+#   CRC-32/MPEG-2  over cal 0x200..0x1CFFF, stored big-endian at cal 0x100.
+#   MO3            64-bit sum of big-endian 32-bit words over cal 0x240..0x7C7,
+#                  seed 0x0123456789ABCDEF, stored (high,low BE) at a per-family
+#                  offset; byte 0x1D before it is 0xA5 when the ECU check is off.
+# Program/boot/signature are out of scope here (findings/17 §"What is NOT recomputed").
+MS45_CAL = 0x1D000
+MS45_MO3_RANGE, MS45_MO3_SEED = (0x240, 0x7C8), 0x0123456789ABCDEF
+MS45_MO3_OFFSET = {                           # from torquex's 239-read survey; reproduced here
+    "4560BL00S": 0x587C, "4560BL30S": 0x589C, "4560BM00S": 0x5780,
+    "4560BN00S": 0x57AC, "4560BO00S": 0x5820, "4570LL00S": 0x5A80,
+    "4570LL30S": 0x5AA4, "4570LM00S": 0x5714, "4570LN00S": 0x5740,
+    "4570LO00S": 0x57DC,
+}
+
+_MS45_CRC = []
+for _i in range(256):
+    _c = _i << 24
+    for _ in range(8):
+        _c = ((_c << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if _c & 0x80000000 else (_c << 1) & 0xFFFFFFFF
+    _MS45_CRC.append(_c)
+
+
+def ms45_crc32(data, c=0xFFFFFFFF):
+    for b in data:
+        c = ((c << 8) & 0xFFFFFFFF) ^ _MS45_CRC[(c >> 24) ^ b]
+    return c
+
+
+def ms45_cal(d):
+    """The 116 KiB calibration region (base, bytes), or None if this isn't MS45."""
+    if len(d) == MS45_CAL:
+        cal = bytes(d[:MS45_CAL])
+    elif len(d) == 0x100000:
+        cal = bytes(d[0x40000:0x40000 + MS45_CAL])
+    else:
+        return None
+    return cal if ms45_family(cal) else None
+
+
+def ms45_family(cal):
+    head = bytes(cal[:0x60])
+    for fam in MS45_MO3_OFFSET:
+        if fam.encode() in head:
+            return fam
+    return None
+
+
+def ms45_mo3(cal):
+    t = MS45_MO3_SEED
+    for (w,) in struct.iter_unpack(">I", cal[MS45_MO3_RANGE[0]:MS45_MO3_RANGE[1]]):
+        t = (t + w) & 0xFFFFFFFFFFFFFFFF
+    return t
+
+
+def ms45_status(d):
+    """(family, crc_stored, crc_calc, crc_ok, mo3_off, mo3_ok, switch_off) for an MS45 file."""
+    cal = ms45_cal(d)
+    fam = ms45_family(cal)
+    crc_stored = struct.unpack_from(">I", cal, 0x100)[0]
+    crc_calc = ms45_crc32(cal[0x200:0x1D000])
+    off = MS45_MO3_OFFSET.get(fam)
+    pair = struct.pack(">Q", ms45_mo3(cal))
+    mo3_ok = off is not None and cal[off:off + 8] == pair
+    switch_off = off is not None and cal[off - 0x1D] == 0xA5
+    return fam, crc_stored, crc_calc, crc_stored == crc_calc, off, mo3_ok, switch_off
+
+
 def detect_version(d):
     r = {"family": None, "ident": None, "cal_ver": None, "size": len(d)}
     m17 = m17_ident(d)
@@ -236,6 +309,11 @@ def detect_version(d):
         ident, swapped = bms43
         r.update(family="BMS43", cal_ver=ident, swapped=swapped,
                  ident=None if swapped else ascii_at(d, 0x1A024, 7), bosch=None if swapped else ascii_at(d, 0x4974, 10))
+        return r
+    if ms45_cal(d) is not None:
+        cal = ms45_cal(d)
+        fam = ms45_family(cal)
+        r.update(family="MS45", cal_ver=fam, ms45=True)
         return r
     if len(d) in (M52_FULL, M52_PARTIAL):
         m = re.search(rb"M5\.2/\d+/\d+", d)      # DAMOS tag, e.g. .../M5.2/11/166/DAMOS40/...
@@ -691,6 +769,20 @@ def cmd_inspect(a):
         if len(d) == MS41_CAL:
             print("  24 KB calibration-only read: the boot and program checksums are not in this file.")
         return
+    if v["family"] == "MS45":
+        fam, cs, cc, cok, off, mok, swoff = ms45_status(d)
+        scope = "116 KB calibration read" if len(d) == MS45_CAL else "1 MB full read"
+        print(f"Siemens MS45 (BMW M54/N52, PowerPC)  software family {fam}  ({scope})")
+        print(f"  Calibration CRC-32  stored 0x{cs:08X} calculated 0x{cc:08X}  {'OK' if cok else 'MISMATCH'}")
+        if off is None:
+            print("  MO3 code sum: software family not in the storage-offset table; not checked.")
+        else:
+            print(f"  MO3 code sum        stored at 0x{off:X}  {'OK' if mok else 'MISMATCH'}"
+                  + ("   [the ECU's own calibration check is switched OFF in this file]" if swoff else ""))
+        print("  Only the calibration CRC-32 and MO3 are checked here. The RSA signature (0x174) and the")
+        print("  program/boot checksums are not: see findings/17. Any map edit invalidates the signature,")
+        print("  so a corrected file only suits flash paths that do not verify it (the open MS45 flasher).")
+        return
     if v["family"] in ("BMS43", "BMS46"):
         print(f"{v['family']} (BMW M43)  software {v['cal_ver']}" + (f"  BMW no. {v['ident']}" if v["ident"] else "")
               + (f"  Bosch no. {v['bosch']}" if v.get("bosch") else ""))
@@ -733,9 +825,51 @@ def cmd_swap(a):
     print(f"Wrote {a.out}. Write a file back only in the byte order your tool reads.")
 
 
+def ms45_checksum(a, d):
+    """Correct the two MS45 calibration sums (MO3 first, then CRC-32), in place."""
+    fam, cs, cc, cok, off, mok, swoff = ms45_status(bytes(d))
+    if off is None:
+        sys.exit(f"MS45 software family {fam or '(unknown)'} is not in the checksum table, so this "
+                 "file can't be corrected. Only the ten known families are supported; see findings/17.")
+    base = 0 if len(d) == MS45_CAL else 0x40000
+    # 1) MO3 pair, at the family offset (inside the CRC range, so do it first)
+    pair = struct.pack(">Q", ms45_mo3(bytes(d[base:base + MS45_CAL])))
+    mo3_was = bytes(d[base + off:base + off + 8])
+    d[base + off:base + off + 8] = pair
+    # 2) CRC-32 over the (now updated) 0x200..0x1CFFF, stored big-endian at 0x100
+    crc = ms45_crc32(bytes(d[base + 0x200:base + 0x1D000]))
+    crc_was = struct.unpack_from(">I", d, base + 0x100)[0]
+    struct.pack_into(">I", d, base + 0x100, crc)
+    changed = []
+    if mo3_was != pair:
+        changed.append(f"MO3 code sum @ 0x{off:X}")
+    if crc_was != crc:
+        changed.append(f"calibration CRC-32 0x{crc_was:08X} -> 0x{crc:08X}")
+    if not changed:
+        print("Both MS45 calibration checksums are already correct; nothing to fix.")
+        return
+    # re-check
+    _, _, cc2, cok2, _, mok2, _ = ms45_status(bytes(d))
+    if not (cok2 and mok2):
+        sys.exit("Re-check failed after correction; nothing was saved.")
+    if swoff:
+        print(f"Note: the ECU's own calibration check is switched off in this file (byte 0x{off - 0x1D:X} = 0xA5).")
+    print("Corrected: " + "; ".join(changed))
+    print("The RSA signature at calibration 0x174 is NOT recomputed (needs BMW's private key) and is now "
+          "stale. This file only suits flash paths that do not verify the signature (the open MS45 flasher). "
+          "Program/boot checksums live outside the calibration and are untouched. See findings/17.")
+    if os.path.abspath(a.out) == os.path.abspath(a.file):
+        sys.exit("--out must differ from the input; originals are never overwritten.")
+    open(a.out, "wb").write(bytes(d))
+    print(f"Saved {a.out}  SHA-256 {hashlib.sha256(bytes(d)).hexdigest()}")
+    print(WRITE_CHECKLIST)
+
+
 def cmd_checksum(a):
     d = bytearray(open(a.file, "rb").read())
     v = detect_version(bytes(d))
+    if v["family"] == "MS45":
+        return ms45_checksum(a, d)
     if not cs_blocks_for(bytes(d)):
         sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB), "
                  "M5.2 (128 KB or 16 KB), BMS43 (128 KB), BMS46 (256 KB or 32 KB), both with bytes not swapped, "
