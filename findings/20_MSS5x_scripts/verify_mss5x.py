@@ -48,7 +48,7 @@ for name in sys.argv[1:]:
     good = not wrong and caught and same
     failed |= not good
     totals[f"{m['type']}{' CSL' if m['csl'] else ''} {'full read' if m['full'] else 'calibration file'}, {'all match' if good else 'mismatch'}"] += 1
-    print(f"{'OK  ' if good else 'FAIL'} {m['type']} {m['id']} CVN {e.mss_cvn(d)}: {len(status) - len(wrong)} of {len(status)} match"
+    print(f"{'OK  ' if good else 'FAIL'} {m['type']} {m['id']}{'' if m['type'] == 'MSS50' else ' CVN ' + e.mss_cvn(d)}: {len(status) - len(wrong)} of {len(status)} match"
           + (f" ({'; '.join(wrong)})" if wrong else "") + ("" if caught else "; a changed byte went unnoticed")
           + ("" if same else "; the cut-out calibration gives other checksums") + f"  {short}")
 for k, n in sorted(totals.items()):

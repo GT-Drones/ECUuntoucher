@@ -1,7 +1,7 @@
 {
- "name": "MSS50 software 3.18 (E36 M3 3.2 Euro), 32 KB calibration",
- "note": "Not checked on a real read. Addresses are offsets into the 32 KB calibration file (slave half first). See findings/20.",
- "source": "Addresses, sizes and scales: Rustle333/MSS50 (RomRaider, version 3.18), compared with the older M3-MSS50_1_5WK9 definition by Raul. Only maps whose axes sit directly in front of them are listed.",
+ "name": "MSS50 software 3.18 and 4.16 (E36 M3 3.2 Euro)",
+ "note": "Checked on one real read, version 4.16. Addresses are offsets into the 32 KB calibration file (slave half first). See findings/20.",
+ "source": "Addresses, sizes and scales: Rustle333/MSS50 (RomRaider, published for version 3.18), compared with the older M3-MSS50_1_5WK9 definition by Raul. Only maps whose axes sit directly in front of them are listed.",
  "tables": [
   {
    "title": "Fuel factor, part throttle",
@@ -102,6 +102,35 @@
     "bits": 16,
     "unit": "V",
     "eq": "X/10"
+   },
+   "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
+  },
+  {
+   "title": "Ignition, idle",
+   "category": "Ignition",
+   "at": "0x4048",
+   "bits": 16,
+   "signed": 1,
+   "z": {
+    "unit": "deg",
+    "eq": "X/10",
+    "min": -60,
+    "max": 70,
+    "dp": 1
+   },
+   "x": {
+    "at": "0x4032",
+    "count": 8,
+    "bits": 16,
+    "unit": "rpm",
+    "eq": "X"
+   },
+   "y": {
+    "at": "0x4042",
+    "count": 3,
+    "bits": 16,
+    "unit": "load, raw",
+    "eq": "X"
    },
    "desc": "Address from one public definition; the axes sit directly in front of the map, as on every other MSS5x map."
   },

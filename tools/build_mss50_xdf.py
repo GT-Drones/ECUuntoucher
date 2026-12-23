@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build xdf/MSS50_318.xdf.gz from tools/mss50_maps.json, and check that its addresses are consistent.
+"""Build xdf/MSS50_318_416.xdf.gz from tools/mss50_maps.json, and check that its addresses are consistent.
 
 Each map must have its axes directly in front of it (x, then y, then the values), and no two items may overlap.
-That is a check of the published addresses, not of a real read; see findings/20.
+findings/20_MSS5x_scripts/check_mss50_maps.py checks them on a read.
 """
 import gzip
 import json
@@ -71,7 +71,7 @@ def main():
         out.append(f'<XDFCONSTANT uniqueid="0x{uid:X}">{head(c)}<EMBEDDEDDATA mmedaddress="{c["at"]}" mmedelementsizebits="{c["bits"]}" '
                    f'mmedmajorstridebits="0" mmedminorstridebits="0" /><units>{escape(c["unit"])}</units>{math(c["eq"])}</XDFCONSTANT>')
     out.append("</XDFFORMAT>\n")
-    target = ROOT / "xdf" / "MSS50_318.xdf.gz"
+    target = ROOT / "xdf" / "MSS50_318_416.xdf.gz"
     target.write_bytes(gzip.compress("\n".join(out).encode("utf-8"), mtime=0))
     print(f"Wrote {target.name}: {len(SPEC['tables'])} maps, {len(SPEC['constants'])} constants")
 

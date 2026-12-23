@@ -7,21 +7,21 @@ These DMEs have two processors, a master and a slave. Each has its own flash chi
 | MSS54 | E46 M3, Z3 M | `211322` | proven on real reads | 6 definitions |
 | MSS54HP, CSL | E46 M3, Z4 M, M3 CSL | `211323`, `211325` | proven on real reads | 7 definitions |
 | MSS52 | E39 M5, Z8 | `211321` | same rule as MSS54, no MSS52 calibration file or full read was available here | `hw1301` |
-| MSS50 | E36 M3 3.2 Euro | `211318` | published rule, **not proven** | 2 definitions, not checked on a read |
+| MSS50 | E36 M3 3.2 Euro | `211318` | proven on one real read, version 4.16 | 2 definitions, checked on that read |
 
 ## Files
 | File | Size | Order |
 |---|---|---|
 | Calibration, MSS50 / MSS52 / MSS54 | 32 KB | slave 16 KB, master 16 KB |
 | Calibration, MSS54HP / CSL | 64 KB | slave 32 KB, master 32 KB |
-| Full read, MSS52 / MSS54 | 512 KB | master 256 KB, slave 256 KB |
+| Full read, MSS50 / MSS52 / MSS54 | 512 KB | master 256 KB, slave 256 KB |
 | Full read, MSS54HP / CSL | 1 MB | master 512 KB, slave 512 KB |
 
-In a full read each processor's calibration is at `0x8000` of its half and its program at `0x10000`. The calibration
+In a full read (MSS50: see below) each processor's calibration is at `0x8000` of its half and its program at `0x10000`. The calibration
 ID stands three times at `0x3FB8` of the master's calibration, and characters 9 to 12 are the software number.
 
 ## Checksums
-All are CRC-16 (polynomial `0x8005`, reflected, start 0, no final XOR), stored big-endian, one set per processor.
+For the MSS50 see its own section. All are CRC-16 (polynomial `0x8005`, reflected, start 0, no final XOR), stored big-endian, one set per processor.
 
 | Sum | Covers | Stored |
 |---|---|---|
@@ -51,30 +51,46 @@ An edited calibration therefore reports another CVN. Some tools add bytes that b
 car reports the stock number. The toolbox doesn't do that. It shows the number the file will really give.
 
 ## MSS50
-**No real MSS50 read was found**, in the project files or in the public repositories searched. What is used:
+Checked on **one real read, version 4.16** (calibration `211318010402K134`): a 512 KB full read and the 32 KB calibration
+file cut from it. All checksums in it match, so nothing was changed without correcting them. That alone can't prove that
+the file is stock.
 
-- **Checksum.** p0lar's `checksum.pl` lists MSS50 with the calibration rule above but without the upper half, so just
-  `0x0000-0x3FFB` of each 16 KB half. That is its only source.
-- **Safeguard.** The rule is used only if at least one of the two checksums in the loaded file already fits it. Otherwise
-  nothing is corrected and the page says so.
-- **Only 32 KB files** are recognised. The layout of a full MSS50 read is not documented.
+### Layout and checksums
+An MSS50 chip isn't laid out like the later ones. Its sectors are 16 KB, and the same CRC-16 is used throughout.
+
+| Sum | Covers | Master | Slave |
+|---|---|---|---|
+| Calibration | `0x4000-0x7FFB` of the chip | stored at `0x7FFC` | stored at `0x7FFC` |
+| Program | `0x20000` up to the stored word | pointer at `0x202A4` | pointer at `0x20288` |
+| Boot | `0x0000` up to the stored word | `0x3EFE`, pointer `0x3EE0` | `0x279E`, pointer `0x279A` |
+
+- The calibration sum has no "upper half", as p0lar's `checksum.pl` says. With the MSS54 prefix it doesn't match.
+- The program's start and end are in the boot sector's own table (`0x3E6E` master, `0x2736` slave). The program checksum is
+  used only if that table fits and nothing but `0xFF` follows the checksum word.
+- Both calibrations spell the version out at `0x3F80`: `Version: 416`. The page shows it as 4.16.
+- **Safeguard for other versions.** 3.18 and 4.13 have not been seen. On those, checksums are corrected only if at least one
+  of the two calibration checksums already fits the rule.
 
 ### Maps
-`xdf/MSS50_318` (19 maps, 4 constants) is made with `tools/build_mss50_xdf.py` for version 3.18. It was compared with the
-older `M3-MSS50_1_5WK9`, not with a read:
+`xdf/MSS50_318_416` (20 maps, 4 constants) is made with `tools/build_mss50_xdf.py`. Its addresses were published for version
+3.18. On the 4.16 read:
 
-- The addresses and sizes of the 7 maps in both, and the rev limiter address, agree.
-- In all 19 maps the axes sit exactly in front of the values, and nothing overlaps. The script checks this.
-- Idle ignition at `0x4048` is left out, because its published size doesn't fit its axis addresses.
-- The two sources scale the load axis differently (/ 100 and / 1000), so it is shown raw.
+- Every axis rises from first to last, and every map value is inside its limits.
+- The rev limiter reads 7600 rpm, the speed limiters 258 and 261 km/h, full-throttle ignition -2.2 to 28.5 degrees.
+- Idle ignition at `0x4048`, left out before, is 8 x 3 with its axes directly in front. It is now included.
 
-**The older definition called VANOS maps ignition maps**, at `0x992`, `0xAD4` and `0xC92`. The other source calls them VANOS.
-On the MSS54 the slave holds the VANOS maps, 16 x 16 and in this order, and the ignition maps are in the master's half.
-Their titles are corrected. The main ignition map, at `0x40BE`, was missing from it.
+The older `M3-MSS50_1_5WK9` lines up too: the axes of all but one of its maps rise. The exception is "Fuel map 8x2?" at
+`0x2A2`, which lies inside the idle fuel map at `0x29A` and isn't a map.
 
-### What would settle it
-One unedited 32 KB MSS50 read, ideally with its version (3.18, 4.13 or 4.16). It would prove or disprove the checksum rule and
-show whether the maps line up.
+**It called VANOS maps ignition maps**, at `0x992`, `0xAD4` and `0xC92`; the titles are corrected. The read supports that:
+the values run from 0 to 60 (intake) and 0 to 40 (exhaust), and the slave holds them, as on the MSS54. The main ignition
+map, at `0x40BE`, was missing from it.
+
+The two sources scale the load axis differently (/ 100 and / 1000), so it is shown raw. The older definition also shows the
+fuel maps as an air-fuel ratio, which gives about 9:1 at part throttle. The new one shows them as a factor.
+
+### Still open
+An unedited read of version 3.18 or 4.13 would show whether the same rule and addresses hold there.
 
 ## Limits
 - No corrected or edited file has been run on an ECU.
@@ -83,6 +99,7 @@ show whether the maps line up.
 
 ## Reproduce
     python findings/20_MSS5x_scripts/verify_mss5x.py YOUR_READ.bin [...]
+    python findings/20_MSS5x_scripts/check_mss50_maps.py YOUR_MSS50_READ.bin
     python tools/build_mss50_xdf.py
 
 The reads are not in this repository.

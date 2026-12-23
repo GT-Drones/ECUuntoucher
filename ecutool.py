@@ -43,7 +43,7 @@ PROFILES = {
              "notes": "MSS54 protocol not configured here; bench read/edit; checksums on 32/64 KB and full files"},
     "MSS50": {"cars": "E36 M3 3.2 Euro (S50B32)", "proto": None, "addr": None,
               "programmer": "ch341a_spi", "chip": None,
-              "notes": "32 KB calibration files; checksum rule not yet proven on a real read"},
+              "notes": "32 KB calibration files and 512 KB full reads; checksums confirmed on one 4.16 read"},
     "M5.2": {"cars": "Bosch M44 4-cyl (318is/ti, Z3 1.9)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
              "notes": "Bosch Motronic, not a C167; bench/chip"},
@@ -248,16 +248,20 @@ def mss_layout(d):
     if n not in (0x8000, 0x10000, 0x80000, 0x100000):
         return None
     full, hp, half = n >= 0x80000, n in (0x10000, 0x100000), n // 2
-    cal = {"Slave": half + 0x8000, "Master": 0x8000} if full else {"Slave": 0, "Master": half}
-    at = cal["Master"] + 0x3FB8
-    ident = bytes(d[at:at + 16])
-    if not re.fullmatch(rb"2113\d{8}[0-9A-Z]{4}", ident) or bytes(d[at:at + 48]) != ident * 3:
-        return None
-    kind = MSS_TYPES.get(ident[:6])
-    if not kind or hp != (kind == "MSS54HP") or (full and kind == "MSS50"):
-        return None
-    return {"type": kind, "csl": ident[:6] == b"211325", "id": ident.decode(), "version": ident[8:12].decode(),
-            "full": full, "hp": hp, "half": half, "cal": cal}
+    for sector in (0x8000, 0x4000) if full else (0,):             # an MSS50 chip has its calibration at 0x4000
+        cal = {"Slave": half + sector, "Master": sector} if full else {"Slave": 0, "Master": half}
+        at = cal["Master"] + 0x3FB8
+        ident = bytes(d[at:at + 16])
+        kind = MSS_TYPES.get(ident[:6])
+        if (not kind or not re.fullmatch(rb"2113\d{8}[0-9A-Z]{4}", ident) or bytes(d[at:at + 48]) != ident * 3
+                or hp != (kind == "MSS54HP") or (full and (sector == 0x4000) != (kind == "MSS50"))):
+            continue
+        # an MSS50 also spells its version out, as "Version: 416" for 4.16
+        spelt = re.match(rb"MSS50\r\nVersion: (\d)(\d\d)\r\n", bytes(d[at - 0x38:at])) if kind == "MSS50" else None
+        return {"type": kind, "csl": ident[:6] == b"211325", "id": ident.decode(),
+                "version": b".".join(spelt.groups()).decode() if spelt else ident[8:12].decode(),
+                "full": full, "hp": hp, "half": half, "cal": cal}
+    return None
 
 
 # Siemens MS45.0 / MS45.1 (PowerPC MPC5xx). The calibration region is a 116 KiB
@@ -706,21 +710,37 @@ def cs_bms43_blocks(d):
 #   Calibration  at 0x3FFC. Covers the sector's upper 16 KB first, then 0x0000-0x3FFB. MSS52 and MSS54
 #                calibrations are 16 KB, so their upper half is erased; a partial leaves it out, and
 #                16 KB of 0xFF leaves the CRC in the same state as the one byte 0xF0.
-#                MSS50: the published rule has no upper half. It hasn't been proven on a real read.
+#                MSS50: only 0x0000-0x3FFB. Its calibration sector is 16 KB and has no upper half.
 #   Program      from 0x10000 up to the word that the pointer at 0x10224 (master) or 0x10288 (slave) names.
 #   Boot         up to 0x3FFE (master) or 0x3FE2 (slave). Reported, never rewritten.
+#   MSS50        program from 0x20000, pointers at 0x202A4 and 0x20288; boot up to 0x3EFE and 0x279E.
+MSS50_NOTE = "confirmed on one MSS50 full read, version 4.16"
+
+
 def cs_mss_blocks(d):
     m = mss_layout(d)
     out = []
     for cpu, at in m["cal"].items():
-        ranges = [(at + 0x4000, at + 0x7FFF)] if m["hp"] or m["full"] else []
+        ranges = [(at + 0x4000, at + 0x7FFF)] if m["type"] != "MSS50" and (m["hp"] or m["full"]) else []
         out.append({"name": f"{cpu} calibration", "at": at + 0x3FFC, "be": True, "cal": True, "layout_ok": True,
                     "init": 0 if ranges or m["type"] == "MSS50" else CRC_TAB[0xF0], "ranges": ranges + [(at, at + 0x3FFB)],
-                    "note": "published rule, not yet proven on a real read" if m["type"] == "MSS50"
+                    "note": MSS50_NOTE if m["type"] == "MSS50"
                     else "confirmed on 84 stock 32 and 64 KB files"})
     if not m["full"]:
         return out
     be = lambda a: struct.unpack_from(">I", d, a)[0]
+    if m["type"] == "MSS50":
+        for cpu, base, line, ptr, bptr, boot in (("Slave", m["half"], 0x2736, 0x20288, 0x279A, 0x279E),
+                                                 ("Master", 0, 0x3E6E, 0x202A4, 0x3EE0, 0x3EFE)):
+            end = be(base + ptr)
+            ok = (be(base + line) == 0x20000 and be(base + line + 4) == m["half"] and 0x20400 < end < m["half"] - 1 and end % 2 == 0
+                  and all(x == 0xFF for x in d[base + end + 2:base + m["half"]]))       # nothing follows the checksum
+            out.append({"name": f"{cpu} program", "at": base + end if ok else 0, "init": 0, "be": True, "layout_ok": ok,
+                        "ranges": [(base + 0x20000, base + end - 1)] if ok else [], "note": MSS50_NOTE})
+            out.append({"name": f"{cpu} boot", "at": base + boot, "init": 0, "be": True, "report_only": True,
+                        "layout_ok": be(base + bptr) == boot,
+                        "ranges": [(base, base + boot - 1)], "note": MSS50_NOTE})
+        return out
     for cpu, base, ptr, boot in (("Slave", m["half"], 0x10288, 0x3FE2), ("Master", 0, 0x10224, 0x3FFE)):
         entry = base + (0x3E1C if m["hp"] else 0x3DB2)            # the program's line in the boot sector's own table
         first, last, where, end = be(entry + 4), be(entry + 8), be(entry + 12), be(base + ptr)
@@ -741,14 +761,14 @@ def mss_cvn(d):
 
 
 def mss50_unproven(d):
-    """True for an MSS50 file in which neither checksum fits the published rule."""
+    """True for an MSS50 file of another version than 4.16 in which neither calibration checksum fits the rule."""
     m = mss_layout(d)
-    return bool(m) and m["type"] == "MSS50" and not any(x[3] for x in cs_status(d))
+    return bool(m) and m["type"] == "MSS50" and m["version"] != "4.16" and not any(x[3] for x in cs_status(d) if x[0].get("cal"))
 
 
-MSS50_REFUSAL = ("Neither MSS50 checksum in this file fits the published rule, and that rule has not been proven on a real "
-                 "read. So it can't be told whether the file was edited or the rule is wrong, and nothing was corrected. "
-                 "Start from an unedited read.")
+MSS50_REFUSAL = ("Neither calibration checksum in this file fits the MSS50 rule, and that rule is proven on version 4.16 only. "
+                 "This file doesn't say it is 4.16, so it can't be told whether the file was edited or the rule is wrong, "
+                 "and nothing was corrected. Start from an unedited read.")
 
 
 def cs_blocks_for(d):
@@ -898,8 +918,8 @@ def cmd_inspect(a):
         print(f"Siemens {m['type']} ({car})  calibration {m['id']}  software {m['version']}  ({size})")
         print_cs_status(d)
         if m["type"] == "MSS50":
-            print("  MSS50: this rule is published, but no real MSS50 read was available to prove it." if mss50_unproven(d)
-                  else "  MSS50: this file fits the published rule.")
+            if mss50_unproven(d):
+                print("  " + MSS50_REFUSAL)
         else:
             print(f"  Calibration verification number (CVN) the car reports with this file: {mss_cvn(d)}")
         if not m["full"]:
@@ -1012,7 +1032,7 @@ def cmd_checksum(a):
         sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB), "
                  "M5.2 (128 KB or 16 KB), BMS43 (128 KB), BMS46 (256 KB or 32 KB), both with bytes not swapped, "
                  "MS40 (64 KB), M1.x (32 KB), M3.x (32 or 64 KB), MSS52 and MSS54 (32, 64, 512 KB or 1 MB) "
-                 "and MSS50 (32 KB) files.")
+                 "and MSS50 (32 or 512 KB) files.")
     if mss50_unproven(bytes(d)):
         sys.exit(MSS50_REFUSAL)
     for blk, _, _, ok in cs_status(bytes(d)):

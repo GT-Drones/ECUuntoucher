@@ -18,7 +18,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Compare / diff two dumps (hash + byte diff) | ✅ | |
 | Map viewer — edit calibration tables | ✅ | "Find best match" ranks the built-in definitions |
 | Save edited file (original never changed) | ✅ | checksums auto-fixed where supported (below) |
-| Checksum correction | 🟡 | ✅ MS41, MS42, MS43, M5.2, S54, BMS43, BMS46, M1.x, M3.x & MS40 · 🟡 MSS50 · ❌ all other families |
+| Checksum correction | 🟡 | ✅ MS41, MS42, MS43, M5.2, S54, BMS43, BMS46, M1.x, M3.x, MS40 & MSS50 · ❌ all other families |
 | Binary patches (checkbox) | 🟡 | engine done & tested (version-lock, original-byte guard, auto program/boot checksum fix); EWS/checksum patches ship as blank, version-locked templates you populate |
 | OBD flash **write** | ❌ | ships **inert**. MS43 field-encoding **resolved & simulator-proven** (pending a spare-DME bench test, see note 4 and [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md)); MS45/M5.2 decoded, pending bench verify |
 | OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
@@ -35,7 +35,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ |
 | MS41 | ✅ | ✅ ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
 | S54 (MSS54 / HP / CSL) | ✅ | ✅ | ✅ ⁵ | ✅ | ❌ ⁵ |
-| MSS50 (E36 M3 3.2 Euro) | ✅ ²¹ | 🟡 ²¹ | 🟡 ²¹ | 🟡 ²¹ | ❌ |
+| MSS50 (E36 M3 3.2 Euro) | ✅ ²¹ | 🟡 ²¹ | ✅ ²¹ | ✅ | ❌ |
 | M5.2 (M44) | ✅ | ✅ ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
 | MS45 (PowerPC) | ✅ ⁷ | 🟡 ⁷ | ✅ ⁷ | ✅ | ❌ inert ⁴ |
 | M1.7 | ✅ | ✅ ⁸ | ✅ ¹⁷ | ✅ | ❌ |
@@ -69,7 +69,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 18. Byte sums matched on real reads of every listed part number. 51 definitions come from the ECUs' own map lists; 12-67 items each are named, including the main fuel and ignition maps, and the others are listed as raw values. The V12 ignition maps are raw. A corrected file has not yet been run on an ECU. (`findings/18_older_DMEs.md`)
 19. Calibrations `904401` and `904804`: all 143 maps from the ECU's own lists plus 5 rev limit values. 50 items are named by comparison with the MS41, including the injection time map, both ignition maps and knock control; the rev limit was traced in the program. The other 98 are raw values. No edited map has been run on an ECU. (`findings/18_older_DMEs.md`)
 20. Six definitions for the early chips, from the ECU's own map list, with 16-46 named items each. These chips hold no checksum: the program was searched for one and has none. The S38 `350` has a definition with 36 named items, but its checksum is neither checked nor corrected, because only one read of it is known. (`findings/18_older_DMEs.md`)
-21. **No real MSS50 read was available.** The checksum rule comes from one public tool, so the page uses it only when at least one of the two checksums in your file already fits it, and otherwise corrects nothing. Two definitions: a new one for version 3.18 (19 maps, 4 constants) and the older one, whose VANOS maps were wrongly called ignition maps. Neither has been checked on a read. One unedited 32 KB read would settle both. (`findings/20_MSS5x.md`)
+21. Checked on one real MSS50 read, version 4.16: all six checksums, and the maps in both definitions. Works on 32 KB calibration files and 512 KB full reads. On another version (3.18, 4.13), the page corrects checksums only if at least one of the two calibration checksums already fits. The new definition has 20 maps and 4 constants, and the older one many unnamed maps. No edited file has been run on an ECU. (`findings/20_MSS5x.md`)
 
 Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other versions load but are warned about, not checked. Depth for every line is in `findings/`.
 
@@ -161,7 +161,7 @@ Annotated screenshots of the main tabs (all five in one file: [`docs/ui/BMW_ECU_
 1. **Inspect a file.** Choose a `.bin` dump and press Inspect, or pick a built-in **Sample dump** and press Load & inspect. The page shows size, Siemens ident string, ECU family and calibration software ID, and whether that version has been checked. Bosch M5.2 (M44) reads are recognised by their DAMOS tag and Bosch number.
 2. **Compare.** Hash and diff two dumps to see exactly which bytes differ.
 3. **Hex viewer.** Jump to the ident string or the boot checksum table.
-4. **Checksums (MS41, MS42, MS43, M5.2, BMS43, BMS46, M1.x, M3.x, MS40, S54, and MSS50 with a safeguard).** Verify boot / calibration / program CRC16. M5.2 works on 128 KB reads and 16 KB calibration reads (which have no program checksum in them). "Fix all checksums" corrects them, asks before touching the program or boot checksum, and shows the pre-write checklist. For MS43 the two 32-bit `_mon` additions are preserved, not recomputed (see per-ECU note 3).
+4. **Checksums (MS41, MS42, MS43, M5.2, BMS43, BMS46, M1.x, M3.x, MS40, S54, MSS50).** Verify boot / calibration / program CRC16. M5.2 works on 128 KB reads and 16 KB calibration reads (which have no program checksum in them). "Fix all checksums" corrects them, asks before touching the program or boot checksum, and shows the pre-write checklist. For MS43 the two 32-bit `_mon` additions are preserved, not recomputed (see per-ECU note 3).
 5. **Map viewer.** **Find best match** ranks the built-in definitions (a clear winner scores 97%+); or pick one under **Built-in** and Load, or load your own `.xdf`. Edit values in the grid, then **Save edited file** → a new `_edited.bin`; your original is never changed.
 6. **Before any save** the page runs its safety checks, shows warnings and the pre-write checklist, and asks you to confirm.
 7. **Patches (MS4x).** On the **Patches** tab, load a patchset JSON (or the built-in MS43 template) and your bin, tick the patches that apply, and **Apply** — the page checks the version and the expected-original bytes, edits the image, fixes the program/boot checksums, and offers the patched `.bin`. The shipped EWS/checksum patches are **blank templates you populate first**.

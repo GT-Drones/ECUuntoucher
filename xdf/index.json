@@ -134,22 +134,53 @@
     "checked": false
   },
   {
-    "file": "MSS50_318.xdf.gz",
-    "name": "MSS50_318",
+    "file": "MSS50_318_416.xdf.gz",
+    "name": "MSS50_318_416",
     "binSize": 32768,
     "mask": "E36 M3 3.2 Euro S50B32 (MSS50)",
-    "app": "MSS50 software 3.18, 32 KB files: fuel, ignition, VANOS, knock and limits. Not checked on a real read",
-    "version": "3.18",
-    "checked": false,
-    "mss": "MSS50"
+    "app": "MSS50 software 3.18 and 4.16: fuel, ignition, VANOS, knock and limits. Checked on one 4.16 read",
+    "version": "3.18, 4.16",
+    "checked": true,
+    "mss": "MSS50",
+    "full": {
+      "size": 524288,
+      "seg": [
+        [
+          0,
+          16384,
+          278528
+        ],
+        [
+          16384,
+          16384,
+          16384
+        ]
+      ]
+    }
   },
   {
     "file": "M3-MSS50_1_5WK9.xdf.gz",
     "name": "M3-MSS50_1_5WK9",
     "binSize": 32768,
     "mask": "E36 M3 3.2 Euro S50B32 (MSS50)",
-    "app": "Older definition for MSS50 versions 3.18, 4.13 and 4.16, 32 KB files; many maps unnamed. Not checked on a real read",
-    "mss": "MSS50"
+    "app": "Older definition for MSS50 versions 3.18, 4.13 and 4.16; many maps unnamed. Its addresses were checked on one 4.16 read",
+    "mss": "MSS50",
+    "full": {
+      "size": 524288,
+      "seg": [
+        [
+          0,
+          16384,
+          278528
+        ],
+        [
+          16384,
+          16384,
+          16384
+        ]
+      ]
+    },
+    "checked": true
   },
   {
     "file": "BMW_M3_506_soft965.xdf.gz",

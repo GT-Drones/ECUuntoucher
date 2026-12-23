@@ -190,7 +190,7 @@
       <select id="xdfList" size="8" style="max-width:none;width:100%;margin-top:6px"></select>
       <div id="mapGrid"></div>
       <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
-      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The MSS50 definitions, and older-DME ones not named by software number, were not tested against real dumps. The MSS50 checksum rule is not proven on a real read either, and this page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
+      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The older-DME definitions not named by software number were not tested against real dumps. The MSS50 checksums and definitions were tested on one read, version 4.16. This page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
     </section>
     <section class="tab" id="tab-kline">
@@ -1046,30 +1046,47 @@ function csBms43Blocks(d) {
 // CRC-16 (0x8005 reflected, start 0), big-endian, one set per processor:
 //   Calibration  at 0x3FFC. Covers the sector's upper 16 KB first, then 0x0000-0x3FFB. MSS52 and MSS54 calibrations are
 //                16 KB, so their upper half is erased; a partial leaves it out, and 16 KB of 0xFF leaves the CRC in the
-//                same state as the one byte 0xF0. MSS50: the published rule has no upper half; not proven on a real read.
+//                same state as the one byte 0xF0. MSS50: only 0x0000-0x3FFB, its sector has no upper half.
 //   Program      from 0x10000 up to the word that the pointer at 0x10224 (master) or 0x10288 (slave) names.
 //   Boot         up to 0x3FFE (master) or 0x3FE2 (slave). Reported, never rewritten.
+//   MSS50        program from 0x20000, pointers at 0x202A4 and 0x20288; boot up to 0x3EFE and 0x279E.
+const MSS50_NOTE = "confirmed on one MSS50 full read, version 4.16";
 const MSS_TYPES = { 211318: "MSS50", 211321: "MSS52", 211322: "MSS54", 211323: "MSS54HP", 211325: "MSS54HP" };
 function mssLayout(d) {
   const n = d.length;
   if (![0x8000, 0x10000, 0x80000, 0x100000].includes(n)) return null;
   const full = n >= 0x80000, hp = n === 0x10000 || n === 0x100000, half = n / 2;
-  const cal = full ? { Slave: half + 0x8000, Master: 0x8000 } : { Slave: 0, Master: half };
-  const id = asciiAt(d, cal.Master + 0x3FB8, 16);
-  if (!/^2113\d{8}[0-9A-Z]{4}$/.test(id) || asciiAt(d, cal.Master + 0x3FB8, 48) !== id + id + id) return null;
-  const type = MSS_TYPES[id.slice(0, 6)];
-  if (!type || hp !== (type === "MSS54HP") || (full && type === "MSS50")) return null;
-  return { type, csl: id.startsWith("211325"), id, version: id.slice(8, 12), full, hp, half, cal };
+  for (const sector of full ? [0x8000, 0x4000] : [0]) {            // an MSS50 chip has its calibration at 0x4000
+    const cal = full ? { Slave: half + sector, Master: sector } : { Slave: 0, Master: half };
+    const id = asciiAt(d, cal.Master + 0x3FB8, 16), type = MSS_TYPES[id.slice(0, 6)];
+    if (!type || !/^2113\d{8}[0-9A-Z]{4}$/.test(id) || asciiAt(d, cal.Master + 0x3FB8, 48) !== id + id + id) continue;
+    if (hp !== (type === "MSS54HP") || (full && (sector === 0x4000) !== (type === "MSS50"))) continue;
+    // an MSS50 also spells its version out, as "Version: 416" for 4.16
+    const spelt = type === "MSS50" && /^MSS50\r\nVersion: (\d)(\d\d)\r\n/.exec(String.fromCharCode(...d.slice(cal.Master + 0x3F80, cal.Master + 0x3F98)));
+    return { type, csl: id.startsWith("211325"), id, version: spelt ? spelt[1] + "." + spelt[2] : id.slice(8, 12), full, hp, half, cal };
+  }
+  return null;
 }
 function csMssBlocks(d) {
   const m = mssLayout(d), be32 = a => (d[a] << 24 | d[a + 1] << 16 | d[a + 2] << 8 | d[a + 3]) >>> 0;
   const out = Object.entries(m.cal).map(([cpu, at]) => {
-    const upper = m.hp || m.full ? [[at + 0x4000, at + 0x7FFF]] : [];
+    const upper = m.type !== "MSS50" && (m.hp || m.full) ? [[at + 0x4000, at + 0x7FFF]] : [];
     return { name: cpu + " calibration", at: at + 0x3FFC, be: true, cal: true, layoutOk: true,
       init: upper.length || m.type === "MSS50" ? 0 : CRC_TAB[0xF0], ranges: [...upper, [at, at + 0x3FFB]],
-      note: m.type === "MSS50" ? "published rule, not yet proven on a real read" : "confirmed on 84 stock 32 and 64 KB files" };
+      note: m.type === "MSS50" ? MSS50_NOTE : "confirmed on 84 stock 32 and 64 KB files" };
   });
   if (!m.full) return out;
+  if (m.type === "MSS50") {
+    for (const [cpu, base, line, ptr, bptr, boot] of [["Slave", m.half, 0x2736, 0x20288, 0x279A, 0x279E], ["Master", 0, 0x3E6E, 0x202A4, 0x3EE0, 0x3EFE]]) {
+      const end = be32(base + ptr);
+      const ok = be32(base + line) === 0x20000 && be32(base + line + 4) === m.half && end > 0x20400 && end < m.half - 1 && end % 2 === 0
+        && d.slice(base + end + 2, base + m.half).every(x => x === 0xFF);                     // nothing follows the checksum
+      out.push({ name: cpu + " program", at: ok ? base + end : 0, init: 0, be: true, layoutOk: ok, ranges: ok ? [[base + 0x20000, base + end - 1]] : [], note: MSS50_NOTE });
+      out.push({ name: cpu + " boot", at: base + boot, init: 0, be: true, reportOnly: true, ranges: [[base, base + boot - 1]], note: MSS50_NOTE,
+        layoutOk: be32(base + bptr) === boot });
+    }
+    return out;
+  }
   for (const [cpu, base, ptr, boot] of [["Slave", m.half, 0x10288, 0x3FE2], ["Master", 0, 0x10224, 0x3FFE]]) {
     const entry = base + (m.hp ? 0x3E1C : 0x3DB2);                 // the program's line in the boot sector's own table
     const first = be32(entry + 4), last = be32(entry + 8), end = be32(base + ptr);
@@ -1084,9 +1101,9 @@ function mssCvn(d) {
   const { Master: m, Slave: s } = mssLayout(d).cal;
   return [d[m + 0x3FFC], d[s + 0x3FFD], d[s + 0x3FFC], d[m + 0x3FFD]].map((x, i) => (x ^ "5452".charCodeAt(i)).toString(16).toUpperCase().padStart(2, "0")).join("");
 }
-// The MSS50 rule is only used on a file in which at least one of the two checksums already fits it.
-const mss50Unproven = d => { const m = mssLayout(d); return !!m && m.type === "MSS50" && !csStatus(d).some(x => x.ok); };
-const MSS50_REFUSAL = "Neither MSS50 checksum in the loaded file fits the published rule, and that rule has not been proven on a real read. So it can't be told whether the file was edited or the rule is wrong, and no checksum was corrected. Start from an unedited read.";
+// The MSS50 rule is proven on version 4.16. On another version, one of the two calibration checksums must already fit it.
+const mss50Unproven = d => { const m = mssLayout(d); return !!m && m.type === "MSS50" && m.version !== "4.16" && !csStatus(d).some(x => x.blk.cal && x.ok); };
+const MSS50_REFUSAL = "Neither calibration checksum in the loaded file fits the MSS50 rule, and that rule is proven on version 4.16 only. The file doesn't say it is 4.16, so it can't be told whether the file was edited or the rule is wrong, and no checksum was corrected. Start from an unedited read.";
 // A 64 KB EPROM image that holds one 32 KB Motronic read twice.
 const m17Doubled = d => d.length === 0x10000 && boschSw(d.slice(0, 0x8000)) !== null && d.slice(0, 0x8000).every((x, i) => x === d[0x8000 + i]);
 $("saveHalf").onclick = () => {
@@ -1131,7 +1148,7 @@ function csFixCal(d) {
 function csStored(d, blk) { return blk.be ? d[blk.at] << 8 | d[blk.at + 1] : d[blk.at] | d[blk.at + 1] << 8; }
 function csPut(d, blk, v) { d[blk.at + (blk.be ? 1 : 0)] = v & 0xFF; d[blk.at + (blk.be ? 0 : 1)] = v >>> 8; }
 const csSupportedSize = d => d.length === MS42.size || (["MSS5x", "M5.2", "MS41", "BMS43", "BMS46", "M1.7", "M3.x", "MS40"].includes(detectVersion(d).family) && csBlocksFor(d).length > 0);
-const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, a 128 KB or 16 KB M5.2 dump, a 128 KB BMS43 dump, a 256 KB or 32 KB BMS46 dump, a 32 KB M1.x dump, a 32 or 64 KB M3.x dump, a 64 KB MS40 dump, a 32 KB, 64 KB, 512 KB or 1 MB MSS52/MSS54 dump, or a 32 KB MSS50 dump";
+const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, a 128 KB or 16 KB M5.2 dump, a 128 KB BMS43 dump, a 256 KB or 32 KB BMS46 dump, a 32 KB M1.x dump, a 32 or 64 KB M3.x dump, a 64 KB MS40 dump, a 32 KB, 64 KB, 512 KB or 1 MB MSS52/MSS54 dump, or a 32 or 512 KB MSS50 dump";
 function csEntry(d, at) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const cnt = v.getUint16(at + 2, true), ranges = [];
@@ -1189,7 +1206,7 @@ $("csVerify").onclick = () => {
   for (const t of csLines(csStatus(dump))) say("  " + t);
   if (v.family === "MSS5x") {
     if (v.mss.type !== "MSS50") say(`  Calibration verification number (CVN) the car reports with this file: ${mssCvn(dump)}`);
-    else say(mss50Unproven(dump) ? "  " + MSS50_REFUSAL : "  This file fits the published MSS50 rule.");
+    else if (mss50Unproven(dump)) say("  " + MSS50_REFUSAL);
   }
   if (v.family === "MS43") {
     say("  MS43: boot, program and calibration CRC16 start values are pinned from 13 stock and 5 MS43X001 bins; ranges are read from each block's own table.");
@@ -1353,10 +1370,10 @@ function reportVersion(v, d) {
   if (v.family === "MSS5x") {
     const m = v.mss, car = { MSS50: "E36 M3 3.2, S50B32", MSS52: "E39 M5 / Z8, S62" }[m.type] || (m.csl ? "E46 M3 CSL, S54" : "S54");
     say(`Siemens ${m.type} (${car}).  Calibration ${m.id}    Software ${m.version}    (${d.length / 1024} KB ${m.full ? "full read" : "calibration file"})`);
-    if (m.type === "MSS50") say(mss50Unproven(d) ? MSS50_REFUSAL : "This file fits the published MSS50 checksum rule, so 'Verify checksums' and the two fix buttons work on it.");
+    if (m.type === "MSS50") say(mss50Unproven(d) ? MSS50_REFUSAL : "'Verify checksums' and the two fix buttons work on this file.");
     else say("'Verify checksums' and the two fix buttons work on this file. An edited calibration gets its own verification number (CVN); this page doesn't disguise it.");
     const e = catalog.find(c => c.mss === mssKey(m));
-    say(m.type === "MSS50" ? 'Two MSS50 definitions are built in, and neither has been checked on a real read. Press "Find best match" in the map viewer to compare them.'
+    say(m.type === "MSS50" ? `Press "Find best match" in the map viewer to compare the two MSS50 definitions.${m.version === "4.16" ? "" : " They were checked on version 4.16 only."}`
       : e ? `Software ${m.version}: press "Find best match" in the map viewer to select its definition (${e.name}).`
           : `No built-in map definition is marked for ${m.type} software ${m.version}. Map addresses differ between versions.`);
     return;
@@ -1607,17 +1624,17 @@ function preWriteCheck(orig, out) {
   if (out.length !== orig.length) stop.push("the file size changed");
   if (v.family === "MSS5x") {
     const m = v.mss, was = csStatus(orig), touched = (from, to) => [0, m.half].some(b => changedRanges(orig, out).some(([p, q]) => p < b + to && q >= b + from));
-    if (mss50Unproven(orig)) warn.push("no checksum was corrected: neither one in the loaded file fits the published MSS50 rule. Correct them with your flashing tool, or the ECU may refuse to run");
+    if (mss50Unproven(orig)) warn.push("no checksum was corrected: neither one in the loaded file fits the MSS50 rule. Correct them with your flashing tool, or the ECU may refuse to run");
     else csStatus(out).forEach((x, i) => {
       if (!x.layoutOk) (x.blk.cal ? stop : warn).push(`the ${x.blk.name} checksum could not be located, so it was not checked`);
       else if (!x.ok) (x.blk.reportOnly && was[i] && !was[i].ok ? warn : stop).push(`the ${x.blk.name} checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)})` + (x.blk.reportOnly ? "; this page never rewrites the boot sector" : '. Use "Fix all checksums"'));
     });
     if (!mssLayout(orig) || mssLayout(orig).id !== m.id) stop.push("the calibration ID changed; the DME compares it with its program and rejects a mismatch");
-    if (m.full && touched(0, 0x8000)) warn.push("the boot sector or the stored data after it (0x0000-0x7FFF of a processor) was changed; it belongs to one DME and holds its immobilizer data");
+    if (m.full && touched(0, m.cal.Master)) warn.push(`the boot sector or the stored data after it (0x0000-0x${(m.cal.Master - 1).toString(16).toUpperCase()} of a processor) was changed; it belongs to one DME and holds its immobilizer data`);
     if (m.hp) for (const at of Object.values(m.cal)) if ([0x5A, 0xA5, 0x56, 0xC9].every((b, i) => out[at + 0x7FFC + i] === b)) stop.push("the last four bytes of a calibration hold the value that makes the DME start from the calibration instead of its program");
     if (!m.full) warn.push("this file holds only the two calibrations, so the boot and program checksums are not in it and were not checked");
     if (m.type !== "MSS50") warn.push(`the car will report calibration verification number ${mssCvn(out)}` + (mssCvn(out) !== mssCvn(orig) ? ` instead of ${mssCvn(orig)}, so an inspection can see that the calibration was changed` : ""));
-    else warn.push("the MSS50 checksum rule is published but has not been proven here on a real read");
+    else if (m.version !== "4.16") warn.push("the MSS50 checksum rule is proven on version 4.16 only");
     warn.push(`the file only suits a DME with ${m.type} software ${m.version}; an edited or corrected file has not yet been run on an ECU`);
   } else if (v.family === "M5.2" && csBlocksFor(out).length) {
     for (const x of csStatus(out)) {
@@ -1998,7 +2015,7 @@ function xdfWarn(fileName) {
   if (xdf.seg) {
     if (xdf.segOn) say(`This definition describes a ${xdf.binSize / 1024} KB partial dump. Its addresses were mapped into your ${dump.length / 1024} KB full image (partial = ${xdf.seg.map(([f, l, t]) => hx(t) + "-" + hx(t + l - 1)).join(" + ")}).`);
     else if (dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte partial dump or a ${xdf.fullSize}-byte full image, but the loaded file is ${dump.length} bytes.`);
-    if (xdf.mss && v.mss && mssKey(v.mss) !== xdf.mss) say(`Warning: this definition is for ${xdf.mss}, but the file is ${mssKey(v.mss)}. Addresses differ between versions, so don't edit with it.`);
+    if (xdf.mss && xdf.mss !== "MSS50" && v.mss && mssKey(v.mss) !== xdf.mss) say(`Warning: this definition is for ${xdf.mss}, but the file is ${mssKey(v.mss)}. Addresses differ between versions, so don't edit with it.`);
     if (!csBlocksFor(dump).length) say("Note: this page cannot calculate or correct this ECU's checksums, so an edited file must have them corrected with another tool before it is written.");
   } else if (xdf.legacy) {
     if (xdf.binSize && dump.length !== xdf.binSize) say(`Warning: this definition is for a ${xdf.binSize}-byte image but the loaded file is ${dump.length} bytes. Addresses will not line up.`);
@@ -2037,7 +2054,8 @@ function xdfWarn(fileName) {
   if (!xdf.legacy && !xdf.bms46 && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
   if (xdf.mss === "MSS50") {
     const l = mssLayout(dump);
-    say(l && l.type === "MSS50" ? "Warning: this MSS50 definition has not been checked on a real read. Compare the values with what you expect before you edit." : "Warning: this definition is for a 32 KB MSS50 file (E36 M3 3.2), and this file isn't one. Don't trust the values shown.");
+    if (!l || l.type !== "MSS50") say("Warning: this definition is for an MSS50 file (E36 M3 3.2), and this file isn't one. Don't trust the values shown.");
+    else if (l.version !== "4.16") say("Warning: the MSS50 definitions were checked on version 4.16 only. Compare the values with what you expect before you edit.");
   }
   if (ensureWork()) xdfFit();
   if (!xdf.legacy && xdf.base512 == null && /^[0-9A-Z]{6}$/.test(v.calVer || "") && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
@@ -2250,7 +2268,7 @@ $("xdfFind").onclick = async () => {
   const swB = boschSw(dump), sw17 = swB && catalog.some(e => defSw(e) === swB) ? swB : null;
   if (swB && sw17 === null) say(`No built-in definition was made from software ${swB}; trying the others.`);
   const ms45 = ms45Layout(dump), mss = mssLayout(dump), keyM = mss && mssKey(mss), swM = mss && catalog.some(e => e.mss === keyM) ? keyM : null;
-  if (mss && !swM) say(mss.type === "MSS50" ? "The calibration ID doesn't name the MSS50 version (3.18, 4.13 or 4.16) a definition is for; trying both MSS50 definitions." : `No built-in definition was made for ${keyM}; trying the other ${mss.type} ones.`);
+  if (mss && !swM) say(mss.type === "MSS50" ? "Trying both MSS50 definitions." : `No built-in definition was made for ${keyM}; trying the other ${mss.type} ones.`);
   const cands = sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : mss ? catalog.filter(e => swM ? e.mss === swM : e.mss && e.mss.split(" ")[0] === mss.type) : sw17 !== null ? catalog.filter(e => defSw(e) === sw17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
