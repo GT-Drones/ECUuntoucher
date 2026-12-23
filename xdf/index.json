@@ -677,16 +677,6 @@
     }
   },
   {
-    "file": "M17_0261203277_autogen.xdf.gz",
-    "name": "M1.7 0261203277 (auto-generated)",
-    "binSize": 32768,
-    "mask": "E36 M1.7 (Bosch 0261203277)",
-    "app": "STA XDFGenerator auto-detection, 174 maps. Axes are machine-IDed (0x3B rpm / 0x38 temp / 0x40 load) and map names are GUESSED ('vermutlich'); includes the generator's parallel-map and flat-map legend entries. UNVERIFIED - a starting point, not a curated definition.",
-    "version": "0261203277",
-    "checked": false,
-    "noChecksum": true
-  },
-  {
     "file": "MS41.0_0641_1429861.xdf.gz",
     "name": "MS41.0_0641_1429861",
     "binSize": 24576,
@@ -764,6 +754,156 @@
     "app": "BMS46 program D100 (1430633), 256 KB and 32 KB files",
     "version": "D100",
     "bms46": "D100",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200175_1267356346.xdf.gz",
+    "name": "M1.7_0261200175_1267356346",
+    "binSize": 32768,
+    "mask": "E30 318is M42 (M1.7, 0261200175)",
+    "app": "Bosch M1.7 0261200175, software 1267356346. 50 named items including the fuel and ignition maps, plus 98 unidentified maps shown as raw values",
+    "version": "1267356346",
+    "m17": "1267356346",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200175_1267356378.xdf.gz",
+    "name": "M1.7_0261200175_1267356378",
+    "binSize": 32768,
+    "mask": "E30 318is M42 (M1.7, 0261200175)",
+    "app": "Bosch M1.7 0261200175, software 1267356378. 50 named items including the fuel and ignition maps, plus 98 unidentified maps shown as raw values",
+    "version": "1267356378",
+    "m17": "1267356378",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200520_1267356571.xdf.gz",
+    "name": "M1.7_0261200520_1267356571",
+    "binSize": 32768,
+    "mask": "E36 318i M40 (M1.7, 0261200520)",
+    "app": "Bosch M1.7 0261200520, software 1267356571. 46 named items including the fuel and ignition maps, plus 113 unidentified maps shown as raw values",
+    "version": "1267356571",
+    "m17": "1267356571",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200520_1267356585.xdf.gz",
+    "name": "M1.7_0261200520_1267356585",
+    "binSize": 32768,
+    "mask": "E36 318i M40 (M1.7, 0261200520)",
+    "app": "Bosch M1.7 0261200520, software 1267356585. 46 named items including the fuel and ignition maps, plus 113 unidentified maps shown as raw values",
+    "version": "1267356585",
+    "m17": "1267356585",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200520_1267357066.xdf.gz",
+    "name": "M1.7_0261200520_1267357066",
+    "binSize": 32768,
+    "mask": "E36 318i M40 (M1.7, 0261200520)",
+    "app": "Bosch M1.7 0261200520, software 1267357066. 46 named items including the fuel and ignition maps, plus 118 unidentified maps shown as raw values",
+    "version": "1267357066",
+    "m17": "1267357066",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200522_1267357112.xdf.gz",
+    "name": "M1.7_0261200522_1267357112",
+    "binSize": 32768,
+    "mask": "E36 316i M40 (M1.7, 0261200522)",
+    "app": "Bosch M1.7 0261200522, software 1267357112. 46 named items including the fuel and ignition maps, plus 118 unidentified maps shown as raw values",
+    "version": "1267357112",
+    "m17": "1267357112",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200950_1267357068.xdf.gz",
+    "name": "M1.7_0261200950_1267357068",
+    "binSize": 32768,
+    "mask": "E36 4-cyl (M1.7, 0261200950)",
+    "app": "Bosch M1.7 0261200950, software 1267357068. 36 named items including the fuel and ignition maps, plus 137 unidentified maps shown as raw values",
+    "version": "1267357068",
+    "m17": "1267357068",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200950_1267357108.xdf.gz",
+    "name": "M1.7_0261200950_1267357108",
+    "binSize": 32768,
+    "mask": "E36 4-cyl (M1.7, 0261200950)",
+    "app": "Bosch M1.7 0261200950, software 1267357108. 36 named items including the fuel and ignition maps, plus 137 unidentified maps shown as raw values",
+    "version": "1267357108",
+    "m17": "1267357108",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203276_1267357981.xdf.gz",
+    "name": "M1.7_0261203276_1267357981",
+    "binSize": 32768,
+    "mask": "E36 316i M43 (M1.7, 0261203276)",
+    "app": "Bosch M1.7 0261203276, software 1267357981. 36 named items including the fuel and ignition maps, plus 143 unidentified maps shown as raw values",
+    "version": "1267357981",
+    "m17": "1267357981",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203277_1267357982.xdf.gz",
+    "name": "M1.7_0261203277_1267357982",
+    "binSize": 32768,
+    "mask": "E36 318i M43 (M1.7, 0261203277)",
+    "app": "Bosch M1.7 0261203277, software 1267357982. 36 named items including the fuel and ignition maps, plus 143 unidentified maps shown as raw values",
+    "version": "1267357982",
+    "m17": "1267357982",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203281_1267357927.xdf.gz",
+    "name": "M1.7_0261203281_1267357927",
+    "binSize": 32768,
+    "mask": "E36 4-cyl (M1.7, 0261203281)",
+    "app": "Bosch M1.7 0261203281, software 1267357927. 36 named items including the fuel and ignition maps, plus 143 unidentified maps shown as raw values",
+    "version": "1267357927",
+    "m17": "1267357927",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203357_1267357913.xdf.gz",
+    "name": "M1.7_0261203357_1267357913",
+    "binSize": 32768,
+    "mask": "E36 4-cyl (M1.7, 0261203357)",
+    "app": "Bosch M1.7 0261203357, software 1267357913. 36 named items including the fuel and ignition maps, plus 143 unidentified maps shown as raw values",
+    "version": "1267357913",
+    "m17": "1267357913",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203357_1267358596.xdf.gz",
+    "name": "M1.7_0261203357_1267358596",
+    "binSize": 32768,
+    "mask": "E36 4-cyl (M1.7, 0261203357)",
+    "app": "Bosch M1.7 0261203357, software 1267358596. 32 named items including the fuel and ignition maps, plus 129 unidentified maps shown as raw values",
+    "version": "1267358596",
+    "m17": "1267358596",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203590_1267357969.xdf.gz",
+    "name": "M1.7_0261203590_1267357969",
+    "binSize": 32768,
+    "mask": "E36 318is (M1.7, 0261203590)",
+    "app": "Bosch M1.7 0261203590, software 1267357969. 36 named items including the fuel and ignition maps, plus 143 unidentified maps shown as raw values",
+    "version": "1267357969",
+    "m17": "1267357969",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203590_1267358597.xdf.gz",
+    "name": "M1.7_0261203590_1267358597",
+    "binSize": 32768,
+    "mask": "E36 318is (M1.7, 0261203590)",
+    "app": "Bosch M1.7 0261203590, software 1267358597. 32 named items including the fuel and ignition maps, plus 129 unidentified maps shown as raw values",
+    "version": "1267358597",
+    "m17": "1267358597",
     "checked": true
   }
 ]

@@ -23,7 +23,7 @@ Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
-MS43 430069 detection/checksums, and M5.2, MS41 and BMS46 checksums, were checked against real files; the K-line fault,
+MS43 430069 detection/checksums, and M5.2, MS41, BMS46 and M1.7 checksums, were checked against real files; the K-line fault,
 all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
 have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
@@ -47,9 +47,9 @@ PROFILES = {
     "BMS46": {"cars": "M43 4-cyl (E46 316i/318i, late E36)", "proto": None, "addr": None,
               "programmer": "ch341a_spi", "chip": None,
               "notes": "MC68336 MCU, 256 KB flash; DS2 not wired here"},
-    "M1.7": {"cars": "E36 4-cyl (Motronic 1.7/3.x)", "proto": None, "addr": None,
+    "M1.7": {"cars": "E30/E36 4-cyl M40/M42/M43 (Motronic 1.7)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
-             "notes": "Often socketed EPROM; confirm protocol and chip"},
+             "notes": "32 KB EPROM; confirm protocol and chip"},
 }
 
 WRITE_CHECKLIST = """BEFORE YOU WRITE THIS TO A DME:
@@ -88,6 +88,30 @@ def ms41_layout(d):
     return None
 
 
+# Bosch M1.7 and M1.3 (8051 family, 32 KB EPROM). The label at 0x1F02 holds the Bosch
+# hardware, Bosch software and BMW numbers, each written backwards.
+M17_SIZE, M17_ROM_SUM = 0x8000, 0xB51F
+M17_HW = ("0261200175", "0261200520", "0261200522", "0261200950", "0261203276", "0261203277", "0261203281",
+          "0261203357", "0261203590")
+M13_HW = ("0261200157", "0261200173", "0261200178", "0261200380")
+
+
+def m17_ident(d):
+    """Numbers and coding byte of an M1.x EPROM read, or None if this isn't one."""
+    if len(d) != M17_SIZE:
+        return None
+    hw, sw, bmw = (ascii_at(d, a, n)[::-1] for a, n in ((0x1F02, 10), (0x1F0C, 10), (0x1F16, 7)))
+    if not re.fullmatch(r"0261\d{6}", hw) or not re.fullmatch(r"1267\d{6}", sw):
+        return None
+    coding = None               # 6-byte records, each byte stored three times; the last one written counts
+    for a in range(0x1F48, 0x1F90, 6):
+        if d[a:a + 6] == b"\xff" * 6:
+            break
+        coding = d[a] & d[a + 1] | d[a] & d[a + 2] | d[a + 1] & d[a + 2]
+    return {"hw": hw, "sw": sw, "bmw": bmw if re.fullmatch(r"\d{7}", bmw) else None, "coding": coding,
+            "type": "M1.7" if hw in M17_HW else "M1.3" if hw in M13_HW else "M1.x"}
+
+
 # BMS46 (M43, MC68336, 256 KB). Addresses are ECU addresses. A 32 KB read holds the calibration
 # only and starts at 0x8000 or 0x8010, depending on the tool that made it.
 BMS46_FULL, BMS46_CAL = 0x40000, 0x8000
@@ -106,6 +130,10 @@ def bms46_layout(d):
 
 def detect_version(d):
     r = {"family": None, "ident": None, "cal_ver": None, "size": len(d)}
+    m17 = m17_ident(d)
+    if m17:
+        r.update(family="M1.7", cal_ver=m17["sw"], ident=m17["hw"], m17=m17)
+        return r
     ms41 = ms41_layout(d)
     if ms41:
         cal, flip = ms41
@@ -327,6 +355,18 @@ def cs_ms41_blocks(d):
     return out
 
 
+# Bosch M1.7 and M1.3: one 16-bit byte sum over the ECU's code space 0x0000-0x9EFF, stored
+# big-endian at EPROM 0x1F00. CPU 0x0000-0x1FFF is ROM inside the processor, not in an EPROM
+# read; its bytes add up to 0xB51F. CPU 0x8000-0x9EFF is EPROM 0x0000-0x1EFF. Reproduced on
+# 15 M1.7 and 8 M1.3 software versions; see findings/14. Some older units have another
+# internal ROM, so an unlisted part number only counts if its sum already fits.
+def cs_m17_blocks(d):
+    b = {"name": "EPROM", "at": 0x1F00, "m52": True, "be": True, "sum": True, "cal": True, "init": M17_ROM_SUM,
+         "ranges": [(0x0000, 0x1EFF), (0x2000, 0x7FFF)], "note": "one byte sum over program and maps"}
+    b["layout_ok"] = m17_ident(d)["type"] != "M1.x" or cs_compute(d, b) == cs_stored(d, b)
+    return [b]
+
+
 # BMS46. CRC-16 as on MS4x, start 0, stored big-endian. Reproduced on real reads; see findings/15.
 #   Boot         0x0000 up to the address held at 0x3F42, stored there.
 #   Program      ranges and end pointers from the table at 0x14200 (group 1), one running CRC.
@@ -365,6 +405,8 @@ def cs_bms46_blocks(d):
 
 def cs_blocks_for(d):
     f = detect_version(d)["family"]
+    if f == "M1.7":
+        return cs_m17_blocks(d)
     if f == "BMS46":
         return cs_bms46_blocks(d)
     if f in ("MS41", "M5.2"):
@@ -412,7 +454,7 @@ def cs_init(d, blk):
 
 def cs_compute(d, blk):
     if blk.get("m52"):
-        c = 0
+        c = blk.get("init", 0)
         for a, b in blk["ranges"]:
             for x in d[a:b + 1]:
                 c = c + x if blk.get("sum") else (c << 8 & 0xFFFF) ^ CRC_CCITT[c >> 8 ^ x]
@@ -467,6 +509,11 @@ def cmd_inspect(a):
         if len(d) == M52_PARTIAL:
             print("  16 KB calibration-only read: the program checksum is not in this file.")
         return
+    if v["family"] == "M1.7":
+        m = v["m17"]
+        print(f"Bosch Motronic {m['type']}  Bosch no. {m['hw']}  software {m['sw']}" + (f"  BMW no. {m['bmw']}" if m["bmw"] else ""))
+        print_cs_status(d)
+        return
     if v["family"] == "MS41":
         print(f"Siemens MS41 (BMW M52)  calibration ID {v['cal_ver']}" + (f"  BMW no. {v['ident']}" if v["ident"] else ""))
         print_cs_status(d)
@@ -516,7 +563,7 @@ def cmd_checksum(a):
     v = detect_version(bytes(d))
     if not cs_blocks_for(bytes(d)):
         sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB), "
-                 "M5.2 (128 KB or 16 KB) and BMS46 (256 KB or 32 KB, bytes not swapped) files.")
+                 "M5.2 (128 KB or 16 KB), BMS46 (256 KB or 32 KB, bytes not swapped) and M1.7 (32 KB) files.")
     for blk, _, _, ok in cs_status(bytes(d)):
         if blk.get("read_only") and not ok:
             sys.exit(f"Refusing: the {blk['name']} checksum is wrong, so the address saying where the "
