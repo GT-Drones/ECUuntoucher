@@ -727,6 +727,16 @@
     "checked": true
   },
   {
+    "file": "BMS43_BE00.xdf.gz",
+    "name": "BMS43_BE00",
+    "binSize": 131072,
+    "mask": "E36 316i/318i, Z3 1.8 M43 (BMS43)",
+    "app": "BMS43 program BE00 (1429760, 1429695), 128 KB files",
+    "version": "BE00",
+    "bms43": "BE00",
+    "checked": true
+  },
+  {
     "file": "BMS46_F000_1430940.xdf.gz",
     "name": "BMS46_F000_1430940",
     "binSize": 262144,
@@ -904,6 +914,26 @@
     "app": "Bosch M1.7 0261203590, software 1267358597. 32 named items including the fuel and ignition maps, plus 129 unidentified maps shown as raw values",
     "version": "1267358597",
     "m17": "1267358597",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261200175_1267356214.xdf.gz",
+    "name": "M1.7_0261200175_1267356214",
+    "binSize": 32768,
+    "mask": "E30 318is M42 (M1.7, 0261200175)",
+    "app": "Bosch M1.7 0261200175, software 1267356214. 50 named items including the fuel and ignition maps, plus 97 unidentified maps shown as raw values",
+    "version": "1267356214",
+    "m17": "1267356214",
+    "checked": true
+  },
+  {
+    "file": "M1.7_0261203276_1267357914.xdf.gz",
+    "name": "M1.7_0261203276_1267357914",
+    "binSize": 32768,
+    "mask": "E36 316i M43 (M1.7, 0261203276)",
+    "app": "Bosch M1.7 0261203276, software 1267357914. 36 named items including the fuel and ignition maps, plus 143 unidentified maps shown as raw values",
+    "version": "1267357914",
+    "m17": "1267357914",
     "checked": true
   }
 ]

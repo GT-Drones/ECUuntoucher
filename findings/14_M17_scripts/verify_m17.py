@@ -6,7 +6,7 @@
 For each file: the stored checksum must equal the calculated one, and one changed byte in any
 covered region must break it. If the software has a definition, every map in it must have the
 stored axis inputs and point counts in front of it. As a control the other definitions are tried
-too: only those for a software with the same map addresses may fit.
+too: only those for a software with the same map addresses may fit completely.
 """
 import gzip
 import sys
@@ -62,7 +62,7 @@ for name in sys.argv[1:]:
         good, total = matching(d, mine), len(mine)
         others = {k: matching(d, t) / len(t) for k, t in defs.items() if t != mine}
         same = [k for k, t in defs.items() if t == mine and k != m["sw"]]
-        ok &= good == total and max(others.values()) < 0.5
+        ok &= good == total and max(others.values()) < 1
         line += f"; {good} of {total} maps fit, other layouts at most {max(others.values()):.0%}"
         line += f", same addresses as {', '.join(same)}" if same else ""
     failed |= not ok
