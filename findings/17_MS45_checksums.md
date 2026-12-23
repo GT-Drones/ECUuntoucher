@@ -92,20 +92,27 @@ so write the MO3 pair first, then recompute the CRC-32.
 ## Map definition (calibration-scoped)
 `tools/ms45_maps.json` + `tools/build_ms45_xdf.py` build
 `xdf/MS45_4570LO00S_ZHP.xdf.gz`, a small **own-authored** definition for the ZHP
-(`4570LO00S`) calibration with three tables confirmed to decode here across the
-32 `4570LO00S` reads:
+(`4570LO00S`) calibration. Each table is verified the same way as the MS41/BMS46
+definitions: its values decode to a physically sane range and its breakpoint axes
+rise monotonically across the real `4570LO00S` reads (32 for the scalars, 27 of
+them full enough for the axis checks).
 
-| Table | Cal addr | Shape | Checked |
+| Table | Cal addr | Shape | Decoded across the reads |
 |---|---|---|---|
 | Vehicle-speed limiter | `0x5F44` | u16, `x/125` km/h | 205.8 stock, 249.9 delimited |
 | Vehicle-speed limiter 2 | `0x5F46` | u16, `x/125` km/h | tracks limiter 1 |
 | RPM limiter map | `0x60D4` | 6×9 u16 rpm | 6520 stock, up to 6900 raised |
+| Ignition base (spark advance) | `0xAD4C` | 20×16 u8, `0.375x−35.625` °CRK | −18.8 … 41.6 °CRK; load + rpm axes rise |
+| Intake VANOS target | `0x1DD9` | 6×6 u8, `0.375x+60` °CRK | 104 … 126 °CRK; axes rise |
+| Exhaust VANOS target | `0x1DA5` | 6×6 u8, `−0.375x−40` °CRK | −105 … −97 °CRK; axes rise |
 
-Addresses are the zarboz community ZHP definition's, dropped from full-flash to
-calibration space (`−0x40000`); the page rebases `+0x40000` for a 1 MiB read. A
-comprehensive table set for MS45 would mean redistributing the MS4X Dev Group's
-A2L-derived XDFs, which carry no licence grant, so those are not bundled — see
-ms4x.net for the full definitions.
+Addresses and scalings come from the zarboz community ZHP definition and the MS4X
+Dev Group `457LO02S` A2L-derived definition; they are **re-verified here, not
+redistributed**. Addresses are in calibration space; the page rebases `+0x40000`
+for a 1 MiB read. The other MS45 software families (e.g. `4560BN00S` on the E60)
+do not share these addresses, and no community definition or sufficient reads were
+available to build one, so only `4570LO00S` is covered. A comprehensive table set
+would mean redistributing the unlicensed A2L XDFs — see ms4x.net for those.
 
 ## Re-run
 ```

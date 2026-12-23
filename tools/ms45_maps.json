@@ -1,40 +1,20 @@
 {
   "family": "4570LO00S",
   "name": "MS45.1 457LO02S (E46 330i ZHP) calibration",
-  "note": "Own-authored, calibration-scoped. Addresses are offsets into the 116 KiB calibration region (0x40000 window of a full read). Verified against 32 real 4570LO00S reads; see findings/17.",
-  "source": "zarboz community ZHP definition (full-flash addresses, dropped -0x40000); scalings re-checked here.",
+  "note": "Own-authored, calibration-scoped. Addresses are offsets into the 116 KiB calibration region (the 0x40000 window of a full read). Every table verified here: its values decode to a physically sane range and its breakpoint axes rise monotonically across the real 4570LO00S reads. See findings/17.",
+  "source": "Addresses/scalings from the MS4X Dev Group 457LO02S A2L-derived definition and the zarboz community ZHP definition; re-verified here, not redistributed.",
   "tables": [
-    {
-      "title": "Vehicle-speed limiter",
-      "kind": "scalar",
-      "addr": "0x5F44",
-      "bits": 16,
-      "equation": "X/125",
-      "unit": "km/h",
-      "min": 0,
-      "max": 300
-    },
-    {
-      "title": "Vehicle-speed limiter 2",
-      "kind": "scalar",
-      "addr": "0x5F46",
-      "bits": 16,
-      "equation": "X/125",
-      "unit": "km/h",
-      "min": 0,
-      "max": 300
-    },
-    {
-      "title": "RPM limiter map",
-      "kind": "map",
-      "addr": "0x60D4",
-      "bits": 16,
-      "rows": 6,
-      "cols": 9,
-      "equation": "X",
-      "unit": "rpm",
-      "min": 0,
-      "max": 8000
-    }
+    { "title": "Vehicle-speed limiter",   "kind": "scalar", "addr": "0x5F44", "bits": 16, "equation": "X/125", "unit": "km/h", "min": 0, "max": 300 },
+    { "title": "Vehicle-speed limiter 2", "kind": "scalar", "addr": "0x5F46", "bits": 16, "equation": "X/125", "unit": "km/h", "min": 0, "max": 300 },
+    { "title": "RPM limiter map", "kind": "map", "addr": "0x60D4", "bits": 16, "rows": 6, "cols": 9, "equation": "X", "unit": "rpm", "min": 0, "max": 8000 },
+    { "title": "Ignition base (spark advance)", "kind": "map", "addr": "0xAD4C", "bits": 8, "rows": 20, "cols": 16, "equation": "0.375*X-35.625", "unit": "degCRK", "min": -40, "max": 50,
+      "xaxis": { "addr": "0x8812", "bits": 16, "n": 16, "equation": "0.021195*X", "unit": "mg/stk" },
+      "yaxis": { "addr": "0x8992", "bits": 16, "n": 20, "equation": "X", "unit": "rpm" } },
+    { "title": "Intake VANOS target angle", "kind": "map", "addr": "0x1DD9", "bits": 8, "rows": 6, "cols": 6, "equation": "0.375*X+60", "unit": "degCRK", "min": 90, "max": 140,
+      "xaxis": { "addr": "0x88DC", "bits": 16, "n": 6, "equation": "0.021195*X", "unit": "mg/stk" },
+      "yaxis": { "addr": "0x8984", "bits": 16, "n": 6, "equation": "X", "unit": "rpm" } },
+    { "title": "Exhaust VANOS target angle", "kind": "map", "addr": "0x1DA5", "bits": 8, "rows": 6, "cols": 6, "equation": "-0.375*X-40", "unit": "degCRK", "min": -120, "max": -90,
+      "xaxis": { "addr": "0x88DC", "bits": 16, "n": 6, "equation": "0.021195*X", "unit": "mg/stk" },
+      "yaxis": { "addr": "0x8984", "bits": 16, "n": 6, "equation": "X", "unit": "rpm" } }
   ]
 }
