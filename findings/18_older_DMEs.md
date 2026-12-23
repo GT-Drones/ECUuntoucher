@@ -133,16 +133,16 @@ just before them; the script pairs them by size.
 | M3.1 `0261200405` | 1267357951 | M50 6-cyl | 101 | 18 | `03d3c88b8f9f` |
 | M3.3 `0261200412` | 1267357122 | E34 M5 S38 6-cyl | 126 | 12 | `fc1b00c1d956` (bad checksum) |
 | M3.3 `0261200412` | 1267358584 | E34 M5 S38 6-cyl | 127 | 12 | `da6cf2becbe7` (first 64 KB of a 128 KB read, `979c22829a2c`) |
-| M3.3.1 `0261200413` | 1267357609 | M50TU / S50US / Alpina B3 | 147 | 41 | `36dd72121a67` |
-| M3.3.1 `0261200413` | 1267357623 | M50TU / S50US / Alpina B3 | 148 | 41 | `5853d10a6f24` |
-| M3.3.1 `0261200413` | 1267358715 | M50TU / S50US / Alpina B3 | 148 | 41 | `b8e9bf87641d` |
-| M3.3.1 `0261200413` | SW677-1 | M50TU / S50US / Alpina B3 | 147 | 41 | `a03bc34ce2b3` |
+| M3.3.1 `0261200413` | 1267357609 | M50TU / S50US / Alpina B3 | 147 | 70 | `36dd72121a67` |
+| M3.3.1 `0261200413` | 1267357623 | M50TU / S50US / Alpina B3 | 153 | 75 | `5853d10a6f24` |
+| M3.3.1 `0261200413` | 1267358715 | M50TU / S50US / Alpina B3 | 153 | 75 | `b8e9bf87641d` |
+| M3.3.1 `0261200413` | SW677-1 | M50TU / S50US / Alpina B3 | 152 | 75 | `a03bc34ce2b3` |
 | M1.7 `0261203069` | 1267357954 | E31 850CSi S70 V12 | 137 | 19 | `688cb2fd0251` |
 | M3.3 `0261203075` | 1267357081 | E36 M3 3.0 Euro | 123 | 13 | `e13afc57dd9c` |
 | M3.3 `0261203075` | 1267357934 | E36 M3 3.0 Euro | 124 | 13 | `da1d6ce1af3a` |
 | M3.3 `0261203075` | 1267358585 | E36 M3 3.0 Euro | 124 | 13 | `19bf04d7f55e`, `b47bc5710644` |
 | M3.3 `0261203484` | 1267358582 | M60 V8 | 127 | 15 | `204f0222b258` |
-| M3.3.1 `0261203506` | 1267357965 | E36 M3 S50US | 148 | 41 | `45a9bf3dabb2` |
+| M3.3.1 `0261203506` | 1267357965 | E36 M3 S50US | 153 | 75 | `45a9bf3dabb2` |
 
 `14_M17.md` lists the two M1.7 definitions added at the same time (`990` and `3282`). A definition only fits files with its
 own software number, or one of the same layout: on its own read every map lines up. The page picks by that number and
@@ -162,6 +162,24 @@ maps; maps with conflicting names stay unnamed. On the S38 only ignition names a
   definitions read it the other way round and subtract 30000.
 
 Older definitions disagree on which gearbox or air conditioning state each idle speed map belongs to.
+
+### More names for M3.3.1
+`tools/m331_names.py` adds 29 names, five constants (not on 1267357609) and six corrected names to the M3.3.1 definitions, and
+`build_motronic_xdf.py` applies it to every new one. What the maps do comes from the community's shared
+[M3.3.1 sheet](https://docs.google.com/spreadsheets/d/1VseRUjv0rCux27Zhj9VFZbR-7iODh_PXcO4c1uwBE7c) (emulator tests by olafu and
+others) and [NomecOne/BMW-DME-M3.3.1](https://github.com/NomecOne/BMW-DME-M3.3.1). Only those facts are used. That repository's
+own XDF is AGPL-3.0 and is not copied here.
+
+- The list of maps is the same in 1267358715, SW677-1 and 1267357965. 1267357623 lacks one map and 1267357609 a second one, so
+  the places after those gaps move down by one or two. Every name was only placed on a map with the expected inputs and size.
+- "Acceleration Enrichment" is really the damping of the load signal, "Deceleration Fuel" the idle valve on overrun, and
+  "VANOS Dwell" most likely injection timing.
+- Names marked "Likely, not certain" fit the axes and values, but no test of them is known.
+- The constants were found from the bytes around them, which are nearly the same in all four versions read. The speed limiter is
+  175 km/h in the 1267357623 reads, 169 or 190 in three 1267358715 reads, 190 in 1267357965 and 254 (off) in the Alpina SW677-1.
+- Input `0xD3` is intake air temperature: its axes use the same round temperatures as the coolant axes.
+- Checked in the page on real reads of all versions but 1267357609: every item shows, and an edited speed limiter changes one
+  byte plus the checksum. No edited file was run on an ECU.
 
 ### Early chips
 `tools/build_m10_xdf.py` reads the list of maps at `0x1E0` (4 KB), `0x11E0` (8 KB) or `0x2210` (16 KB). Names come from the
