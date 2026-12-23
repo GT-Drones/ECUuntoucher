@@ -51,26 +51,28 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 
 The last column says how the ECU gets flashed with *this toolbox's* files. It is explained in the [next section](#how-each-ecu-gets-flashed-obd-bench-or-chip).
 
-| ECU | Cars and engines | Maps | Checksums | Flashing |
-|---|---|:--:|:--:|---|
-| [**MS43**](#ms43-and-ms43x) | M54: E46, E39, X3, X5, Z3 | ✅ | ✅ | OBD, locked |
-| [MS43X001](#ms43-and-ms43x) | community firmware for the MS43 | ✅ | ✅ | OBD, locked |
-| [**MS45**](#ms45) | late M54: E46, E60, X3, Z4 | ✅ | ✅ calibration only | OBD, calibration only, locked |
-| [**MS42**](#ms42) | M52TU: E46, E39, E38, Z3 | ✅ | ✅ | bench |
-| [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | bench |
-| [MS41](#ms41) | M52: E36, E39, Z3; US E36 M3 (S52) | ✅ | ✅ | bench |
-| [MSS54, MSS54HP, CSL](#s54-mss52-and-mss50) | S54: E46 M3, M3 CSL, Z3 M, Z4 M | ✅ | ✅ not boot | bench |
-| [MSS52](#s54-mss52-and-mss50) | S62: E39 M5, Z8 | 🟡 | ✅ not boot | bench |
-| [MSS50](#s54-mss52-and-mss50) | S50B32: E36 M3 3.2 Euro | 🟡 | ✅ | bench |
-| [BMS46](#bms46-and-bms43-m43) | M43: E46 316i / 318i, late E36 | ✅ | ✅ | bench |
-| [BMS43](#bms46-and-bms43-m43) | M43: E36 316i / 318i, Z3 1.8 | ✅ | ✅ | bench |
-| [MS40](#ms40) | M50TU 2.0: E36 320i, E34 520i | 🟡 | ✅ | chip |
-| [M1.7](#m17) | M40, M42, early M43: E30 and E36 4-cyl | ✅ | ✅ | chip |
-| [M1.1, M1.2, M1.3, V12 M1.7](#older-motronic) | M20, M30, M40, M70, S70 | 🟡 | ✅ | chip |
-| [M3.1, M3.3, M3.3.1](#older-motronic) | M50, M50TU, M60 V8, E34 M5 3.8, E36 M3 3.0 | 🟡 | ✅ | chip |
-| [Early Motronic, 4 to 16 KB](#older-motronic) | M20, M30, S14 (E30 M3) | 🟡 | none in the chip | chip |
-| [S38 `0261200350`](#older-motronic) | E34 M5 3.6 | 🟡 | ❌ | chip |
-| [`027`, 745i](#older-motronic) | early E30, E23 745i | 🟡 untested | none in the chip | chip |
+| ECU | Cars and engines | Maps | Checksums | EWS delete | Flashing |
+|---|---|:--:|:--:|:--:|---|
+| [**MS43**](#ms43-and-ms43x) | M54: E46, E39, X3, X5, Z3 | ✅ | ✅ | 🟡 | OBD, locked |
+| [MS43X001](#ms43-and-ms43x) | community firmware for the MS43 | ✅ | ✅ | ❌ | OBD, locked |
+| [**MS45**](#ms45) | late M54: E46, E60, X3, Z4 | ✅ | ✅ calibration only | ❌ | OBD, calibration only, locked |
+| [**MS42**](#ms42) | M52TU: E46, E39, E38, Z3 | ✅ | ✅ | 🟡 | bench |
+| [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | ❌ | bench |
+| [MS41](#ms41) | M52: E36, E39, Z3; US E36 M3 (S52) | ✅ | ✅ | 🟡 | bench |
+| [MSS54, MSS54HP, CSL](#s54-mss52-and-mss50) | S54: E46 M3, M3 CSL, Z3 M, Z4 M | ✅ | ✅ not boot | ❌ | bench |
+| [MSS52](#s54-mss52-and-mss50) | S62: E39 M5, Z8 | 🟡 | ✅ not boot | ❌ | bench |
+| [MSS50](#s54-mss52-and-mss50) | S50B32: E36 M3 3.2 Euro | 🟡 | ✅ | ❌ | bench |
+| [BMS46](#bms46-and-bms43-m43) | M43: E46 316i / 318i, late E36 | ✅ | ✅ | ❌ | bench |
+| [BMS43](#bms46-and-bms43-m43) | M43: E36 316i / 318i, Z3 1.8 | ✅ | ✅ | ❌ | bench |
+| [MS40](#ms40) | M50TU 2.0: E36 320i, E34 520i | 🟡 | ✅ | — | chip |
+| [M1.7](#m17) | M40, M42, early M43: E30 and E36 4-cyl | ✅ | ✅ | — | chip |
+| [M1.1, M1.2, M1.3, V12 M1.7](#older-motronic) | M20, M30, M40, M70, S70 | 🟡 | ✅ | — | chip |
+| [M3.1, M3.3, M3.3.1](#older-motronic) | M50, M50TU, M60 V8, E34 M5 3.8, E36 M3 3.0 | 🟡 | ✅ | — | chip |
+| [Early Motronic, 4 to 16 KB](#older-motronic) | M20, M30, S14 (E30 M3) | 🟡 | none in the chip | — | chip |
+| [S38 `0261200350`](#older-motronic) | E34 M5 3.6 | 🟡 | ❌ | — | chip |
+| [`027`, 745i](#older-motronic) | early E30, E23 745i | 🟡 untested | none in the chip | — | chip |
+
+**EWS delete** column: ✅ proven on a car · 🟡 derived but not bench-tested (MS43/MS42 filled and original-checked on stock reads; MS41 is a documented coding-bit method, not a shipped patch) · ❌ none worked out here · — no immobiliser gate (pre-EWS or EWS1). Detail and the "only on a car you own" caution are in [EWS delete](#ews-delete-immobiliser-delete).
 
 🟡 under Maps means that many maps are unnamed, or that only some software versions have a definition. Map addresses change with the software version, so a definition only fits its own. Your car may also have another DME than the table suggests, because years overlap: go by the number on the label.
 
