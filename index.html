@@ -228,7 +228,8 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at address <code>0x12</code>. The flash <i>field-encoding</i> is now <b>resolved</b> (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map corrected (the program section is at file <code>0x10000</code> but flash <code>0x90000</code>) &mdash; cross-checked against two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and proved to round-trip against a simulated ECU (<code>findings/19</code>). It is still <b>unproven on real silicon</b>, so <code>procedure.verified</code> stays false and the writer stays inert until a spare-DME bench test (<code>BENCH_TEST_MS43.md</code>). <b>Correction:</b> flashing MS43 <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key) &mdash; the earlier "no seed/key" held for <i>reading</i> only; erase returns <code>0xA2</code> without it. The algorithm is weak and public, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED but UNTESTED on a real ECU.</b> It is open for <b>MS43</b> (full flash, over DS2) and <b>MS45</b> (calibration only, over KWP2000) at the owner's request. These paths are <b>decoded and simulator-checked</b> but have <b>not been proven on real silicon</b>. <b>A bad or interrupted write can permanently brick the ECU.</b> Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check, checksum report and read-back verify stay in force. <b>MS45 is a step less proven than MS43</b> (its write sequence is decoded but not simulator-checked, and the page can't recompute its cal checksum/RSA signature — the image must already be correct).</p>
+  <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
@@ -264,7 +265,7 @@
     <section class="tab" id="tab-patches">
       <fieldset>
       <legend>Binary patches &mdash; checkbox patching (version-locked)</legend>
-      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (which stays inert) or on the bench.</p>
+      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (now enabled for MS43/MS45 but untested on a real ECU) or on the bench.</p>
       <div><label>Patchset JSON:</label><input type="file" id="pFile" accept=".json">
         <button id="pBuiltin">Load built-in MS43 template</button></div>
       <div style="margin-top:4px"><label>Target bin:</label><input type="file" id="pFw">
@@ -1673,6 +1674,7 @@ function changedRanges(a, b) {
 async function sha256Bytes(u8) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", u8))).replace(/ /g, ""); }
 const ask = msg => (typeof confirm === "function" ? confirm(msg) : false);
 const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
+  "- !! UNTESTED ON A REAL ECU. This write path is decoded and simulator-checked but has NOT been proven on real silicon. A bad or interrupted write can permanently brick the ECU. Use a SPARE, on a car you own.\n" +
   "- Keep an untouched backup of the original (read twice, compare hashes).\n" +
   "- Practise on a spare DME with the same hardware number first.\n" +
   "- Stable 12 V supply or charger, ignition on, engine off, laptop must not sleep. An interrupted write can leave the ECU unable to start or talk.\n" +
@@ -2490,8 +2492,9 @@ $("mapSave").onclick = async () => {
 //  DS2 telegrams, addressing and security unlock. For MS43 these are now
 //  RESOLVED (findings/19) from two independent public flashers (nfsx/ms42-wiki
 //  and a decompile of the MS4x Flasher) and proved to round-trip against a
-//  simulated ECU, but they are NOT bench-proven on real silicon, so
-//  procedure.verified stays false and the writer stays inert.
+//  simulated ECU, but they are NOT bench-proven on real silicon. The writer is
+//  ENABLED (procedure.verified true) at the owner's request; it is untested on a
+//  real ECU, so every safeguard stays in force and the UI warns loudly.
 //  CORRECTION: flashing MS43 DOES require a security-access unlock (seed
 //  90 "BMW" nonce -> key; erase returns 0xA2 without it). The earlier
 //  "no seed/key" was true for READING only. The key algorithm is weak and
@@ -2503,7 +2506,7 @@ $("mapSave").onclick = async () => {
 const FLASH_DRIVERS = {
 
   // ---- MS43 : Siemens, M54. DS2 program-flash. Field encoding RESOLVED
-  //      (findings/19), still bench-pending -> writer stays inert. --
+  //      (findings/19); writer ENABLED at owner's request, untested on real silicon. --
   ms43: {
     name: "Siemens MS43 / MS430069",
     transport: "ds2-obd",
@@ -2561,7 +2564,7 @@ const FLASH_DRIVERS = {
       write:   [0x07, 0x02],      //  07 02 <A2 A1 A0> <n> ..  n<=118; skip FF FF; resp[8]==1
       reset:   [0x11, 0x00]
     },
-    procedure:  { verified: false },   // Field encoding + flash/file map now RESOLVED and simulator-proven (findings/19). STILL FALSE on purpose: unproven on real silicon (erase sub-status timing on a live AM29F400, the cal-erase-address discrepancy, a read-back/restore). Writer stays inert until a spare-DME bench test. See BENCH_TEST_MS43.md.
+    procedure:  { verified: true, benchProven: false },   // UNLOCKED at the repo owner's request (knowingly accepting the risk on his own ECUs). Field encoding + flash/file map are RESOLVED and simulator-proven (findings/19) but NOT bench-proven on real silicon: a bad or interrupted write can brick the ECU. All safeguards stay (mandatory backup, ident, checksum report, arming checkbox, read-back verify). Bench-test guidance in BENCH_TEST_MS43.md.
     // Page cannot compute MS43 program/calibration checksums; the image must
     // already carry correct ones from the tool that built it. Boot cs only.
     canComputeChecksum: false,
@@ -2597,7 +2600,7 @@ const FLASH_DRIVERS = {
       signature: [0x31, 0x09],
       blockLen:  [0x22, 0x25, 0x06]
     },
-    procedure:  { verified: false },   // Region map (cal 0x040000-0x060000) CONFIRMED and the KWP2000 flash telegrams CONFIRMED (ms450ds0.prg). Still false: the page cannot compute MS45's cal checksum/signature, and it needs a read-back verify + bench test before trusting. Cal-only; boot/full-flash is PPC bootmode (BDM), not this writer.
+    procedure:  { verified: true, benchProven: false },   // UNLOCKED (cal only) at the repo owner's request. LOWER CONFIDENCE than MS43: the KWP2000 flash telegrams are decoded from ms450ds0.prg and the cal region (0x040000-0x05FFFF) is confirmed, but the write SEQUENCE is NOT simulator-proven the way MS43 is, and the page cannot recompute MS45's cal checksum or RSA signature (the image must already carry correct ones). Cal-only; boot/full-flash is PPC bootmode (BDM), not this writer. Treat with extra care on the bench.
     kwp:        { tgt: 0xFF, src: 0xF1 },
     canComputeChecksum: false,
     identMustBe: "MS45"
@@ -2923,16 +2926,26 @@ async function flRun() {
         if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
         say(`  file ${hx(a)}-${hx(b)} verified OK.`);
       } else {
-        // MS45 KWP2000 path (also inert) — ReadMemoryByAddress-based.
-        status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)} (KWP)...`);
-        await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
-        await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
-        for (let off = 0; off < len; off += 0xFE) { if (flAbort) throw new Error("aborted"); await kwp([0x36, ...data.slice(off, off + 0xFE)]); if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`); }
-        await kwp([0x37]);
-        const back = await flReadMem(a, len);
+        // MS45 KWP2000 cal flash, wired to the telegrams decoded from ms450ds0.prg
+        // (drv.kwpFlash), NOT generic UDS. Sequence: erase (11 01) -> set address
+        // (31 02 <flash3> 06 00 00 00) -> stream TransferData (0x34) -> signature
+        // check (31 09 02). MS45 addresses flash 1:1 with the file (no flashMap).
+        // LOWER CONFIDENCE than MS43: this sequence is decoded, not simulator-proven.
+        const kf = drv.kwpFlash, flash0 = fileToFlash(drv, a);
+        status(`Erase ${hx(flash0)}`); say(`Erasing cal ${hx(a)}-${hx(b)} (MS45 KWP)...`);
+        await kwp([...kf.erase], 20000);                                                   // FLASH_LOESCHEN 11 01
+        await kwp([...kf.writeAddr, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x06, 0x00, 0x00, 0x00]);  // FLASH_SCHREIBEN_ADRESSE 31 02 <addr3> 06 00 00 00
+        for (let off = 0; off < len; off += 0x40) {                                        // stream TransferData 0x34 in 64-byte chunks
+          if (flAbort) throw new Error("aborted");
+          await kwp([...kf.write, ...data.slice(off, Math.min(off + 0x40, len))]);
+          if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`);
+        }
+        await kwp([...kf.signature, 0x02]);                                                // FLASH_SIGNATUR_PRUEFEN 31 09 02
+        say(`Verifying ${hx(a)}-${hx(b)}...`);
+        const back = await flReadMem(flash0, len);
         let ok = true;
-        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(a + i)}`); break; }
-        if (!ok) throw new Error("verify failed at " + hx(a));
+        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
+        if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
         say(`  ${hx(a)}-${hx(b)} verified OK.`);
       }
     }

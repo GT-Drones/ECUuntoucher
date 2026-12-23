@@ -9,7 +9,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 **Where it stands**
 - ✅ **Working:** inspect, compare, edit maps, correct checksums, save a new file.
 - 🟡 **Experimental:** K-line diagnostics, reading a backup over the cable, the bench EEPROM programmer, binary patches.
-- ❌ **Locked:** writing to a DME over the cable. The button stays disabled until the procedure passes a [bench test on a spare MS43](BENCH_TEST_MS43.md).
+- ⚠️ **Enabled, untested:** writing to a DME over the cable is **unlocked** for MS43 (full) and MS45 (calibration) at the owner's request, but has **not been proven on a real ECU** — a bad write can brick it. Use a spare; see the [bench test](BENCH_TEST_MS43.md).
 
 **No file edited or corrected here has been run on a real ECU yet.** The checksums and maps are checked against real reads, not on an engine. Try your first file on a spare DME.
 
@@ -45,7 +45,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 | K-line diagnostics | 🟡 | MS41, MS42, MS43. Ident and battery voltage; other live values and fault memory are untested on a car |
 | Read a backup over the cable | 🟡 | read twice and compared; not yet proven on an ECU |
 | EEPROM programmer | 🟡 | needs a programmer you build yourself |
-| Write to a DME over the cable | ❌ | locked on every ECU |
+| Write to a DME over the cable | ⚠️ | enabled for MS43 (full) + MS45 (cal), **untested on a real ECU** |
 
 ## Supported ECUs
 
@@ -53,9 +53,9 @@ The last column says how the ECU gets flashed with *this toolbox's* files. It is
 
 | ECU | Cars and engines | Maps | Checksums | EWS delete | Flashing |
 |---|---|:--:|:--:|:--:|---|
-| [**MS43**](#ms43-and-ms43x) | M54: E46, E39, X3, X5, Z3 | ✅ | ✅ | 🟡 | OBD, locked |
-| [MS43X001](#ms43-and-ms43x) | community firmware for the MS43 | ✅ | ✅ | ❌ | OBD, locked |
-| [**MS45**](#ms45) | late M54: E46, E60, X3, Z4 | ✅ | ✅ calibration only | ❌ | OBD, calibration only, locked |
+| [**MS43**](#ms43-and-ms43x) | M54: E46, E39, X3, X5, Z3 | ✅ | ✅ | 🟡 | OBD, enabled (untested) |
+| [MS43X001](#ms43-and-ms43x) | community firmware for the MS43 | ✅ | ✅ | ❌ | OBD, enabled (untested) |
+| [**MS45**](#ms45) | late M54: E46, E60, X3, Z4 | ✅ | ✅ calibration only | ❌ | OBD cal, enabled (untested) |
 | [**MS42**](#ms42) | M52TU: E46, E39, E38, Z3 | ✅ | ✅ | 🟡 | bench |
 | [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | ❌ | bench |
 | [MS41](#ms41) | M52: E36, E39, Z3; US E36 M3 (S52) | ✅ | ✅ | 🟡 | bench |
@@ -99,7 +99,7 @@ MSV70, the N52's DME, and the GS-series gearbox units are not covered.
 
 The MS43 test uses the OBD method, over the same K-line, with the DME lying on the bench.
 
-**Cable writing is locked on every ECU for now.** Prepare the file here and write it with other software or on the bench. This is how each one is set up:
+**Cable writing is now enabled for MS43 (full) and MS45 (calibration), at the owner's request — but it is untested on a real ECU, so a bad write can brick it. Every other ECU stays bench/chip.** Prepare the file here and, for the rest, write it with other software or on the bench. This is how each one is set up:
 
 **OBD**
 - **MS43:** program and calibration. First in line, and the one the bench test is for.
@@ -151,7 +151,7 @@ All five are also in [one PDF](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). `docs/ui/m
 
 ![Maps tab](docs/ui/maps_guide.png)
 
-**Flash**, with "Write to ECU" locked:
+**Flash**, with "Write to ECU" enabled for MS43/MS45 (untested — use a spare):
 
 ![Flash tab](docs/ui/flash_guide.png)
 
@@ -235,12 +235,12 @@ Everything here is in [findings/18](findings/18_older_DMEs.md).
 
 ## Flash tab: writer and backup
 
-**The writer is locked.** MS43 and MS45 have a "Write to ECU" button that stays disabled while `procedure.verified` is `false` for that ECU in `index.html`. For MS42, MS41 and M5.2, the tab offers "Prepare image" instead, which checks size, ident, blank regions and checksums and writes nothing.
+**The writer is enabled for MS43 and MS45, but untested on a real ECU.** Their "Write to ECU" button is active (`procedure.verified` is `true` for both in `index.html`) at the owner's request; a bad or interrupted write can brick the ECU, so use a spare and keep the backup. The backup, ident, checksum report, arming checkbox and read-back verify all stay in force. For MS42, MS41 and M5.2, the tab offers "Prepare image" instead, which checks size, ident, blank regions and checksums and writes nothing.
 
 | ECU | Protocol | State |
 |---|---|---|
-| MS43 | DS2 over K-line | Commands and address map are worked out, agree with two public flashers, and pass a test against a simulated ECU. Not tried on a real one. ([findings/19](findings/19_MS43_flash_fieldencoding.md)) |
-| MS45 | KWP2000 | Calibration area confirmed at `0x40000`, and BMW's flash commands decoded. The write sequence in the page is unproven. ([findings/07](findings/07_MS45_region_map.md)) |
+| MS43 | DS2 over K-line | **Enabled (untested).** Commands and address map are worked out, agree with two public flashers, and pass a test against a simulated ECU. Not tried on a real one. ([findings/19](findings/19_MS43_flash_fieldencoding.md)) |
+| MS45 | KWP2000 | **Enabled, calibration only (untested, lower confidence than MS43).** Cal area confirmed at `0x40000` and BMW's flash commands decoded (now wired into the page), but the write sequence is not simulator-checked and the page can't recompute the cal checksum/RSA signature. ([findings/07](findings/07_MS45_region_map.md)) |
 
 The writer stops at file `0x7FFEE` (calibration) and `0x6FFEF` (program), the ranges both reference flashers use. The 16 bytes above each (`0x7FFF0`, `0x6FFF0`) are a block-valid marker the ECU sets itself, not a checksum, so the writer leaves them alone ([findings/19](findings/19_MS43_flash_fieldencoding.md)).
 
@@ -251,7 +251,7 @@ Three things about the MS43 correct what earlier versions of this README said:
 
 No RAM kernel is uploaded: the ECU's own bootloader does the work.
 
-If the writer is ever unlocked, these guards apply:
+The writer is unlocked; these guards stay in force:
 - It never writes protected areas, even in a "full" write. On the MS43 these are the bootloader, the EWS/ISN area and everything else below `0x10000`. On the MS45 it is everything but the calibration.
 - It reads and downloads a full backup before it erases anything.
 - It names the exact address ranges and asks you to confirm.
@@ -442,7 +442,7 @@ This is a last resort for a DME that no longer answers on the K-line, not a norm
 | `dumps/` | sample reads for the Inspect tab: 16 stock MS42 `0110C6` files and four M5.2 reads. A fifth M5.2 file is corrupted, kept for reference and not listed in the page |
 | `ecutool.py`, `ecutool_gui.py` | the Python tool |
 | `patches/ms43_patches.json`, `patches/ms42_patches.json` | EWS-bypass and checksum-bypass patch templates (blank, version-locked) |
-| [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) | the test that must pass before cable writing is unlocked |
+| [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) | the bench test to run on a spare before trusting cable writing (now unlocked but untested) |
 | `findings/` | how everything was worked out, with scripts to repeat the checks |
 | `tools/` | scripts and data that build the map definitions. The page doesn't use them |
 | `firmware/`, `docs/` | EEPROM programmer firmware, wiring, printable parts and screenshots |

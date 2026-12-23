@@ -1,10 +1,11 @@
 # MS43 OBD flash — bench-test procedure
 
-The purpose of this run is to **prove the MS43 flash on a spare DME before the
-writer is ever enabled.** Nothing in the shipped toolbox writes to an ECU: the
-Flash tab's *Write to ECU* button is disabled while `procedure.verified` is
-`false` in the `ms43` driver (`index.html`). This document is the checklist to
-clear that flag only after a successful bench run.
+The purpose of this run is to **prove the MS43 flash on a spare DME.** The
+writer is now **enabled** (`procedure.verified` is `true` in the `ms43` driver
+in `index.html`, at the owner's request) but it has **not been proven on a real
+ECU** — the *Write to ECU* button is live, and a bad or interrupted write can
+brick the DME. This document is the procedure to validate it safely and build
+confidence before trusting it on anything you care about. Run it on a spare.
 
 > **One rule above all:** do this on a **spare** MS43, never your running car's
 > DME, and keep a full, verified backup before any erase. A bad or interrupted
@@ -60,9 +61,9 @@ Still non-destructive. This proves the **read addressing and the file↔flash ma
 
 ## 3. Prove the write on the spare (calibration-only first)
 
-This is the step that is currently gated off. To run it you temporarily enable
-the writer **on a test build**, do a **calibration-only** write of an image you
-can verify, and confirm the read-back.
+The writer is already enabled, so you can run this directly. Do a
+**calibration-only** write first (the lowest-risk path) of an image you can
+verify, and confirm the read-back.
 
 > **Note on the write ranges (resolved).** The writer stops at file `0x7FFEE`
 > for the calibration and `0x6FFEF` for the program, the same ranges both
@@ -77,8 +78,7 @@ can verify, and confirm the read-back.
 1. Build the image: take the backup from step 2, make one tiny, reversible
    calibration change on the **Maps** tab, **Save** (the page re-fixes the MS43
    CRC16), and keep both the original and the edited file.
-2. In a local copy of `index.html`, set `procedure: { verified: true }` in the
-   `ms43` driver. **Do not commit this.** It is a bench-only toggle.
+2. The writer is already enabled, so no code change is needed to run it.
 3. Flash tab → scope **Calibration only** → tick the *I have a full backup,
    stable 12 V, and this is a spare / bench DME* box → **Write to ECU**.
    - The page unlocks (DS2 security access), erases the cal sector `0x70000`,
@@ -108,12 +108,13 @@ Repeat step 3 with scope **Full: program + calibration**. This erases/writes the
 program section (`file 0x10000 → flash 0x90000`, ~384 KB) as well as the cal.
 Boot and EWS are never touched. Verify read-back and that the ECU runs.
 
-## 5. Enabling the writer for real
+## 5. Record that it is bench-proven
 
-Only after **cal and full writes both pass on the bench, with a clean read-back
-and a running ECU**, change `procedure: { verified: true }` in `index.html` and
-commit it — together with a one-line note of the ECU, date and software version
-it was proven on. Until then it ships inert.
+The writer is already enabled, so there is no flag to flip. Once **cal and full
+writes both pass on the bench, with a clean read-back and a running ECU**, record
+it: set `procedure.benchProven` to `true` in the `ms43` driver in `index.html`
+and commit it, together with a one-line note of the ECU, date and software
+version it was proven on, so the page can stop calling itself untested.
 
 If anything fails mid-write: **do not power-cycle.** Keep 12 V on, reconnect, and
 re-flash the same range, or restore the backup with a bench/BDM tool.
