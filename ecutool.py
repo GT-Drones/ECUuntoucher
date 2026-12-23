@@ -109,20 +109,22 @@ def ms41_layout(d):
 # own sum: 0xB51F, or 0xDF85 on the oldest units.
 M17_SIZE, M17_ROM_SUM, M11_ROM_SUM = 0x8000, 0xB51F, 0xDF85
 M17_HW = ("0261200175", "0261200352", "0261200520", "0261200522", "0261200950", "0261200990", "0261203069", "0261203276",
-          "0261203277", "0261203281", "0261203282", "0261203357", "0261203590")
+          "0261203277", "0261203281", "0261203282", "0261203357", "0261203590", "0261203660")
 M13_HW = ("0261200157", "0261200172", "0261200173", "0261200178", "0261200179", "0261200380", "0261200381")
 M11_HW = ("0261200150", "0261200152", "0261200153", "0261200156", "0261200164")
 
 
 def m17_ident(d):
     """Numbers and coding byte of an M1.x EPROM read, or None if this isn't one."""
-    if len(d) != M17_SIZE:
+    if len(d) not in (M17_SIZE, 0x10000):
         return None
-    for at in (0x1F00, 0x1E00):
+    for at in (0x1F00, 0x1E00) if len(d) == M17_SIZE else (0xFF00,):     # 64 KB: only the 0261203660 is known
         hw, sw, bmw = (ascii_at(d, at + a, n)[::-1] for a, n in ((2, 10), (12, 10), (22, 7)))
         if re.fullmatch(r"0261\d{6}", hw) and re.fullmatch(r"1267\d{6}", sw):
             break
     else:
+        return None
+    if at == 0xFF00 and sum(d[:0x2000]) & 0xFFFF != M17_ROM_SUM:       # a 32 KB read stored twice or padded, not a full image
         return None
     coding = None               # 6-byte records, each byte stored three times; the last one written counts
     for a in range(at + 0x48, at + 0x90, 6):
@@ -527,10 +529,16 @@ def cs_ms41_blocks(d):
 # Bosch M1.x: one 16-bit byte sum over the ECU's code space 0x0000-0x9EFF (V12: 0x9DFF), stored
 # big-endian straight after it, at EPROM 0x1F00 (V12: 0x1E00). CPU 0x0000-0x1FFF is ROM inside the
 # processor, not in an EPROM read; its bytes add up to 0xB51F, or 0xDF85 on the M1.1 and M1.2 units.
-# CPU 0x8000 is EPROM 0x0000. See findings/14 and 18. A part number that isn't listed only counts if
+# CPU 0x8000 is EPROM 0x0000. The 0261203660 has a 64 KB EPROM image at CPU 0x0000 that includes a copy
+# of that ROM; its sum covers 0x0000-0xFEFF and stands at 0xFF00. See findings/14 and 18. A part number that isn't listed only counts if
 # its sum already fits.
 def cs_m17_blocks(d):
     m = m17_ident(d)
+    if m["at"] == 0xFF00:
+        b = {"name": "EPROM", "at": 0xFF00, "m52": True, "be": True, "sum": True, "cal": True, "init": 0, "ranges": [(0x0000, 0xFEFF)],
+             "note": "one byte sum over the whole EPROM"}
+        b["layout_ok"] = m["type"] == "M1.7" or cs_compute(d, b) == cs_stored(d, b)
+        return [b]
     b = {"name": "EPROM", "at": m["at"], "m52": True, "be": True, "sum": True, "cal": True, "init": M17_ROM_SUM,
          "ranges": [(0x0000, m["at"] - 1), (0x2000, 0x7FFF)], "note": "one byte sum over program and maps"}
     if m["hw"] in M11_HW or m["type"] == "M1.x" and cs_compute(d, b) != cs_stored(d, b):

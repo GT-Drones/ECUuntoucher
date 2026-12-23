@@ -857,20 +857,22 @@ function csMs41Blocks(d) {
 // One 16-bit byte sum over the ECU's whole code space, stored big-endian at 0x1F00 of the 32 KB
 // EPROM (0x1E00 on the V12 units), with a label right behind it. CPU 0x0000-0x1FFF is ROM inside
 // the processor, which is not in an EPROM read; its bytes add up to 0xB51F, or 0xDF85 on the M1.1
-// and M1.2 units. CPU 0x8000 is EPROM 0x0000. See findings/14 and 18. A part number that isn't
+// and M1.2 units. CPU 0x8000 is EPROM 0x0000. The 0261203660 has a 64 KB image at CPU 0x0000 that
+// includes a copy of that ROM; its sum covers 0x0000-0xFEFF and stands at 0xFF00. See findings/14 and 18. A part number that isn't
 // listed here only counts if its sum already fits.
 const M17_SIZE = 0x8000, M17_ROM_SUM = 0xB51F, M11_ROM_SUM = 0xDF85;
-const M17_HW = ["0261200175", "0261200352", "0261200520", "0261200522", "0261200950", "0261200990", "0261203069", "0261203276", "0261203277", "0261203281", "0261203282", "0261203357", "0261203590"];
+const M17_HW = ["0261200175", "0261200352", "0261200520", "0261200522", "0261200950", "0261200990", "0261203069", "0261203276", "0261203277", "0261203281", "0261203282", "0261203357", "0261203590", "0261203660"];
 const M13_HW = ["0261200157", "0261200172", "0261200173", "0261200178", "0261200179", "0261200380", "0261200381"];
 const M11_HW = ["0261200150", "0261200152", "0261200153", "0261200156", "0261200164"];
 const backwards = t => [...t].reverse().join("");
 // The label holds the Bosch hardware, Bosch software and BMW numbers, each written backwards.
 function m17Ident(d) {
-  if (d.length !== M17_SIZE) return null;
-  for (const at of [0x1F00, 0x1E00]) {
+  if (d.length !== M17_SIZE && d.length !== 0x10000) return null;
+  for (const at of d.length === M17_SIZE ? [0x1F00, 0x1E00] : [0xFF00]) {   // 64 KB: only the 0261203660 is known
     const back = (a, n) => backwards(asciiAt(d, at + a, n));
     const hw = back(2, 10), sw = back(12, 10), bmw = back(22, 7);
     if (!/^0261\d{6}$/.test(hw) || !/^1267\d{6}$/.test(sw)) continue;
+    if (at === 0xFF00 && (d.subarray(0, 0x2000).reduce((a, x) => a + x, 0) & 0xFFFF) !== M17_ROM_SUM) continue;   // a 32 KB read stored twice or padded
     // Coding records of 6 bytes, each byte stored three times; the last one written counts.
     let coding = null;
     for (let a = at + 0x48; a < at + 0x90 && !d.subarray(a, a + 6).every(x => x === 0xFF); a += 6) coding = d[a] & d[a + 1] | d[a] & d[a + 2] | d[a + 1] & d[a + 2];
@@ -881,6 +883,11 @@ function m17Ident(d) {
 }
 function csM17Blocks(d) {
   const m = m17Ident(d);
+  if (m.at === 0xFF00) {
+    const b = { name: "EPROM", at: 0xFF00, m52: true, be: true, sum: true, cal: true, init: 0, layoutOk: true, ranges: [[0x0000, 0xFEFF]], note: "one byte sum over the whole EPROM" };
+    b.layoutOk = m.type === "M1.7" || csCompute(d, b) === csStored(d, b);
+    return [b];
+  }
   const b = { name: "EPROM", at: m.at, m52: true, be: true, sum: true, cal: true, init: M17_ROM_SUM, layoutOk: true,
     ranges: [[0x0000, m.at - 1], [0x2000, 0x7FFF]], note: "one byte sum over program and maps" };
   if (M11_HW.includes(m.hw) || (m.type === "M1.x" && csCompute(d, b) !== csStored(d, b))) b.init = M11_ROM_SUM;
@@ -1295,7 +1302,7 @@ function reportVersion(v, d) {
     else say("'Verify checksums' and the two fix buttons work on this file.");
     say(e ? `Software ${m.sw}: press "Find best match" in the map viewer to select its definition (${e.name}).`
           : `Software ${m.sw}: no built-in definition made from a read of this version. Map addresses differ between versions.`);
-    if (e && /^M1\.7_/.test(e.name) && m.at === 0x1F00 && m.coding !== null) say(`Coding byte 0x${m.coding.toString(16).toUpperCase().padStart(2, "0")}: ` + (m.coding & 0x10 || (m.coding & 0x0C) === 4 ? "this file does not use the map sets marked (default); the ECU picks other sets." : "the ECU uses the map sets marked (default)."));
+    if (e && /^M1\.7_/.test(e.name) && m.at !== 0x1E00 && m.coding !== null) say(`Coding byte 0x${m.coding.toString(16).toUpperCase().padStart(2, "0")}: ` + ((m.at === 0xFF00 ? m.coding & 0x62 : m.coding & 0x10 || (m.coding & 0x0C) === 4) ? "this file does not use the map sets marked (default); the ECU picks other sets." : "the ECU uses the map sets marked (default)."));
     return;
   }
   if (v.family === "M3.x") {
@@ -1511,8 +1518,8 @@ function preWriteCheck(orig, out) {
     const [x] = csStatus(out);
     if (!x.layoutOk) warn.push("this part number has not been checked and its checksum does not fit the M1.x rule, so the checksum was not checked");
     else if (!x.ok) stop.push(`the checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)}); the ECU may store a fault or refuse to run. Use "Fix all checksums"`);
-    if (changedRanges(orig, out).some(([a, b]) => a <= 0x1FFF && b >= v.m17.at + 2)) warn.push(`the label, coding and factory adjustment area (${hx(v.m17.at + 2)}-0x1FFF) was changed; it belongs to one DME and the checksum does not cover it`);
-    warn.push("the file only suits a DME with the same Bosch number; the chip is a 32 KB EPROM, so it has to be written with a chip programmer");
+    if (changedRanges(orig, out).some(([a, b]) => a <= (v.m17.at | 0x1FF) && b >= v.m17.at + 2)) warn.push(`the label, coding and factory adjustment area (${hx(v.m17.at + 2)}-${hx(v.m17.at | 0x1FF)}) was changed; it belongs to one DME and the checksum does not cover it`);
+    warn.push(`the file only suits a DME with the same Bosch number; the chip is a ${out.length / 1024} KB EPROM, so it has to be written with a chip programmer`);
     warn.push("the checksum rule matches real reads, but a file corrected here has not yet been run on an ECU");
   } else if (v.family === "M3.x" || v.family === "MS40") {
     for (const x of csStatus(out)) {

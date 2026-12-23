@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the M1.7 checksum rule and the built-in M1.7 map definitions on reads you supply (32 KB).
+"""Check the M1.7 checksum rule and the built-in M1.7 map definitions on reads you supply (32 KB, or 64 KB for 0261203660).
 
     python verify_m17.py FILE.bin [FILE.bin ...]
 
@@ -41,7 +41,7 @@ for name in sys.argv[1:]:
     d, short = Path(name).read_bytes(), Path(name).name
     m = e.m17_ident(d)
     if not m:
-        print(f"SKIP {short}: not a 32 KB M1.x read")
+        print(f"SKIP {short}: not an M1.x read")
         continue
     blk, stored, calc, ok = e.cs_status(d)[0]
     if not blk["layout_ok"]:
@@ -49,11 +49,11 @@ for name in sys.argv[1:]:
         continue
     line = f"{m['type']} {m['hw']} {m['sw']}: stored 0x{stored:04X}, calculated 0x{calc:04X}"
     if ok:
-        for at in (0x0000, 0x1EFF, 0x2000, 0x5000, 0x7FFF):
+        for at in (0x0000, 0x1EFF, 0x2000, 0x5000, 0x7FFF) if len(d) == 0x8000 else (0x2000, 0x5000, 0xFEFF):
             x = bytearray(d)
             x[at] ^= 1
             ok &= not e.cs_status(bytes(x))[0][3]
-        for at in (0x1F02, 0x1FFF):                # the label and coding are not covered
+        for at in (blk["at"] + 2, len(d) - 1 if len(d) > 0x8000 else 0x1FFF):                # the label and coding are not covered
             x = bytearray(d)
             x[at] ^= 1
             ok &= e.cs_compute(bytes(x), blk) == calc

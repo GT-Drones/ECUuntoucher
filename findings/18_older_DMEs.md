@@ -156,7 +156,6 @@ Older definitions disagree on which gearbox or air conditioning state each idle 
 |---|---|
 | S38 `0261200350` (E34 M5 3.6) | needs `0x2BA9`, but only one read was found, so nothing confirms that value. A second read with other software would settle it |
 | Early 4, 8 and 16 KB chips (`027`, `059`, `061`, `073`, `081`, 745i, S14) | no label and no checksum found in them. The older definitions still load, untested |
-| `0261203660` (E36 316i) | another layout |
 | MS40 maps | no public definition to take names from |
 | `0261203484` software 1267357980 | the only read has an erased calibration |
 

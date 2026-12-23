@@ -13,6 +13,7 @@ import difflib
 import gzip
 import json
 import os
+import re
 import sys
 import zlib
 from xml.sax.saxutils import escape
@@ -255,7 +256,6 @@ class Read:
 
 def rev_limits(d):
     """M1.3 and V12: addresses of the rev limit bytes, one per parameter block, as in build_m17_xdf.py."""
-    import re
     be = lambda a: d[a] << 8 | d[a + 1]
     cmp = list(re.finditer(rb"\x74(.)\x93\xb5\x3e.\x74(.)\x93\xb5\x3d", d, re.S))
     if not cmp:
@@ -270,10 +270,22 @@ def ign_scale(kind, sw):
     return DEG45 if kind == "M3.3.1" or sw in ("1267357689", "1267358582", "1267357934") else DEG22
 
 
+# The other M1.7 names were read from the M1.7 program, and the M1.3 program has not been checked for them.
+M17_KEEP = re.compile(r"(Fuel|Ignition) - (Part Load|Idle|Full Load)( - |$)|Ignition - (Coil Dwell|Hot Engine Retard)( - |$)|"
+                      r"Fuel - (Injector Dead Time|Intake Air Temperature Correction|Engine Temperature Enrichment)( - |$)|Idle Speed Target|" + CURVE[0])
+
+M17_NUMBERED = {"Idle Speed Target - Automatic in Drive": "Idle Speed Target 2",
+                "Idle Speed Target - Automatic in Drive, A/C On": "Idle Speed Target 3",
+                "Idle Speed Target - Manual or Neutral": "Idle Speed Target 4"}
+
+
 def m17_names(d, maps):
     """The names build_m17_xdf.py gives a read, by place in the list of maps. Which set is the default was only worked out there."""
     out = {}
     for at, (title, cat, scale, desc, _) in M17Read(d).names.items():
+        if not M17_KEEP.match(title):
+            continue
+        title = M17_NUMBERED.get(title, title)
         scale = "temp" if title == CURVE[0] else IGN if "BTDC" in scale[0] else scale
         out[maps.index(at)] = title.replace(" (default)", ""), cat, scale, desc.replace(MAIN, SETS.strip()).split(" Name from")[0]
     return out

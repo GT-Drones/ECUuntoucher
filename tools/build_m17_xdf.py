@@ -1,11 +1,11 @@
-"""Build the Bosch Motronic M1.7 map definitions in xdf/ from 32 KB EPROM reads.
+"""Build the Bosch Motronic M1.7 map definitions in xdf/ from EPROM reads (32 KB; 64 KB for 0261203660).
 
     python tools/build_m17_xdf.py READ.bin [READ.bin ...]
 
 One definition is written per software number, and xdf/index.json is updated. The reads are not
 in this repository; findings/14_M17.md lists the ones used. Map addresses, sizes and axes all
 come from the ECU's own map directory and the program code that uses it. The script stops if a map
-does not fill its slot. Names: see that same file.
+does not fill its slot. Names: m17_slots.py and that same file.
 """
 import gzip
 import json
@@ -18,23 +18,17 @@ from xml.sax.saxutils import escape
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 import ecutool  # noqa: E402
+from m17_slots import FUEL, FUELC, MAIN, RAW, name_maps  # noqa: E402,F401  (build_motronic_xdf.py takes MAIN from here)
 
-SIZE = 0x8000
+OTHER = "Unidentified maps"
 CARS = {"0261200175": "E30 318is M42", "0261200520": "E36 318i M40", "0261200522": "E36 316i M40",
         "0261200950": "E36 4-cyl", "0261200990": "E36 318i M42", "0261203276": "E36 316i M43", "0261203277": "E36 318i M43",
-        "0261203281": "E36 4-cyl", "0261203282": "E36 318i M42", "0261203357": "E36 4-cyl", "0261203590": "E36 318is"}
+        "0261203281": "E36 4-cyl", "0261203282": "E36 318i M42", "0261203357": "E36 4-cyl", "0261203590": "E36 318is", "0261203660": "E36 316i"}
 
 # axis source byte (the ECU's RAM address of the input) -> name, unit, equation, decimals
 AXES = {0x3B: ("Engine speed", "rpm", "x*40", 0), 0x40: ("Load", "raw", "x", 0),
         0x38: ("Coolant temperature", "°C", "x*0.633-31.6", 0), 0x37: ("Intake air temperature", "°C", "x*0.633-31.6", 0),
         0x36: ("Battery voltage", "V", "x*0.0667+0.67", 1), 0x3A: ("Analogue input 5", "raw", "x", 0)}
-SENSOR = ("Sensor reading", "raw", "x", 0)
-
-RAW, FUEL = ("raw", "x", 0), ("factor", "x*0.0078125", 3)
-IDLE, TEMP = ("rpm", "x*10", 0), ("°C", "x*0.633-31.6", 1)
-FUELC, IGNC, IDLEC, OTHER = "Fuel", "Ignition Timing", "Idle Speed Target", "Unidentified maps"
-MAIN = ("The ECU holds several sets and picks one by its coding byte. The set marked default is used unless bit 4 is set, "
-        "or bit 2 is set with bit 3 clear; coding 0x80 and 0xC0 use it. High load and low load are two halves of one map: they share a load point.")
 
 
 def header(d, at):
@@ -55,7 +49,7 @@ class Read:
     """The map directory of one EPROM read, and how its program groups the maps."""
 
     def __init__(self, d):
-        self.d = d
+        self.d, self.full = d, len(d) == 0x10000   # 0261203660 has a 64 KB EPROM that covers the whole code space
         # MOV 73h/74h,#base then MOV 75h/76h,#selector list, in program order
         self.groups = []
         for m in re.finditer(rb"\x75\x73(.)\x75\x74(.)|\x75\x75(.)\x75\x76(.)", d[0x2000:], re.S):
@@ -68,7 +62,7 @@ class Read:
                     self.groups[-1][1].append(s)
         self.base = self.groups[0][0]
         self.maps = []
-        while 0x4000 <= self.word(self.base + 2 * len(self.maps)) < 0x6000:
+        while 0x4000 <= self.word(self.base + 2 * len(self.maps)) < (0x7000 if self.full else 0x6000):
             self.maps.append(self.word(self.base + 2 * len(self.maps)))
         self.starts = sorted(set(self.maps))
         assert len(self.maps) >= 140 and self.base + 2 * len(self.maps) <= self.starts[0], "map directory not found"
@@ -76,7 +70,7 @@ class Read:
         self.modern = len(self.groups) == 16      # the E30 program keeps idle and full load maps with the main ones
         assert self.modern or len(self.groups) == 15, "unknown program layout"
         self.names = {}                           # directory address -> (title, category, scale, description, first axis)
-        self.name_maps()
+        name_maps(self)
 
     def word(self, a):
         return self.d[a] << 8 | self.d[a + 1]
@@ -128,85 +122,54 @@ class Read:
         assert out
         return out
 
+    def short_lists(self, group, base, n):
+        """The selector lists of a group that hold n maps each, as main_sets but for the 0261203660."""
+        lists = [s for s in self.groups[group][1] if next((x for x in self.all_sel if x > s), s) - s == n]
+        assert lists
+        return [[self.entry(base, x) for x in self.d[s:s + n]] for s in lists]
+
     def name(self, at, *info):
         assert at not in self.names, (hex(at), info[0], self.names.get(at))
         self.names[at] = info
 
-    def slot(self, group, sig, title, *info, nth=0):
-        """Name the maps in the nth slot of a group whose axes match `sig`; one title per distinct map."""
-        hits = [row for row in self.lookup(group) if row[0] and re.fullmatch(sig, self.sig(row[0]))]
-        if len(hits) <= nth:
-            return
-        maps = list(dict.fromkeys(m for m in hits[nth] if m and m not in self.names))
-        assert all(re.fullmatch(sig, self.sig(m)) for m in maps), title
-        for i, m in enumerate(maps):
-            self.name(m, title + (f" - Variant {i + 1}" if len(maps) > 1 else ""), *info)
+    def name_group(self, group, entries):
+        """Name the maps of a group by slot: one (axes, title, category, scale, description, first axis) or None per slot.
 
-    def name_maps(self):
-        ign, fuel = 2, 4
-        full = 7 if self.modern else None         # group with the idle and full load maps
-        idle = 10 if self.modern else 9
-        # Slots 16 (or 20) of the ignition corrections hold one value everywhere: "no correction", which is 0 degrees.
-        neutral = {self.d[self.shape(m)[2]] for row in self.lookup(ign)[-1:] for m in row}
-        assert neutral in ({30}, {60}), neutral
-        self.offset = neutral.pop() * 0.75
-        deg = ("° BTDC", f"x*0.75-{self.offset:g}", 2)
-        for group, label, cat, scale, what in (
-                (fuel, "Fuel - Part Load", FUELC, FUEL, "Fuel factor on the measured load; 1.000 is no change and higher is richer. "),
-                (ign, "Ignition - Part Load", IGNC, deg, "Ignition angle; a higher number is earlier. ")):
-            pairs = self.main_sets(group, self.groups[full if self.modern else group][0])
-            uniq = list(dict.fromkeys(pairs))
-            for i, pair in enumerate(uniq):
-                blank = all(not any(self.values(m)) for m in pair)
-                for m, half in zip(pair, ("High Load", "Low Load")):
-                    self.name(m, f"{label} - {half} - Set {i + 1}" + (" (default)" if pair == pairs[-1] else ""), cat, scale,
-                              what + MAIN + (" This set is empty (all zero) in this software." if blank else ""), None)
-        early = " Name from the 1267356378 definition; matched to this map by its place in the program's list and its axes."
-        if self.modern:
-            self.slot(full, "rpm8 load3", "Ignition - Idle", IGNC, deg, "Ignition angle at idle." + early, None)
-            self.slot(full, "rpm16", "Ignition - Full Load", IGNC, deg, "Ignition angle at full load." + early, None)
-            self.slot(full, "rpm4 load3", "Fuel - Idle", FUELC, FUEL, "Fuel factor at idle." + early, None)
-            self.slot(full, "rpm16", "Fuel - Full Load", FUELC, FUEL, "Fuel factor at full load." + early, None, nth=1)
-        else:
-            self.slot(ign, "rpm8 load3", "Ignition - Idle", IGNC, deg, "Ignition angle at idle." + early, None)
-            self.slot(ign, "rpm16", "Ignition - Full Load", IGNC, deg, "Ignition angle at full load." + early, None)
-            self.slot(fuel, "rpm4 load3", "Fuel - Idle", FUELC, FUEL, "Fuel factor at idle." + early, None)
-            self.slot(fuel, "rpm16", "Fuel - Full Load", FUELC, FUEL, "Fuel factor at full load." + early, None)
-            self.slot(fuel, "rpm3 load3", "Fuel - Acceleration Enrichment", FUELC, RAW, "Extra fuel when the throttle opens." + early, None)
-            self.slot(ign, "ect3 iat4", "Ignition - Hot Engine Retard", IGNC, ("° retard", "x*0.75", 2),
-                      "Later ignition for a hot engine and hot intake air.", None)
-        self.slot(ign, "rpm12 bat7", "Ignition - Coil Dwell", IGNC, RAW, "Coil charging by engine speed and battery voltage." + early, None)
-        self.slot(fuel, "bat4", "Fuel - Injector Dead Time", FUELC, RAW, "Injector opening delay by battery voltage." + early, None)
-        self.slot(fuel, "rpm(8|10) iat5", "Fuel - Intake Air Temperature Correction", FUELC, FUEL,
-                  "Fuel factor for air density; 1.000 is no change.", None)
-        rows = self.lookup(fuel)
-        after = next(i for i, r in enumerate(rows) if r[0] and re.fullmatch("rpm(8|10) iat5", self.sig(r[0]))) + 1
-        after += rows[after][0] and self.sig(rows[after][0]).startswith("A3")
-        ect = [self.sig(r[0]) if r[0] else "" for r in rows]
-        self.slot(fuel, "ect6", "Fuel - Engine Temperature Enrichment", FUELC, RAW, "Extra fuel while the engine is cold." + early, None,
-                  nth=sum(s == "ect6" for s in ect[:after]))
-        for i in range(1, 5):
-            row = self.lookup(idle)[i]
-            assert all(re.fullmatch("ect[46]", self.sig(m)) for m in row)
-            for m in dict.fromkeys(row):
-                self.name(m, f"Idle Speed Target {i}", IDLEC, IDLE,
-                          "Target idle speed by coolant temperature. The ECU has four of these, for gearbox position and air conditioning. "
-                          "Which is which is not confirmed.", None)
-        for m in dict.fromkeys(self.lookup(0)[0]):
-            self.name(m, "Temperature Sensor Curve", "Sensors", TEMP, "Turns the coolant and intake air sensor readings into temperature.", SENSOR)
+        The axes must be the ones the program version is known to have, or the script stops. Slots may share a
+        title; maps with the same title are numbered.
+        """
+        rows, found = self.lookup(group), {}
+        assert len(rows) >= len(entries), (group, len(rows), len(entries))
+        for row, entry in zip(rows, entries):
+            if not entry:
+                continue
+            for m in row:
+                if m and m not in self.names and self.shape(m):
+                    assert re.fullmatch(entry[0], self.sig(m)), (group, entry[1], hex(m), self.sig(m))
+                    found.setdefault(entry[1], (entry[2:], []))[1].append(m)
+        for title, (info, maps) in found.items():
+            maps = list(dict.fromkeys(maps))
+            for i, m in enumerate(maps):
+                self.name(m, title + (f" - Variant {i + 1}" if len(maps) > 1 else ""), *info)
 
     def values(self, at):
         rows, cols, val = self.shape(at)
         return self.d[val:val + len(cols[2]) * (len(rows[2]) if rows else 1)]
 
     def rev_limits(self):
-        """Addresses of the rev limit byte in both parameter blocks."""
+        """Addresses of the rev limit byte in both parameter blocks; on the 0261203660 also those used with a fault."""
+        if self.full:
+            m = re.search(rb"\x74(.)\x93\xb5\x3e.\x30..\x74(.)\x93\xb5\x3d.\x80.\x74(.)\x93\xb5\x3d", self.d, re.S)
+            ptr = [self.word(x.start() + 0x8C01) for x in re.finditer(rb"\x90[\x41-\x46].\x22", self.d[0x8C00:0x9000], re.S)]
+            hits = sorted({p for p in ptr if self.d[p] == 2 and self.d[p + m[1][0]] == 3})
+            assert len(hits) == 2, hits
+            return [p + m[3][0] for p in hits], [p + m[2][0] for p in hits]
         cmp = list(re.finditer(rb"\x74(.)\x93\xb5\x3e.\x74(.)\x93\xb5\x3d", self.d, re.S))[-1]
         exp, mant = cmp[1][0], cmp[2][0]
         ptr = sorted({self.word(m.start() + 0x7001) for m in re.finditer(rb"\x90[\x41-\x46]", self.d[0x7000:0x7FFD])})
         hits = [p + mant for p in ptr if self.d[p + exp] == 3 and 0x80 <= self.d[p + mant] <= 0xB0]
         assert len(hits) == 2 and self.d[hits[0]] == self.d[hits[1]], hits
-        return hits
+        return hits, []
 
     def air_meter(self):
         """Address of the air flow meter curve: 8 factors, 8 exponents, 32 fine factors."""
@@ -254,11 +217,13 @@ def build(d, hw, sw):
         items.append(begin("XDFTABLE", title, desc, cat) + x + y + '<XDFAXIS id="z">' + embedded(at, 8, rows, cols, signed)
                      + f'<units>{escape(unit)}</units><decimalpl>{dp}</decimalpl><MATH equation="{eq}"/></XDFAXIS></XDFTABLE>')
 
-    for i, at in enumerate(r.rev_limits()):
-        items.append(begin("XDFCONSTANT", f"Rev Limit {i + 1}", "Fuel is cut above this engine speed. The ECU keeps two copies in two parameter "
-                           "blocks and its coding picks one, so change both. The rpm scale was measured on software 1267356346 in simulation "
-                           "and is approximate.", "Limiters")
-                     + f'<units>rpm</units>{embedded(at)}<decimalpl>0</decimalpl><MATH equation="933120/x"/></XDFCONSTANT>')
+    normal, fault = r.rev_limits()
+    for ats, label, note in ((normal, "Rev Limit", ""), (fault, "Rev Limit With a Fault", " This one applies while the ECU has set a certain fault flag.")):
+        for i, at in enumerate(ats):
+            items.append(begin("XDFCONSTANT", f"{label} {i + 1}", "Fuel is cut above this engine speed. The ECU keeps two copies in two parameter "
+                               "blocks and its coding picks one, so change both. The rpm scale was measured on software 1267356346 in simulation "
+                               "and is approximate." + note, "Limiters")
+                         + f'<units>rpm</units>{embedded(at)}<decimalpl>0</decimalpl><MATH equation="933120/x"/></XDFCONSTANT>')
     at, sect = r.air_meter(), labels("x", "Sensor reading from", [i * 32 for i in range(8)])
     note = " Air flow = factor x fine factor x 2^exponent. The top 3 bits of the sensor reading pick the section, the lower 5 the fine factor."
     table("Air Flow Meter - Factors", "Air flow meter curve, one factor per section." + note, "Sensors", at, 1, 8, RAW, sect)
@@ -266,6 +231,16 @@ def build(d, hw, sw):
     table("Air Flow Meter - Fine Factors", "Air flow meter curve inside a section." + note, "Sensors", at + 16, 1, 32, RAW,
           labels("x", "Sensor reading, added to the section start", range(32)))
 
+    if r.full:
+        # MOV A,#AFh; SUBB A,3Bh; limit 9Dh; MOVC A,@A+DPTR: one factor per 40 rpm, fastest first. The coding picks one of two.
+        m = re.search(rb"\x90(..)\x22\x90(..)\x22", d[0x8FA0:0x8FC0], re.S)
+        assert m and b"\x74\xAF\xC3\x95\x3B" in d and b"\xB4\x9D\x00\x40\x02\x74\x9D\x93" in d
+        for i, g in enumerate((2, 1)):
+            table(f"Fuel - Full Load - Set {i + 1}" + (" (default)" if i == 0 else ""), "Fuel factor at full load, one value per 40 rpm with the highest "
+                  "speed first. The coding byte picks the set.", FUELC, m[g][0] << 8 | m[g][1], 1, 0x9E, FUEL,
+                  labels("x", "Engine speed, rpm", [(0xAF - n) * 40 for n in range(0x9E)]))
+
+    extra = len(items)
     named, skipped = 0, []
     order = sorted(r.starts, key=lambda a: (a not in r.names, r.maps.index(a)))
     for at in order:
@@ -289,17 +264,17 @@ def build(d, hw, sw):
             "cannot express: the page reads them live from BOSCHAXIS, and the labels hold the breakpoints of the read used for other "
             "editors.</description><author>this project</author><BASEOFFSET offset=\"0\" subtract=\"0\"/>"
             '<DEFAULTS datasizeinbits="8" sigdigits="2" outputtype="1" signed="0" lsbfirst="0" float="0"/>'
-            f'<REGION type="0xFFFFFFFF" startaddress="0x0" size="0x{SIZE:X}" regionflags="0x0" name="EPROM" desc="32 KB EPROM"/>'
+            f'<REGION type="0xFFFFFFFF" startaddress="0x0" size="0x{len(d):X}" regionflags="0x0" name="EPROM" desc="{len(d) // 1024} KB EPROM"/>'
             + "".join(f'<CATEGORY index="{i - 1}" name="{escape(n)}"/>' for n, i in cats.items()) + "</XDFHEADER>")
     text = f'<?xml version="1.0" encoding="utf-8"?>\n<XDFFORMAT version="1.50">{head}{"".join(items)}</XDFFORMAT>'
     name = f"M1.7_{hw}_{sw}"
     with open(os.path.join(ROOT, "xdf", name + ".xdf.gz"), "wb") as f:
         f.write(gzip.compress(text.encode("utf-8"), 9, mtime=0))
-    print(f"{name}: {len(items)} items, {named} maps named, {len(items) - named - 5} unidentified, ignition offset -{r.offset:g}"
+    print(f"{name}: {len(items)} items, {named} maps named, {len(items) - named - extra} unidentified, ignition offset -{r.offset:g}"
           + (f", {len(skipped)} left out: " + ", ".join(hex(a) for a in skipped) if skipped else ""))
-    return {"file": name + ".xdf.gz", "name": name, "binSize": SIZE, "mask": f"{CARS[hw]} (M1.7, {hw})",
-            "app": f"Bosch M1.7 {hw}, software {sw}. {named + 5} named items including the fuel and ignition maps, plus "
-                   f"{len(items) - named - 5} unidentified maps shown as raw values",
+    return {"file": name + ".xdf.gz", "name": name, "binSize": len(d), "mask": f"{CARS[hw]} (M1.7, {hw})",
+            "app": f"Bosch M1.7 {hw}, software {sw}. {named + extra} named items including the fuel and ignition maps, plus "
+                   f"{len(items) - named - extra} unidentified maps shown as raw values",
             "version": sw, "m17": sw, "checked": True}
 
 
