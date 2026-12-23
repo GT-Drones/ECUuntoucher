@@ -223,7 +223,7 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> &mdash; and MS43's DS2 flash procedure is now decoded from the <code>11MDS43.prg</code> programming SGBD (erase <code>0x06</code>, write <code>0x07</code>, read <code>0x0A</code>). The telegram field-encoding and checksum are still <b>unverified until bench-tested</b> on a spare DME, so <code>procedure.verified</code> stays false and the writer stays inert. (<code>00FLASH.PRG</code> is the KWP2000 flasher for the later auth-bearing ECUs; it does not apply to the DS2 M54.) MS43 needs <b>no</b> seed/key &mdash; its <code>SEED_KEY</code> job is an engine-adaptation query, not security access (confirmed by SGBD decode); and none of MS41/MS42/MS43/S54/M5.2 uses a real seed/key &mdash; even S54's <code>SEED_KEY</code> computes on the PC clock, not an ECU challenge (all proven by full SGBD decode). <b>DS2 / Bosch families never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note">The only part of the page that writes to a DME, and only for an <b>OBD</b> family (MS43). It stays <b>inert</b> until the MS43 flash <i>procedure</i> is verified (<code>procedure.verified</code> in the <code>ms43</code> driver). This generation uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at address <code>0x12</code>. The flash <i>field-encoding</i> is now <b>resolved</b> (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map corrected (the program section is at file <code>0x10000</code> but flash <code>0x90000</code>) &mdash; cross-checked against two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and proved to round-trip against a simulated ECU (<code>findings/19</code>). It is still <b>unproven on real silicon</b>, so <code>procedure.verified</code> stays false and the writer stays inert until a spare-DME bench test (<code>BENCH_TEST_MS43.md</code>). <b>Correction:</b> flashing MS43 <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key) &mdash; the earlier "no seed/key" held for <i>reading</i> only; erase returns <code>0xA2</code> without it. The algorithm is weak and public, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) never write over the cable here</b>: the page prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
@@ -2222,64 +2222,88 @@ $("mapSave").onclick = async () => {
 //
 //  WHY A REGISTRY, NOT THREE DRIVERS
 //  ---------------------------------
-//  MS43 flashes over an authenticated KWP2000 OBD session. MS42/MS41 (DS2)
-//  and Bosch M5.2 (M44) do NOT: they are written in boot-mode / on the bench.
-//  So each family declares a `transport`, and the orchestrator dispatches:
-//     "kwp-obd"  -> the real cable-flash path (MS43 only)
+//  MS43 flashes over DS2 (address 0x12). MS42/MS41 (also DS2 diag) and Bosch
+//  M5.2 (M44) are NOT cable-flashed here: they are written in boot-mode / on
+//  the bench. Each family declares a `transport`, and the orchestrator
+//  dispatches:
+//     "ds2-obd"  -> the DS2 cable-flash path (MS43)
+//     "kwp-obd"  -> the KWP2000 cable-flash path (MS45, cal-only)
 //     "bench"    -> the page only prepares + checksum-checks the image;
 //                   writing is done with a BDM / boot-pin / chip tool.
 //
 //  THE BRICKING-CRITICAL PIECE (OBD drivers) IS NOT A KERNEL
 //  --------------------------------------------------------
 //  This generation uploads NO RAM kernel (that is a Tricore/BSL thing).
-//  MS41/MS42/MS43 are DS2, no auth; the ECU's resident bootloader does the
-//  erase/program. So the bricking-critical piece is the FLASH PROCEDURE:
-//  the exact DS2 erase/write telegrams and addressing. These are now decoded
-//  from the 11MDS43.prg programming SGBD (erase 0x06, write 0x07, read 0x0A;
-//  see findings/08). The telegram field-encoding and checksum below remain
-//  unverified until proven on a spare/bench DME, so procedure.verified stays
-//  false and the writer stays inert. (00FLASH.PRG is the KWP2000 flasher for
-//  the later auth-bearing ECUs; it does not apply to the DS2 M54.)
-//  No ECU in this lineup uses a cryptographic challenge-response: every
-//  SEED_KEY/LOGIN job is engine adaptation, a fixed command or transport
-//  (full SGBD decode). S54's SEED_KEY has mult/xor arithmetic, but it runs
-//  on the PC clock (time S5), not an ECU seed, so it too is a random-init,
-//  not a key. security is null for all of them.
+//  MS41/MS42/MS43 are DS2; the ECU's resident bootloader does the erase/
+//  program. So the bricking-critical piece is the FLASH PROCEDURE: the exact
+//  DS2 telegrams, addressing and security unlock. For MS43 these are now
+//  RESOLVED (findings/19) from two independent public flashers (nfsx/ms42-wiki
+//  and a decompile of the MS4x Flasher) and proved to round-trip against a
+//  simulated ECU, but they are NOT bench-proven on real silicon, so
+//  procedure.verified stays false and the writer stays inert.
+//  CORRECTION: flashing MS43 DOES require a security-access unlock (seed
+//  90 "BMW" nonce -> key; erase returns 0xA2 without it). The earlier
+//  "no seed/key" was true for READING only. The key algorithm is weak and
+//  public (not a secret BMW key): key[i] = f[(nonce+i)%f[1]] + f[18+i]
+//  + f[41+i]. S54's SEED_KEY, by contrast, runs on the PC clock, not an ECU
+//  seed, so it is a random-init, not a real challenge-response.
 // ============================================================================
 
 const FLASH_DRIVERS = {
 
-  // ---- MS43 : Siemens, M54. DS2 program-flash (open, no auth, no kernel). --
+  // ---- MS43 : Siemens, M54. DS2 program-flash. Field encoding RESOLVED
+  //      (findings/19), still bench-pending -> writer stays inert. --
   ms43: {
     name: "Siemens MS43 / MS430069",
-    transport: "kwp-obd",
+    transport: "ds2-obd",
     size: 0x80000,                                   // 512 KB
+    // File offsets. The flash<->file map is NOT 1:1 (see flashMap): the program
+    // sits high in flash (0x90000+) but low in the file (0x10000+). Everything
+    // below file 0x10000 (boot + EWS/ISN + the CS-overlay gap) is never written.
     regions: {
       boot:    [0x00000, 0x03FFF],                   // bootloader      — never written
       ews:     [0x04000, 0x07FFF],                   // EWS/ISN + adapt — never written
-      program: [0x08000, 0x6FFFF],
-      cal:     [0x70000, 0x7FFFF]
+      low:     [0x08000, 0x0FFFF],                   // CS-overlay gap  — never written
+      program: [0x10000, 0x6FFFF],                   // -> flash 0x90000
+      cal:     [0x70000, 0x7FFFF]                    // -> flash 0x70000 (1:1)
     },
-    protect:    ["boot", "ews"],                     // enforced no matter what a mode asks
+    // file offset -> ECU flash address (findings/19, from the real MS4x Flasher
+    // read/write map, cross-checked with nfsx/ms42-wiki).
+    flashMap: [
+      { file: [0x00000, 0x0FFFF], flash: 0x00000 },  // boot/EWS/low : 1:1, read-only
+      { file: [0x10000, 0x6FFFF], flash: 0x90000 },  // program      : file +0x80000
+      { file: [0x70000, 0x7FFFF], flash: 0x70000 }   // calibration  : 1:1
+    ],
+    protect:    ["boot", "ews", "low"],              // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
-    security:   null,   // MS43 SEED_KEY is an engine-adaptation query, not 0x27 security (proven by SGBD decode) — no login needed
-    // DS2 program-flash command set, AUTHORITATIVE for MS43 from its WinKFP
-    // programming SGBD 11MDS43.prg (the flash SGBDs use MDSxx naming, not
-    // *FLASH* -- the earlier "no MS43 flash SGBD" conclusion was wrong; see
-    // findings/08_MS42_MS43_flash_authoritative.md). Telegram = 12 <len> <cmd>
-    // ... <xor cksum>; address is a caller arg patched in. NO seed/key, NO
-    // login. NB: MS43 READ = 0x0A, which DIFFERS from the M5.2/MS41 family
-    // (0x0D) -- same DS2 family, not an identical command set.
+    // Security access IS required to erase/write (correction: the earlier "no
+    // seed/key" was true for READ only). The algorithm is weak and fully public
+    // — not a secret BMW key — but the handshake is mandatory; erase returns
+    // status 0xA2 without it. seed 90 "BMW" <nonce>; key[i] = (f[(nonce+i)%f[1]]
+    // + f[18+i] + f[41+i]) & 0xFF. (findings/19; grantUser/ms4x-flasher
+    // SecurityAccess.cs; nfsx/ms42-wiki.)
+    security:   {
+      seedReq: function (nonce) { return [0x90, 0x42, 0x4D, 0x57, nonce & 0xFF]; },
+      keyFromSeed: function (frame, nonce) {                 // frame = full DS2 reply incl. addr,len,xor
+        const L = frame[1], k = [];
+        for (let i = 0; i < 4; i++) k.push((frame[(nonce + i) % L] + frame[18 + i] + frame[41 + i]) & 0xFF);
+        return k;
+      }
+    },
+    // DS2 flash routine, RESOLVED from two independent public implementations
+    // (findings/19): the SGBD's "erase 06 / write 07" is really one 0x07 routine
+    // with a sub-function byte, plus a separate 0x06 memory read. Telegram =
+    // 12 <len> <data...> <xor>; addresses are 24-bit big-endian ECU FLASH
+    // addresses (map the file offset through flashMap first).
     ds2Flash: {
       addr: 0x12,
-      progBaud: [0x91, 0x00, 0x25, 0x80, 0x03],  //  BAUDRATEN_LESEN  12 08 91 00 25 80 03
-      erase:    [0x06],           //  FLASH_LOESCHEN        12 09 06 <addr4> 02
-      write:    [0x07],           //  FLASH_SCHREIBEN       cmd 07, built from the loaded BIN buffer
-      writeEnd: [0x07, 0x02],     //  FLASH_SCHREIBEN_ENDE
-      read:     [0x0A]            //  FLASH_LESEN           12 04 0A   (NOT 0x0D)
+      read:    [0x06, 0x00],      //  06 00 <A2 A1 A0> <n>     n<=123; reply len = n+4
+      erase:   [0x07, 0x0F],      //  07 0F <A2 A1 A0> 00      A1=busy(poll) A0=done A2=unlock
+      prepare: [0x07, 0x06],      //  07 06 <A2 A1 A0> 00      resp[8]==1
+      write:   [0x07, 0x02],      //  07 02 <A2 A1 A0> <n> ..  n<=118; skip FF FF; resp[8]==1
+      reset:   [0x11, 0x00]
     },
-    procedure:  { verified: false },   // MS43 DS2 flash procedure now AUTHORITATIVE (11MDS43.prg): erase 0x06, write 0x07, read 0x0A, no seed/key. Region map present (regions above). Still false: the exact address/length field encoding + checksum, and the cal checksum, need bench verification on a spare DME; write addresses come from WinKFP flash data (.C0x/.P0x).
-    kwp:        { tgt: 0x12, src: 0xF1 },
+    procedure:  { verified: false },   // Field encoding + flash/file map now RESOLVED and simulator-proven (findings/19). STILL FALSE on purpose: unproven on real silicon (erase sub-status timing on a live AM29F400, the cal-erase-address discrepancy, a read-back/restore). Writer stays inert until a spare-DME bench test. See BENCH_TEST_MS43.md.
     // Page cannot compute MS43 program/calibration checksums; the image must
     // already carry correct ones from the tool that built it. Boot cs only.
     canComputeChecksum: false,
@@ -2397,9 +2421,20 @@ function drvWriteRanges(drv, modeKey) {
 
 let flFw = null, flAbort = false, flBusy = false;
 
+// A cable-flash driver is one that writes over the OBD port: KWP2000 (MS45) or
+// DS2 (MS43). Everything else is a bench/boot-mode ECU the page only prepares.
+function obdCableFlash(drv) { return drv.transport === "kwp-obd" || drv.transport === "ds2-obd"; }
+
+// file offset -> ECU flash address for a driver with a flashMap (identity otherwise)
+function fileToFlash(drv, fileAddr) {
+  if (!drv.flashMap) return fileAddr;
+  for (const seg of drv.flashMap) if (fileAddr >= seg.file[0] && fileAddr <= seg.file[1]) return seg.flash + (fileAddr - seg.file[0]);
+  throw new Error("file offset " + hx(fileAddr) + " is outside the flash map");
+}
+
 // ---- readiness / status ----------------------------------------------------
 function flReadiness(drv) {
-  if (drv.transport !== "kwp-obd") {
+  if (!obdCableFlash(drv)) {
     return { ready: false, bench: true, miss: [] };   // bench drivers never cable-flash
   }
   const miss = [];
@@ -2525,10 +2560,59 @@ async function flReadMem(addr, len) {                   // 0x23 ReadMemoryByAddr
   return out;
 }
 
-// ---- OBD cable flash (MS43) ------------------------------------------------
+// ---- DS2 flash primitives (MS43) -------------------------------------------
+// The resolved DS2 flash routine (findings/19). Each runs only if the writer is
+// un-gated (procedure.verified === true), which it is NOT in the shipped build.
+async function ds2Unlock(drv) {
+  const addr = drv.ds2Flash.addr;
+  const nonce = 1 + Math.floor(Math.random() * 23);           // 1..23
+  const rep = await ds2Transact(ds2Frame(addr, drv.security.seedReq(nonce)));
+  if (!rep.length || rep[2] !== 0xA0) throw new Error("seed request refused");
+  if (rep[1] === 0x05) { say("ECU already unlocked."); return; }
+  const key = drv.security.keyFromSeed(rep, nonce);
+  const k = await ds2Transact(ds2Frame(addr, [0x90, ...key]));
+  if (!k.length || k[2] !== 0xA0) throw new Error("unlock key rejected");
+  say("Security access granted.");
+}
+async function ds2Erase(drv, flashAddr) {
+  const addr = drv.ds2Flash.addr;
+  for (let poll = 0; poll < 600; poll++) {
+    const r = await ds2Transact(ds2Frame(addr, [...drv.ds2Flash.erase, (flashAddr >> 16) & 0xFF, (flashAddr >> 8) & 0xFF, flashAddr & 0xFF, 0x00]));
+    if (!r.length) throw new Error("no erase reply at " + hx(flashAddr));
+    if (r[2] === 0xA1) { await sleep(300); continue; }         // busy, poll
+    if (r[2] === 0xA2) throw new Error("erase refused: security access required (0xA2)");
+    if (r[2] === 0xA0) return;
+    throw new Error("erase status " + h16(r[2]) + " at " + hx(flashAddr));
+  }
+  throw new Error("erase did not finish at " + hx(flashAddr));
+}
+async function ds2Routine(drv, bytes, what, flashAddr) {   // prepare/write: require resp[8]==1
+  const r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes));
+  if (!r.length) throw new Error("no " + what + " reply at " + hx(flashAddr));
+  if (r[2] === 0xA2) throw new Error(what + " refused: security access required");
+  if (r[2] !== 0xA0) throw new Error(what + " status " + h16(r[2]) + " at " + hx(flashAddr));
+  if (r[8] !== 1) throw new Error(what + " routine sub-status " + h16(r[8]) + " at " + hx(flashAddr));
+}
+async function ds2WriteRegion(drv, fileA, fileB) {
+  const data = flFw, flash0 = fileToFlash(drv, fileA), len = fileB - fileA + 1;
+  let off = 0;
+  while (off < len) {
+    if (flAbort) throw new Error("aborted");
+    while (off + 1 < len && data[fileA + off] === 0xFF && data[fileA + off + 1] === 0xFF) off += 2;  // skip erased pairs
+    if (off >= len) break;
+    let n = Math.min(118, len - off);
+    while (n > 2 && data[fileA + off + n - 2] === 0xFF && data[fileA + off + n - 1] === 0xFF) n -= 2;
+    const a = flash0 + off;
+    await ds2Routine(drv, [...drv.ds2Flash.write, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n, ...data.slice(fileA + off, fileA + off + n)], "write", a);
+    off += n;
+    if ((off & 0xFFF) < 0x100) status(`Write ${hx(fileA)} ${off}/${len}`);
+  }
+}
+
+// ---- OBD cable flash (MS43 over DS2; MS45 over KWP) ------------------------
 async function flRun() {
   const drv = activeDriver();
-  if (drv.transport !== "kwp-obd") { say(`${drv.name} is a bench/boot ECU — use "Prepare image", not "Write to ECU".`); return; }
+  if (!obdCableFlash(drv)) { say(`${drv.name} is a bench/boot ECU — use "Prepare image", not "Write to ECU".`); return; }
   const chk = flRefresh();
   if (!chk.ready) { say("Write refused — driver incomplete: " + chk.miss.join(", ") + "."); return; }
   if (!flFw || flFw.length !== drv.size) { say(`Choose a valid ${drv.size}-byte ${drv.name} image first.`); return; }
@@ -2537,72 +2621,63 @@ async function flRun() {
   try { ranges = drvWriteRanges(drv, $("flMode").value); }
   catch (e) { say("Write refused: " + e.message); return; }
   const rtxt = ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ");
-  say(`Write scope: ${rtxt}. Protected regions (${drv.protect.join(", ")}) are never written.`);
+  say(`Write scope (file offsets): ${rtxt}. Protected regions (${drv.protect.join(", ")}) are never written.`);
 
   say(WRITE_CHECKLIST);
   if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis is experimental and unproven on your hardware. Proceed?`)) { say("Cancelled."); return; }
 
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
+  const ds2 = drv.transport === "ds2-obd";
   try {
     // 1. backup
     status("Backup"); say("Reading a full backup before touching anything...");
-    const backup = await flReadMem(0, drv.size), bhash = await sha256Bytes(backup);
+    const backup = await obdReadImage(drv, "full"), bhash = await sha256Bytes(backup);
     const url = URL.createObjectURL(new Blob([backup], { type: "application/octet-stream" }));
     const an = document.createElement("a"); an.href = url; an.download = `${$("flEcu").value}_backup_${Date.now()}.bin`; an.click();
     URL.revokeObjectURL(url);
     say("Backup saved to downloads. SHA-256 " + bhash);
     if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing written."); return; }
 
-    // 2. programming session (+ security access only if this ECU uses one)
-    status("Session"); await kwp([0x10, 0x85]);
-    say("Programming session open.");
-    if (drv.security) {
-      say("Requesting seed...");
-      const seed = flData(await kwp([0x27, drv.security.seedLevel])).slice(1);
-      if (seed.every(b => b === 0)) say("ECU returned a zero seed (already unlocked).");
-      else {
-        const key = drv.security.keyFromSeed(Uint8Array.from(seed));
-        await kwp([0x27, drv.security.seedLevel + 1, ...key]);
-        say("Security access granted.");
-      }
-    } else {
-      say("No security access on this ECU (SEED_KEY is adaptation-only).");
-    }
+    // 2. unlock / programming session
+    status("Session");
+    if (ds2) { say("Unlocking (DS2 security access)..."); await ds2Unlock(drv); }
+    else { await kwp([0x10, 0x85]); say("Programming session open."); }
 
-    // 3. erase + write + verify. No RAM kernel: the ECU's resident bootloader
-    //    does the work over DS2 (see ms43.ds2Flash above, decoded from the DS2
-    //    flash SGBDs):
-    //      erase  12 09 06 00 AA BB CC PP   (24-bit addr big-endian, param PP)
-    //      write  12 .. 07 <addr..> <data>  (after K-line param set)
-    //      end    12 .. 07 02
-    //      read   12 04 0D
-    //    The telegrams actually sent below are still KWP2000-framed PLACEHOLDERS
-    //    (wrong for DS2) and are NOT rewritten to the DS2 set yet: the exact
-    //    field split + checksum are unverified and FLASH053/FLASH_L is not
-    //    positively MS43's own flash file. To finish: wire ms43.ds2Flash through
-    //    ds2Frame/ds2Transact and prove on a spare DME; then procedure.verified.
+    // 3. erase + write + verify, region by region.
     for (const [a, b] of ranges) {
       if (flAbort) throw new Error("aborted");
       const len = b - a + 1, data = flFw.slice(a, b + 1);
-      status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)}...`);
-      await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);  // UNVERIFIED placeholder: MS43 DS2 erase telegram undecoded (00FLASH.PRG is KWP2000, not applicable)
-      await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
-      for (let off = 0; off < len; off += 0xFE) {
-        if (flAbort) throw new Error("aborted");
-        await kwp([0x36, ...data.slice(off, off + 0xFE)]);
-        if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`);
+      if (ds2) {
+        const flash0 = fileToFlash(drv, a);
+        status(`Erase ${hx(flash0)}`); say(`Erasing flash ${hx(flash0)} (file ${hx(a)}-${hx(b)})...`);
+        await ds2Erase(drv, flash0);
+        await ds2Routine(drv, [...drv.ds2Flash.prepare, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x00], "prepare", flash0);
+        say(`Writing file ${hx(a)}-${hx(b)} -> flash ${hx(flash0)}...`);
+        await ds2WriteRegion(drv, a, b);
+        say(`Verifying ${hx(a)}-${hx(b)}...`);
+        const back = await ds2MemRead(drv.ds2Flash.addr, flash0, len);
+        let ok = true;
+        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at flash ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
+        if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
+        say(`  file ${hx(a)}-${hx(b)} verified OK.`);
+      } else {
+        // MS45 KWP2000 path (also inert) — ReadMemoryByAddress-based.
+        status(`Erase ${hx(a)}`); say(`Erasing ${hx(a)}-${hx(b)} (KWP)...`);
+        await kwp([0x31, 0x01, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF], 20000);
+        await kwp([0x34, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 0x00, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF]);
+        for (let off = 0; off < len; off += 0xFE) { if (flAbort) throw new Error("aborted"); await kwp([0x36, ...data.slice(off, off + 0xFE)]); if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`); }
+        await kwp([0x37]);
+        const back = await flReadMem(a, len);
+        let ok = true;
+        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(a + i)}`); break; }
+        if (!ok) throw new Error("verify failed at " + hx(a));
+        say(`  ${hx(a)}-${hx(b)} verified OK.`);
       }
-      await kwp([0x37]);
-      say(`Verifying ${hx(a)}-${hx(b)}...`);
-      const back = await flReadMem(a, len);
-      let ok = true;
-      for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(a + i)}: wrote ${data[i].toString(16)}, read ${back[i].toString(16)}`); break; }
-      if (!ok) throw new Error("verify failed at " + hx(a) + " — NOT resetting; power stays on, re-flash this range");
-      say(`  ${hx(a)}-${hx(b)} verified OK.`);
     }
 
     // 4. reset
-    status("Reset"); await kwp([0x11, 0x01]);
+    status("Reset");
+    if (ds2) await ds2Transact(ds2Frame(drv.ds2Flash.addr, drv.ds2Flash.reset)); else await kwp([0x11, 0x01]);
     say("Flash complete and verified. ECU reset. Keep power on a few seconds.");
     status("Flash OK");
   } catch (e) {
@@ -2644,36 +2719,60 @@ async function ds2MemRead(ecuAddr, addr, len) {
   }
   return out;
 }
-async function obdReadRange(drv, addr, len) {
+async function obdReadRange(drv, flashAddr, len) {   // flashAddr is an ECU flash address
   const proto = obdReadProto(drv);
-  if (proto === "kwp") return flReadMem(addr, len);                     // KWP2000 0x23 ReadMemoryByAddress (MS45)
-  if (proto === "ds2") return ds2MemRead(drv.ds2Flash ? drv.ds2Flash.addr : 0x12, addr, len);
+  if (proto === "kwp") return flReadMem(flashAddr, len);                // KWP2000 0x23 ReadMemoryByAddress (MS45)
+  if (proto === "ds2") return ds2MemRead(drv.ds2Flash ? drv.ds2Flash.addr : 0x12, flashAddr, len);
   throw new Error("no documented OBD read primitive for " + drv.name + " — read it on the bench");
+}
+// Read a whole image (scope "full") or just the calibration (scope "cal") into a
+// FILE-ordered buffer, translating each file region to its ECU flash address
+// through the driver's flashMap. For MS43 this is what makes the program section
+// (file 0x10000 -> flash 0x90000) read correctly (findings/19).
+async function obdReadImage(drv, scope) {
+  if (scope === "cal") {
+    // calReadAddr (MS41) gives the flash range the ECU uses for the cal; otherwise
+    // map the cal file region through the flashMap (1:1 for MS43 cal).
+    const [c0, c1] = drv.calReadAddr || drv.regions.cal;
+    const len = c1 - c0 + 1;
+    const flash = drv.calReadAddr ? c0 : fileToFlash(drv, c0);
+    const out = new Uint8Array(len); out.fill(0xFF);
+    out.set(await obdReadRange(drv, flash, len), 0);
+    return out;
+  }
+  const out = new Uint8Array(drv.size); out.fill(0xFF);
+  const segs = drv.flashMap || [{ file: [0, drv.size - 1], flash: 0 }];
+  for (const seg of segs) {
+    if (flAbort) throw new Error("aborted");
+    const [f0, f1] = seg.file, len = f1 - f0 + 1;
+    say(`  reading file ${hx(f0)}-${hx(f1)} from flash ${hx(seg.flash)}...`);
+    out.set(await obdReadRange(drv, seg.flash, len), f0);
+  }
+  return out;
 }
 async function flReadBackup() {
   const drv = activeDriver();
   if (!port) { say("Connect the K-line cable first (Connect in the K-line tab), then read here."); return; }
   const proto = obdReadProto(drv);
   if (!proto) { say(`${drv.name}: no OBD read primitive — this ECU is read on the bench, not over the cable.`); return; }
-  let a = 0, b = drv.size - 1;
-  if ($("flReadScope").value === "cal" && drv.regions.cal) [a, b] = drv.calReadAddr || drv.regions.cal;
-  const len = b - a + 1;
-  if (!ask(`READ ${drv.name}  ${hx(a)}-${hx(b)}  (${len} bytes) over ${proto.toUpperCase()}.\n\n` +
+  const scope = ($("flReadScope").value === "cal" && drv.regions.cal) ? "cal" : "full";
+  const len = scope === "cal" ? (drv.regions.cal[1] - drv.regions.cal[0] + 1) : drv.size;
+  if (!ask(`READ ${drv.name} (${scope === "cal" ? "calibration" : "full image"}, ${len} bytes) over ${proto.toUpperCase()}.\n\n` +
            `This is READ-ONLY — it cannot harm the ECU — but it is EXPERIMENTAL: the diagnostic memory-read and its address mapping are not yet verified on a car, and a full read is slow.\n\n` +
            `Ignition ON, engine OFF, battery/charger on. The image is read TWICE and the two copies compared before any file is offered.\n\nStart the read?`)) { say("Cancelled."); return; }
   flBusy = true; flAbort = false; $("flAbort").disabled = false; flRefresh();
   const dl = (name, bin) => { const u = URL.createObjectURL(new Blob([bin], { type: "application/octet-stream" })); const an = document.createElement("a"); an.href = u; an.download = name; an.click(); URL.revokeObjectURL(u); };
   try {
-    say(`--- Reading ${drv.name} ${hx(a)}-${hx(b)} over ${proto.toUpperCase()} (pass 1 of 2) ---`);
-    const r1 = await obdReadRange(drv, a, len), h1 = await sha256Bytes(r1);
+    say(`--- Reading ${drv.name} ${scope} over ${proto.toUpperCase()} (pass 1 of 2) ---`);
+    const r1 = await obdReadImage(drv, scope), h1 = await sha256Bytes(r1);
     say("Pass 1 SHA-256: " + h1);
     if (flAbort) throw new Error("aborted");
     say("--- Reading again (pass 2 of 2) to verify ---");
-    const r2 = await obdReadRange(drv, a, len), h2 = await sha256Bytes(r2);
+    const r2 = await obdReadImage(drv, scope), h2 = await sha256Bytes(r2);
     say("Pass 2 SHA-256: " + h2);
     if (h1 === h2) {
       say("Both passes match — the backup reads consistently.");
-      dl(`${$("flEcu").value}_read_${hx(a)}-${hx(b)}_${Date.now()}.bin`, r1);
+      dl(`${$("flEcu").value}_read_${scope}_${Date.now()}.bin`, r1);
       say("Saved to downloads. Still verify against a bench read before trusting it for a restore — this read path is unproven.");
       status("Read OK");
     } else {
