@@ -1314,7 +1314,7 @@
     "name": "M3.3.1_0261200413_1267357609",
     "binSize": 65536,
     "mask": "M50TU / S50US / Alpina B3 (M3.3.1, 0261200413)",
-    "app": "Bosch M3.3.1 0261200413, software 1267357609. 41 named items including the fuel and ignition maps, plus 106 unidentified maps shown as raw values",
+    "app": "Bosch M3.3.1 0261200413, software 1267357609. 70 named items including the fuel and ignition maps, plus 77 unidentified maps shown as raw values",
     "version": "1267357609",
     "m3": "1267357609",
     "checked": true
@@ -1324,7 +1324,7 @@
     "name": "M3.3.1_0261200413_1267357623",
     "binSize": 65536,
     "mask": "M50TU / S50US / Alpina B3 (M3.3.1, 0261200413)",
-    "app": "Bosch M3.3.1 0261200413, software 1267357623. 41 named items including the fuel and ignition maps, plus 107 unidentified maps shown as raw values",
+    "app": "Bosch M3.3.1 0261200413, software 1267357623. 75 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
     "version": "1267357623",
     "m3": "1267357623",
     "checked": true
@@ -1334,7 +1334,7 @@
     "name": "M3.3.1_0261200413_1267358715",
     "binSize": 65536,
     "mask": "M50TU / S50US / Alpina B3 (M3.3.1, 0261200413)",
-    "app": "Bosch M3.3.1 0261200413, software 1267358715. 41 named items including the fuel and ignition maps, plus 107 unidentified maps shown as raw values",
+    "app": "Bosch M3.3.1 0261200413, software 1267358715. 75 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
     "version": "1267358715",
     "m3": "1267358715",
     "checked": true
@@ -1344,7 +1344,7 @@
     "name": "M3.3.1_0261200413_SW677-1",
     "binSize": 65536,
     "mask": "M50TU / S50US / Alpina B3 (M3.3.1, 0261200413)",
-    "app": "Bosch M3.3.1 0261200413, software SW677-1. 41 named items including the fuel and ignition maps, plus 106 unidentified maps shown as raw values",
+    "app": "Bosch M3.3.1 0261200413, software SW677-1. 75 named items including the fuel and ignition maps, plus 77 unidentified maps shown as raw values",
     "version": "SW677-1",
     "m3": "SW677-1",
     "checked": true
@@ -1394,7 +1394,7 @@
     "name": "M3.3.1_0261203506_1267357965",
     "binSize": 65536,
     "mask": "E36 M3 S50US (M3.3.1, 0261203506)",
-    "app": "Bosch M3.3.1 0261203506, software 1267357965. 41 named items including the fuel and ignition maps, plus 107 unidentified maps shown as raw values",
+    "app": "Bosch M3.3.1 0261203506, software 1267357965. 75 named items including the fuel and ignition maps, plus 78 unidentified maps shown as raw values",
     "version": "1267357965",
     "m3": "1267357965",
     "checked": true

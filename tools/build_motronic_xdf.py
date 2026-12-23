@@ -25,6 +25,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ecutool  # noqa: E402
 from build_m17_xdf import MAIN, Read as M17Read, bosch, embedded, labels  # noqa: E402
+import m331_names  # noqa: E402
 
 RAW, FUEL, SPEED = ("raw", "x", 0), ("factor", "x*0.0078125", 3), ("rpm", "x*10", 0)
 DEG22, DEG45 = ("° BTDC", "x*0.75-22.5", 2), ("° BTDC", "x*0.75-45", 2)
@@ -453,9 +454,14 @@ def build(d, hw, sw, r, names, good):
             f'<REGION type="0xFFFFFFFF" startaddress="0x0" size="0x{len(d):X}" regionflags="0x0" name="EPROM" desc="EPROM"/>'
             + "".join(f'<CATEGORY index="{i - 1}" name="{escape(n)}"/>' for n, i in cats.items()) + "</XDFHEADER>")
     text = f'<?xml version="1.0" encoding="utf-8"?>\n<XDFFORMAT version="1.50">{head}{"".join(items)}</XDFFORMAT>'
+    if kind == "M3.3.1":
+        text = m331_names.improve(text, sw)
     with open(os.path.join(ROOT, "xdf", name + ".xdf.gz"), "wb") as f:
         f.write(gzip.compress(text.encode("utf-8"), 9, mtime=0))
     rest = len(items) - named - extra
+    if kind == "M3.3.1":
+        named, rest = m331_names.counts(text)
+        extra = 0
     print(f"{name}: {len(items)} items, {extra} constants and sensor curves, {named} names, {rest} unidentified{'' if good else ' (WRONG CHECKSUM)'}"
           + (f", {len(r.skipped)} left out: " + ", ".join(hex(a) for a in r.skipped) if r.skipped else ""))
     main_maps = "including the fuel and ignition maps, " if any("Ignition - Part Load" in t for t in titles) else ""
