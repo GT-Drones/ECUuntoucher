@@ -66,6 +66,9 @@ passed as often as the right ones, because the program reads nearly every byte t
 - Constants that 0941, 0942 or 0912 never read say so in their description. Most are
   from the catalyst variant set (`cat_var`).
 
+## Software 0643, 0659 and 0985
+Added later from Diolum's address lists, with no real file to check them on. See `findings/21_more_definitions.md`.
+
 ## Limits
 - About 270 US-only items (misfire, EVAP, secondary air, rear O2 sensors) are not included.
 - 19 constants of 0641 have no known place in the US versions and are left out there; 0912 lacks

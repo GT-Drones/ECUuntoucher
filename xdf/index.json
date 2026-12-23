@@ -124,16 +124,6 @@
     "app": "'92-'95 3 and 5 series (403 DME)"
   },
   {
-    "file": "MS430056_64kb_Final_Eng.xdf.gz",
-    "name": "MS430056_64kb_Final_Eng",
-    "binSize": 65536,
-    "mask": "E46/E39/Z3 M54",
-    "app": "MS43 software 430056 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
-    "base512": 458752,
-    "version": "430056",
-    "checked": false
-  },
-  {
     "file": "MSS50_318_416.xdf.gz",
     "name": "MSS50_318_416",
     "binSize": 32768,
@@ -188,16 +178,6 @@
     "binSize": 65536,
     "mask": "E36/M3",
     "app": "'95 M3 (506 DME, 965 software) S60us/B30"
-  },
-  {
-    "file": "MS430055_64kb_Final_Eng.xdf.gz",
-    "name": "MS430055_64kb_Final_Eng",
-    "binSize": 65536,
-    "mask": "E46/E39/Z3 M54",
-    "app": "MS43 software 430055 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
-    "base512": 458752,
-    "version": "430055",
-    "checked": false
   },
   {
     "file": "hw2001_V4_Complete.xdf.gz",
@@ -288,16 +268,6 @@
     "m10": "8K-0092"
   },
   {
-    "file": "MS430037_64kb_Final_Eng.xdf.gz",
-    "name": "MS430037_64kb_Final_Eng",
-    "binSize": 65536,
-    "mask": "E46/E39/Z3 M54",
-    "app": "MS43 software 430037 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
-    "base512": 458752,
-    "version": "430037",
-    "checked": false
-  },
-  {
     "file": "BMW_850i_ecu352_soft566.xdf.gz",
     "name": "BMW_850i_ecu352_soft566",
     "binSize": 32768,
@@ -310,16 +280,6 @@
     "binSize": 4096,
     "mask": "M30/B34",
     "app": "'86 M30 (059 DME), 4 KB chip"
-  },
-  {
-    "file": "MS430066_64kb_Final_Eng.xdf.gz",
-    "name": "MS430066_64kb_Final_Eng",
-    "binSize": 65536,
-    "mask": "E46/E39/Z3 M54",
-    "app": "MS43 software 430066 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
-    "base512": 458752,
-    "version": "430066",
-    "checked": false
   },
   {
     "file": "hw2801_V4_Complete.xdf.gz",
@@ -353,16 +313,6 @@
     "binSize": 65536,
     "mask": "M3/E36",
     "app": "'95 M3 Euro (075 DME)"
-  },
-  {
-    "file": "MS430069_64kb_Final_Eng.xdf.gz",
-    "name": "MS430069_64kb_Final_Eng",
-    "binSize": 65536,
-    "mask": "E46/E39/Z3 M54",
-    "app": "MS43 software 430069 (2000-2006 M54 / Alpina B3), 64 KB calibration definition",
-    "base512": 458752,
-    "version": "430069",
-    "checked": true
   },
   {
     "file": "hw1701_V4_Complete.xdf.gz",
@@ -638,7 +588,8 @@
     "app": "MS43X001 community custom firmware (GPL-3.0, ms4x-net/MS43X-Custom-Firmware), built on the 430069 base; 64 KB calibration definition, corrected against the release bins (findings/13)",
     "base512": 458752,
     "version": "43X001",
-    "checked": true
+    "checked": true,
+    "ms4x": "43X001"
   },
   {
     "file": "MSS54_MSS54_v2601_v2801_E30_Swap_Items.xdf.gz",
@@ -1469,16 +1420,6 @@
     "checked": true
   },
   {
-    "file": "MS45_4570LO00S_ZHP.xdf.gz",
-    "name": "MS45_4570LO00S_ZHP",
-    "binSize": 118784,
-    "mask": "E46 330i ZHP M54 (MS45.1, 4570LO00S)",
-    "app": "MS45.1 457LO02S (ZHP) calibration: speed + RPM limiters, ignition base and intake/exhaust VANOS target maps, all verified here; 116 KB and 1 MB reads",
-    "version": "4570LO00S",
-    "ms45": "4570LO00S",
-    "checked": true
-  },
-  {
     "file": "M1.7_0261203660_1267355934.xdf.gz",
     "name": "M1.7_0261203660_1267355934",
     "binSize": 65536,
@@ -1617,5 +1558,177 @@
     "version": "904804",
     "ms40": "904804",
     "checked": true
+  },
+  {
+    "file": "MS43_430037_64kb_v1.16.xdf.gz",
+    "name": "MS43_430037_64kb_v1.16",
+    "binSize": 65536,
+    "mask": "E46/E39/X3/X5/Z3 M54 (MS43)",
+    "app": "MS43 software 430037, ms4x-net definition v1.16 (GPL-3.0), 64 KB calibration; also used on 512 KB files",
+    "base512": 458752,
+    "ms4x": "430037",
+    "version": "430037",
+    "checked": true
+  },
+  {
+    "file": "MS43_430055_64kb_v1.16.xdf.gz",
+    "name": "MS43_430055_64kb_v1.16",
+    "binSize": 65536,
+    "mask": "E46/E39/X3/X5/Z3 M54 (MS43)",
+    "app": "MS43 software 430055, ms4x-net definition v1.16 (GPL-3.0), 64 KB calibration; also used on 512 KB files",
+    "base512": 458752,
+    "ms4x": "430055",
+    "version": "430055",
+    "checked": true
+  },
+  {
+    "file": "MS43_430056_64kb_v1.16.xdf.gz",
+    "name": "MS43_430056_64kb_v1.16",
+    "binSize": 65536,
+    "mask": "E46/E39/X3/X5/Z3 M54 (MS43)",
+    "app": "MS43 software 430056, ms4x-net definition v1.16 (GPL-3.0), 64 KB calibration; also used on 512 KB files",
+    "base512": 458752,
+    "ms4x": "430056",
+    "version": "430056",
+    "checked": true
+  },
+  {
+    "file": "MS43_430064_64kb_v1.16.xdf.gz",
+    "name": "MS43_430064_64kb_v1.16",
+    "binSize": 65536,
+    "mask": "E46/E39/X3/X5/Z3 M54 (MS43)",
+    "app": "MS43 software 430064, ms4x-net definition v1.16 (GPL-3.0), 64 KB calibration; also used on 512 KB files. Not checked on a real file of this software",
+    "base512": 458752,
+    "ms4x": "430064",
+    "version": "430064",
+    "checked": false
+  },
+  {
+    "file": "MS43_430066_64kb_v1.16.xdf.gz",
+    "name": "MS43_430066_64kb_v1.16",
+    "binSize": 65536,
+    "mask": "E46/E39/X3/X5/Z3 M54 (MS43)",
+    "app": "MS43 software 430066, ms4x-net definition v1.16 (GPL-3.0), 64 KB calibration; also used on 512 KB files. Not checked on a real file of this software",
+    "base512": 458752,
+    "ms4x": "430066",
+    "version": "430066",
+    "checked": false
+  },
+  {
+    "file": "MS43_430069_64kb_v1.16.xdf.gz",
+    "name": "MS43_430069_64kb_v1.16",
+    "binSize": 65536,
+    "mask": "E46/E39/X3/X5/Z3 M54 (MS43)",
+    "app": "MS43 software 430069, ms4x-net definition v1.16 (GPL-3.0), 64 KB calibration; also used on 512 KB files",
+    "base512": 458752,
+    "ms4x": "430069",
+    "version": "430069",
+    "checked": true
+  },
+  {
+    "file": "MS42_0110C6_32kb_v1.3.xdf.gz",
+    "name": "MS42_0110C6_32kb_v1.3",
+    "binSize": 32768,
+    "mask": "E46/E39/E38/Z3 M52TU (MS42)",
+    "app": "MS42 software 0110C6, ms4x-net definition v1.3 (GPL-3.0), 32 KB calibration; also used on 512 KB files",
+    "base512": 294912,
+    "ms4x": "0110C6",
+    "version": "0110C6",
+    "checked": true
+  },
+  {
+    "file": "MS41.0_0643.xdf.gz",
+    "name": "MS41.0_0643",
+    "binSize": 24576,
+    "mask": "E36/E39 M52 (MS41.0, Europe)",
+    "app": "MS41 software 0643, 24 KB calibration definition, also used on 256 KB files. Not checked on a real file of this software",
+    "version": "0643",
+    "ms41": "0643",
+    "checked": false
+  },
+  {
+    "file": "MS41.0_0659.xdf.gz",
+    "name": "MS41.0_0659",
+    "binSize": 24576,
+    "mask": "E36/E39 M52 (MS41.0, Europe)",
+    "app": "MS41 software 0659, 24 KB calibration definition, also used on 256 KB files. Not checked on a real file of this software",
+    "version": "0659",
+    "ms41": "0659",
+    "checked": false
+  },
+  {
+    "file": "MS41.1_0985.xdf.gz",
+    "name": "MS41.1_0985",
+    "binSize": 24576,
+    "mask": "E36/E39/Z3 M52 (MS41.1, US)",
+    "app": "MS41 software 0985, 24 KB calibration definition, also used on 256 KB files. Not checked on a real file of this software",
+    "version": "0985",
+    "ms41": "0985",
+    "checked": false
+  },
+  {
+    "file": "MS45_4570LO00S.xdf.gz",
+    "name": "MS45_4570LO00S",
+    "binSize": 118784,
+    "mask": "E46 330i and ZHP M54 (MS45.1)",
+    "app": "MS45 software 4570LO00S. 82 main items: ignition, VANOS, torque, fuel, idle, limiters, knock, cooling; 116 KB and 1 MB reads",
+    "version": "4570LO00S",
+    "ms45": "4570LO00S",
+    "checked": true
+  },
+  {
+    "file": "MS45_4570LN00S.xdf.gz",
+    "name": "MS45_4570LN00S",
+    "binSize": 118784,
+    "mask": "E46 M54 (MS45.1, older software)",
+    "app": "MS45 software 4570LN00S. 80 main items: ignition, VANOS, torque, fuel, idle, limiters, knock, cooling; 116 KB and 1 MB reads",
+    "version": "4570LN00S",
+    "ms45": "4570LN00S",
+    "checked": true
+  },
+  {
+    "file": "MS45_4560BO00S.xdf.gz",
+    "name": "MS45_4560BO00S",
+    "binSize": 118784,
+    "mask": "E46/E60/E83 M54 (MS45.0)",
+    "app": "MS45 software 4560BO00S. 82 main items: ignition, VANOS, torque, fuel, idle, limiters, knock, cooling; 116 KB and 1 MB reads",
+    "version": "4560BO00S",
+    "ms45": "4560BO00S",
+    "checked": true
+  },
+  {
+    "file": "MS45_4560BN00S.xdf.gz",
+    "name": "MS45_4560BN00S",
+    "binSize": 118784,
+    "mask": "E46/E60/E83 M54 (MS45.0, older software)",
+    "app": "MS45 software 4560BN00S. 71 main items: ignition, VANOS, torque, fuel, idle, limiters, knock, cooling; 116 KB and 1 MB reads",
+    "version": "4560BN00S",
+    "ms45": "4560BN00S",
+    "checked": true
+  },
+  {
+    "file": "MSS52_1601_kmalinich.xdf.gz",
+    "name": "MSS52_1601_kmalinich",
+    "binSize": 32768,
+    "mask": "E39 M5 / Z8 S62 (MSS52)",
+    "app": "MSS52 software 1601 (D409, D444), by Ken Malinich (MIT), 32 KB partial dump. Not checked on a real file of this software",
+    "version": "1601",
+    "checked": false,
+    "mss": "MSS52 1601",
+    "full": {
+      "size": 524288,
+      "seg": [
+        [
+          0,
+          16384,
+          294912
+        ],
+        [
+          16384,
+          16384,
+          32768
+        ]
+      ]
+    }
   }
 ]

@@ -18,7 +18,7 @@ full-flash + MPC pair:
 
 | Family | Reads | CRC-32 | MO3 |
 |---|---|---|---|
-| `4570LO00S` (MS45.1, E46 330i ZHP) | 32 | 30/30 stock OK | 32/32 OK |
+| `4570LO00S` (MS45.1, E46 330i and ZHP) | 32 | 30/30 stock OK | 32/32 OK |
 | `4560BN00S` (MS45.0, E60 523/525i) | 2 | 2/2 OK | 2/2 OK |
 
 The two `4570LO00S` files that fail are edited tunes whose CRC-32 was left stale
@@ -89,30 +89,11 @@ so write the MO3 pair first, then recompute the CRC-32.
   wired into the single-file corrector: the program CRC needs the separate 448 KiB
   MPC image, which the page never loads alongside the external flash.
 
-## Map definition (calibration-scoped)
-`tools/ms45_maps.json` + `tools/build_ms45_xdf.py` build
-`xdf/MS45_4570LO00S_ZHP.xdf.gz`, a small **own-authored** definition for the ZHP
-(`4570LO00S`) calibration. Each table is verified the same way as the MS41/BMS46
-definitions: its values decode to a physically sane range and its breakpoint axes
-rise monotonically across the real `4570LO00S` reads (32 for the scalars, 27 of
-them full enough for the axis checks).
-
-| Table | Cal addr | Shape | Decoded across the reads |
-|---|---|---|---|
-| Vehicle-speed limiter | `0x5F44` | u16, `x/125` km/h | 205.8 stock, 249.9 delimited |
-| Vehicle-speed limiter 2 | `0x5F46` | u16, `x/125` km/h | tracks limiter 1 |
-| RPM limiter map | `0x60D4` | 6×9 u16 rpm | 6520 stock, up to 6900 raised |
-| Ignition base (spark advance) | `0xAD4C` | 20×16 u8, `0.375x−35.625` °CRK | −18.8 … 41.6 °CRK; load + rpm axes rise |
-| Intake VANOS target | `0x1DD9` | 6×6 u8, `0.375x+60` °CRK | 104 … 126 °CRK; axes rise |
-| Exhaust VANOS target | `0x1DA5` | 6×6 u8, `−0.375x−40` °CRK | −105 … −97 °CRK; axes rise |
-
-Addresses and scalings come from the zarboz community ZHP definition and the MS4X
-Dev Group `457LO02S` A2L-derived definition; they are **re-verified here, not
-redistributed**. Addresses are in calibration space; the page rebases `+0x40000`
-for a 1 MiB read. The other MS45 software families (e.g. `4560BN00S` on the E60)
-do not share these addresses, and no community definition or sufficient reads were
-available to build one, so only `4570LO00S` is covered. A comprehensive table set
-would mean redistributing the unlicensed A2L XDFs — see ms4x.net for those.
+## Map definitions
+`tools/ms45_maps.json` and `tools/build_ms45_xdf.py` build one definition for each of
+`4570LO00S`, `4570LN00S`, `4560BO00S` and `4560BN00S`. They replace the first, six-table ZHP
+definition. How they were checked, and what that first one had wrong, is in
+`findings/21_more_definitions.md`.
 
 ## Re-run
 ```

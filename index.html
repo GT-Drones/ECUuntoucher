@@ -1364,8 +1364,17 @@ function detectVersion(d) {
   if (calStart !== null) r.calVer = asciiAt(d, calStart + 8, 6);
   return r;
 }
+// Software ID of an MS42 or MS43 file, from a 512 KB read or the calibration alone (32 KB / 64 KB), or null.
+function ms4xSoftware(d) {
+  const v = detectVersion(d);
+  if (v.family === "MS42" || v.family === "MS43") return v.calVer || null;
+  if (v.family) return null;
+  if (v.calOnly) return /^01[0-9A-Z]{4}$/.test(v.calVer) ? v.calVer : null;
+  const id = d.length === 0x10000 ? asciiAt(d, 8, 6) : "";
+  return /^43[0-9X]\d{3}$/.test(id) ? id : null;
+}
 const mssKey = m => m.type + " " + m.version;                       // how a definition names the software it is for
-const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069", "43X001"] };
+const KNOWN_VERSIONS = { MS42: ["0110C6"], MS43: ["430069", "43X001"] };    // checksums and section layout; map definitions are matched separately
 function reportVersion(v, d) {
   if (v.family === "MSS5x") {
     const m = v.mss, car = { MSS50: "E36 M3 3.2, S50B32", MSS52: "E39 M5 / Z8, S62" }[m.type] || (m.csl ? "E46 M3 CSL, S54" : "S54");
@@ -1391,7 +1400,7 @@ function reportVersion(v, d) {
     say("'Verify checksums' and 'Fix calibration checksum' correct these two sums on a 116 KB calibration read or a 1 MB full read. The RSA signature (0x174) and the program/boot checksums are NOT recomputed: a corrected file only suits flash paths that don't verify the signature (the open MS45 flasher). See findings/17.");
     const e = catalog.find(c => c.ms45 === s.family);
     say(e ? `Software ${s.family}: press "Find best match" in the map viewer to select its definition (${e.name}).`
-          : `No built-in map definition for software ${s.family}. The built-in MS45 one is for 4570LO00S (ZHP); don't use it on another family.`);
+          : `No built-in map definition for software ${s.family}. The built-in MS45 ones have other addresses, so don't use them on this file.`);
     return;
   }
   if (v.family === "MS41") {
@@ -1459,7 +1468,12 @@ function reportVersion(v, d) {
   say(`ECU family: ${v.family || "unknown"}    Calibration software ID: ${v.calVer || "unknown"}`);
   const known = v.family && KNOWN_VERSIONS[v.family] && KNOWN_VERSIONS[v.family].includes(v.calVer);
   say(known ? "This software version is one this page has been checked against."
-            : "Warning: this software version has not been checked. Section layout, checksum tables and definition files may differ.");
+            : "Warning: this software version has not been checked. Section layout and checksum tables may differ.");
+  if (v.family === "MS42" || v.family === "MS43") {
+    const e = catalog.find(c => c.ms4x === v.calVer);
+    say(e ? `Software ${v.calVer}: press "Find best match" in the map viewer to select its definition (${e.name}).`
+          : `Software ${v.calVer}: no built-in map definition for this version. The other ${v.family} ones have other addresses, so don't use them on this file.`);
+  }
 }
 $("jmpIdent").onclick = () => { if (!dump) { say("Inspect a file first."); return; } viewAddr = 0x3F80; renderHex(); };
 $("jmpBoot").onclick = () => {
@@ -2007,7 +2021,7 @@ function ensureWork() {
 function xdfWarn(fileName) {
   if (!dump || !xdf) return;
   const v = detectVersion(dump);
-  if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS43 definitions describe the calibration region only
+  if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS42 and MS43 definitions describe the calibration region only
   if (xdf.ms41) xdf.base = ms41Base(dump);
   if (xdf.ms45) xdf.base = ms45Base(dump) || 0;
   if (xdf.bms46) xdf.base = bms46Base(dump);
@@ -2048,8 +2062,10 @@ function xdfWarn(fileName) {
     else if (l.swapped) say("Warning: every pair of bytes in this file is swapped, so no map can be read. Use 'Save byte-swapped copy' and load that.");
     else if (l.program !== xdf.bms43) say(`Warning: this definition is for BMS43 program ${xdf.bms43}, but the file is program ${l.program}. Addresses differ between them, so don't edit with it.`);
   } else if (xdf.base512 != null) {
-    if (dump.length === 0x80000) say(`MS43 definition applied at base ${hx(xdf.base)} (the calibration region of a 512 KB dump).${xdf.checked ? "" : " This software version has not been checked against a real dump here."}`);
-    else if (dump.length !== 0x10000) say("Warning: this MS43 definition expects a 512 KB dump or the 64 KB calibration slice.");
+    const sw = ms4xSoftware(dump), ecu = xdf.binSize === 0x8000 ? "MS42" : "MS43";
+    if (dump.length === 0x80000) say(`${ecu} definition applied at base ${hx(xdf.base)} (the calibration region of a 512 KB dump).${xdf.checked ? "" : " This software version has not been checked against a real dump here."}`);
+    else if (dump.length !== xdf.binSize) say(`Warning: this ${ecu} definition expects a 512 KB dump or the ${xdf.binSize / 1024} KB calibration slice.`);
+    if (xdf.ms4x && sw !== xdf.ms4x) say(`Warning: this definition is for ${ecu} software ${xdf.ms4x}, but ${sw ? "the file is software " + sw : "this file names no MS42 or MS43 software"}. Addresses differ between versions, so don't edit with it.`);
   } else if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
   if (!xdf.legacy && !xdf.bms46 && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
   if (xdf.mss === "MSS50") {
@@ -2091,7 +2107,28 @@ function ms41Fit() {
   }
   return { tot, good };
 }
+// MS42, MS43 and MS45 store the number of points in front of each axis, in the same width as the axis itself.
+// MS42 and MS43 definitions list every axis as a table of its own, named ldp_... or ldpm_...
+function countFit() {
+  const seen = new Map();
+  for (const it of xdf.items) {
+    if (it.kind !== "table" || (xdf.ms4x && !/^ldpm?_/.test(it.title))) continue;
+    for (const a of kids(it.el, "XDFAXIS")) {
+      if ((a.getAttribute("id") === "z") !== !!xdf.ms4x) continue;
+      const emb = kid(a, "EMBEDDEDDATA"); if (!emb || !emb.getAttribute("mmedaddress")) continue;
+      const sp = elemSpec(emb, xdf.base, xdf.lsb);
+      seen.set(sp.addr, readRaw(work, sp.addr - sp.bits / 8, sp.bits, false, sp.lsb) === (xdf.ms4x ? (sp.rows || 1) * (sp.cols || 1) : num(ktext(a, "indexcount"))));
+    }
+  }
+  return { tot: seen.size, good: [...seen.values()].filter(Boolean).length };
+}
 function xdfFit() {
+  if (xdf.ms4x || xdf.ms45) {
+    const { tot, good } = countFit();
+    say(`Definition fit: ${good} of ${tot} axes have the number of points this file itself stores in front of them (a matching file scores all of them).`);
+    if (good < tot) say("Warning: this definition does not match this file. Do not trust the values shown.");
+    return;
+  }
   if (xdf.ms41 || xdf.ms40) {
     const { tot, good } = ms41Fit();
     say(`Definition fit: ${good} of ${tot} tables have the axes this file itself points to (a matching file scores all of them).`);
@@ -2230,6 +2267,7 @@ async function catFetch(e) {
   if (e.base512 != null) p.base512 = e.base512;
   if (e.ms41) p.ms41 = e.ms41;
   if (e.ms45) p.ms45 = e.ms45;
+  if (e.ms4x) p.ms4x = e.ms4x;
   if (e.m17) p.m17 = e.m17;
   if (e.m3) p.m3 = e.m3;
   if (e.m10) p.m10 = e.m10;
@@ -2251,7 +2289,7 @@ async function catInit() {
     catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
     sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
     const nChk = catalog.filter(e => e.checked).length;
-    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the M1.x and M3.x ones named by software number, the MS41, MS45, BMS43 and BMS46 ones, the MS43 430069 one and the S54 ones whose hardware matches a published dump, among others); the older-DME ones that name no chip, calibration or software number are as supplied and untested here.`;
+    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the M1.x and M3.x ones named by software number, the MS42, MS45, BMS43 and BMS46 ones, most MS41 and MS43 ones and the S54 ones whose hardware matches a published dump, among others). The entries say when no real file of that software was available, and the older-DME ones that name no chip, calibration or software number are as supplied and untested here.`;
   } catch (err) {
     sel.innerHTML = '<option value="">(not available)</option>';
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
@@ -2269,7 +2307,9 @@ $("xdfFind").onclick = async () => {
   if (swB && sw17 === null) say(`No built-in definition was made from software ${swB}; trying the others.`);
   const ms45 = ms45Layout(dump), mss = mssLayout(dump), keyM = mss && mssKey(mss), swM = mss && catalog.some(e => e.mss === keyM) ? keyM : null;
   if (mss && !swM) say(mss.type === "MSS50" ? "Trying both MSS50 definitions." : `No built-in definition was made for ${keyM}; trying the other ${mss.type} ones.`);
-  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : mss ? catalog.filter(e => swM ? e.mss === swM : e.mss && e.mss.split(" ")[0] === mss.type) : sw17 !== null ? catalog.filter(e => defSw(e) === sw17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
+  const sw4x = ms4xSoftware(dump), named = sw41 !== null ? ["ms41", "MS41", sw41] : ms45 ? ["ms45", "MS45", ms45.family] : sw4x && catalog.some(e => e.ms4x === sw4x) ? ["ms4x", sw4x[0] === "0" ? "MS42" : "MS43", sw4x] : null;
+  if (sw4x && !named) { say(`No built-in definition is for software ${sw4x}. Don't use one made for another version.`); return; }
+  const cands = named && named[0] === "ms4x" ? catalog.filter(e => e.ms4x === sw4x) : sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : mss ? catalog.filter(e => swM ? e.mss === swM : e.mss && e.mss.split(" ")[0] === mss.type) : sw17 !== null ? catalog.filter(e => defSw(e) === sw17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
@@ -2282,17 +2322,17 @@ $("xdfFind").onclick = async () => {
       if (p.bms46) p.base = bms46Base(dump);
       if (p.seg) p.segOn = dump.length === p.fullSize;
       xdf = p; work = dump;
-      const { tot, good } = p.ms41 || p.ms40 ? ms41Fit() : fitCount();
+      const { tot, good } = p.ms41 || p.ms40 ? ms41Fit() : p.ms4x || p.ms45 ? countFit() : fitCount();
       res.push({ e, tot, good, pct: tot ? 100 * good / tot : -1 });
     }
   } catch (err) { say("Stopped: " + err.message); } finally { xdf = saveX; work = saveW; }
   res.sort((a, b) => b.pct - a.pct);
-  for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} ${r.e.ms41 || r.e.ms40 ? "tables line up" : "items in range"})  ${r.e.mask}`);
-  if (sw41 !== null) {                                       // the file names its software, so no guessing
-    const t = res.find(x => x.e.ms41 === sw41);
-    say(t && t.good === t.tot ? `Best match: ${t.e.name}, by software number ${sw41}. Pick it in the list and press Load.`
-      : t ? `${t.e.name} is for software ${sw41}, but its tables don't all line up with this file. Don't rely on it.`
-      : `No built-in definition is for MS41 software ${sw41}. Don't use one made for another version.`);
+  for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} ${r.e.ms41 || r.e.ms40 ? "tables line up" : r.e.ms4x || r.e.ms45 ? "axes line up" : "items in range"})  ${r.e.mask}`);
+  if (named) {                                               // the file names its software, so no guessing
+    const [key, ecu, sw] = named, t = res.find(x => x.e[key] === sw);
+    say(t && t.good === t.tot ? `Best match: ${t.e.name}, by software number ${sw}. Pick it in the list and press Load.`
+      : t ? `${t.e.name} is for software ${sw}, but its tables don't all line up with this file. Don't rely on it.`
+      : `No built-in definition is for ${ecu} software ${sw}. Don't use one made for another version.`);
     if (t) $("xdfBuiltin").value = String(catalog.indexOf(t.e));
   } else if (swM) {
     const t = res[0], typ = t.e.fitTypical != null ? t.e.fitTypical : 100;
@@ -2358,8 +2398,12 @@ $("mapSave").onclick = async () => {
     const broke = csRegress(workSrc, out);
     if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
     say("The two 32-bit _mon addition checksums are preserved as stored; if you changed a monitoring (_mon) parameter, correct those with a bench-verified tool.");
+  } else if (fam === "MS45") {
+    const changes = ms45FixCal(out);
+    for (const c of changes) say(`Corrected: ${c}.`);
+    if (!changes.length) say("Both MS45 calibration checksums were already correct.");
   } else if (fam === "M1.0") say(M10_NOSUM);
-  else say("Not a recognised M1.x, M3.x, MS40, MS41, MS42, MS43, MSS5x, M5.2, BMS43 or BMS46 file; the checksum was NOT corrected.");
+  else say("Not a recognised M1.x, M3.x, MS40, MS41, MS42, MS43, MS45, MSS5x, M5.2, BMS43 or BMS46 file; the checksum was NOT corrected.");
   say(`Edited ranges (${ranges.length}):`);
   for (const [a, b] of ranges.slice(0, 20)) say(`  ${hx(a)} - ${hx(b)} (${b - a + 1} bytes)${fam === "MS42" ? "  [" + sectionOf(a) + "]" : ""}`);
   if (ranges.length > 20) say(`  ...and ${ranges.length - 20} more`);

@@ -4,10 +4,11 @@
     python build_ms41_xdf.py Siemens_MS41_1429861_ENG_24K_v1.0.xdf OUT_DIR
 
 The source file (GPL-3.0, https://github.com/ms4x-net/ms41) covers one software version.
-ms41_layouts.json says where the same items sit in four others: "shifts" lists [address in
+ms41_layouts.json says where the same items sit in the others: "shifts" lists [address in
 0641, offset to add from there on], "absent" the items that version does not have, and
-"unread" the constants its program never reads. How it was worked out and checked is in the
-findings/12_MS41_maps.md.
+"unread" the constants its program never reads. How it was worked out and checked is in
+findings/12_MS41_maps.md. The layouts of 0643, 0659 and 0985 come from the addresses in
+https://github.com/Diolum/Siemens-MS41-definitive-definitions, without a real file to check them on.
 
 Also changed from the source: linked axes carry their own scaling, so a viewer that does not
 follow TunerPro links shows real units; eight engine speed limits had the value range of a
@@ -23,11 +24,15 @@ from pathlib import Path
 
 VERSIONS = {   # first four digits of the software ID in the calibration: (file name, title)
     "0641": ("MS41.0_0641_1429861", "MS41.0, software 0641 (1429861)"),
+    "0643": ("MS41.0_0643", "MS41.0, software 0643"),
+    "0659": ("MS41.0_0659", "MS41.0, software 0659"),
     "0941": ("MS41.1_0941_1432402", "MS41.1, software 0941 (1432402)"),
     "0942": ("MS41.1_0942_1430144", "MS41.1, software 0942 (1430144)"),
     "0960": ("MS41.1_0960_1437806", "MS41.1, software 0960 (1437806)"),
+    "0985": ("MS41.1_0985", "MS41.1, software 0985"),
     "0912": ("MS41.2_0912_1406464", "MS41.2, software 0912 (1406464)"),
 }
+UNCHECKED = {"0643", "0659", "0985"}
 # MS41.2 replaces two rev limit constants and one VANOS table by tables over vehicle speed.
 # (title, description, address, address of the rpm axis or None); the other axis is vehicle speed.
 # Addresses and gearbox assignment: Diolum/Siemens-MS41-definitive-definitions; the axis pointers match real files.
@@ -160,6 +165,7 @@ def build(source, sw, layout):
     head.find("description").text = (
         "24 KB calibration addresses. Names, scalings and descriptions: ms4x-net/ms41 v1.0 (GPL-3.0), made for software 1429861. "
         "Modified 2026-12: addresses moved to this software version, linked axes given their scaling, some value ranges corrected. "
+        + ("NOT checked on a real file of this software. " if sw in UNCHECKED else "") +
         "Built by tools/build_ms41_xdf.py in GT-Drones/ECUuntoucher. Licence of this file: GPL-3.0.")
     head.find("REGION").set("size", "0x6000")
     return root
