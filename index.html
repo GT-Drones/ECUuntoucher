@@ -147,7 +147,7 @@
       <div style="margin-top:4px"><label>Sample dumps:</label>
         <select id="sampleDump" style="max-width:none;width:60%"><option value="">(loading list...)</option></select>
         <button id="sampleLoad">Load &amp; inspect</button></div>
-      <p class="note" id="sampleNote">Built-in Bosch M5.2 (BMW M44) reference reads. These load from the <code>dumps/</code> folder, so the list only works when the page is served (not opened as a file). The corrupted 318ti read is kept in that folder for reference but is not listed.</p>
+      <p class="note" id="sampleNote">Built-in Siemens MS42 and Bosch M5.2 (BMW M44) reference reads. These load from the <code>dumps/</code> folder, so the list only works when the page is served (not opened as a file). The corrupted 318ti read is kept in that folder for reference but is not listed.</p>
       <div style="margin-top:4px"><label>Checksums:</label>
         <button id="csVerify">Verify checksums</button>
         <button id="csFix">Fix calibration checksum</button>
@@ -215,7 +215,7 @@
       <button id="lvCsv">Save CSV</button>
       <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory (experimental)</button>
         <button id="fsClear" disabled>Clear fault memory</button></div>
-      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Flashing is not built in because I have no verified protocol.</p>
+      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Writing to the ECU is on the Flash tab and is locked.</p>
     </fieldset>
       <fieldset>
       <legend>DS2 command sender</legend>
@@ -285,7 +285,7 @@
     <section class="tab" id="tab-eeprom">
       <fieldset>
   <legend>Pogo-pin EEPROM programmer &mdash; bench (experimental)</legend>
-  <p class="note">Reads/writes the ECU's <b>external serial EEPROM</b> through an open programmer firmware over Web Serial (Chrome/Edge). This chip holds <b>EWS/ISN pairing + adaptation</b> (and on some modules mileage) &mdash; <b>not</b> the fuel/ignition maps, which live in the C167 internal flash. Back up before any write; the tool never interprets or edits the identity bytes for you.</p>
+  <p class="note">Reads/writes the ECU's <b>external serial EEPROM</b> through an open programmer firmware over Web Serial (Chrome/Edge). This chip holds <b>EWS/ISN pairing + adaptation</b> (and on some modules mileage) &mdash; <b>not</b> the fuel/ignition maps, which live in the DME's main flash chip. Back up before any write; the tool never interprets or edits the identity bytes for you.</p>
   <div><label>Chip:</label>
     <select id="eeChip" style="max-width:280px">
       <option value="95160">M95160 (2 KB) — common MS4x</option>
@@ -2952,11 +2952,12 @@ function obdReadProto(drv) {
   const p = PROFILES[$("flEcu").value];
   return (p && p.proto === "ds2") ? "ds2" : null;
 }
+const DS2_READ_MAX = 123;   // most data bytes per 06 00 read; the ECU's limit (findings/19)
 async function ds2MemRead(ecuAddr, addr, len) {
   const out = new Uint8Array(len); let off = 0;
   while (off < len) {
     if (flAbort) throw new Error("aborted");
-    const n = Math.min(0xE0, len - off), a = addr + off;
+    const n = Math.min(DS2_READ_MAX, len - off), a = addr + off;
     const req = ds2Frame(ecuAddr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n]);
     const rep = await ds2Transact(req);
     if (!rep.length) throw new Error("no reply at " + hx(a) + " — the diagnostic memory-read job may not be supported on this ECU");

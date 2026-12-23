@@ -42,6 +42,12 @@ Still non-destructive. This proves the **read addressing and the file↔flash ma
 (`findings/19`) on your actual ECU, and gives you the restore image.
 
 1. Flash tab → **Backup (read-only)** → scope **Full image** → **Read ECU → backup**.
+   - Try scope **Calibration region** first: about 4 minutes per pass, against
+     about half an hour per pass for the full image (estimates). Keep the
+     laptop awake.
+   - The page asks for at most 123 bytes at a time, the ECU's limit
+     (`findings/19`). Versions before 23 December 2026 asked for 224, so reload
+     the page if a read stops at the first address.
 2. The page reads the whole image **twice** and compares SHA-256. It only offers
    the file if both passes match. Save it. Keep it safe.
 3. **Sanity-check the backup** before trusting it:
@@ -57,6 +63,13 @@ Still non-destructive. This proves the **read addressing and the file↔flash ma
 This is the step that is currently gated off. To run it you temporarily enable
 the writer **on a test build**, do a **calibration-only** write of an image you
 can verify, and confirm the read-back.
+
+> **Settle this before any write.** The reference flasher stops 17 bytes before
+> the end of the calibration (last byte `0x7FFEE`) and 16 before the end of the
+> program (last byte `0x6FFEF` in the file). The page's writer goes on to the
+> very end. In the stock files that tail holds a 4-byte value at `0x7FFF0` and
+> `0x6FFF0`, which the ECU may set itself. Do not run steps 3 and 4 until this
+> is resolved.
 
 1. Build the image: take the backup from step 2, make one tiny, reversible
    calibration change on the **Maps** tab, **Save** (the page re-fixes the MS43

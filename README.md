@@ -139,7 +139,7 @@ Special files:
 
 ### Screenshots
 
-All five are also in [one PDF](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). They are older than this text: the Patches tab and some buttons are missing, and the Flash picture still shows the old MS43 commands and "no seed/key". [The section on the Flash tab](#flash-tab-writer-and-backup) is right.
+All five are also in [one PDF](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). `docs/ui/make_guides.js` retakes them when the page changes.
 
 **Inspect**, with a real MS43 read whose three CRC16 are OK:
 
@@ -258,8 +258,8 @@ The [bench test](BENCH_TEST_MS43.md) goes in steps: ident, a verified full backu
 
 "Read ECU → backup" reads the full image or the calibration for MS41, MS42, MS43 and MS45. Connect the cable in the K-line tab first. Reading doesn't change the ECU. The page reads twice and offers the file as good only if both passes match.
 
-This has not been proven on an ECU, and two limits are known:
-- **MS43 block size:** the page asks for 224 bytes at a time, but `findings/19` gives 123 as the ECU's limit. A read may fail until that is changed.
+This works against a simulated MS43 but has not been proven on a real ECU:
+- **Time:** a full MS43 read should take about half an hour per pass, so an hour in all. The calibration alone takes about four minutes per pass. These are estimates.
 - **MS45:** the K-line tab is hidden for it, and the cable opens with the DS2 settings of the older ECUs. That this works for an MS45 is unconfirmed.
 
 Compare a backup with a bench read before you rely on it for a restore. If you need to flash over OBD today, use an established tool such as the MS4x Flasher.
