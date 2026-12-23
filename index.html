@@ -278,7 +278,7 @@
         <a id="pDl" style="display:none;margin-left:8px">Download patched .bin</a></div>
       <p class="note" id="pStatus"></p>
       <details style="margin-top:6px"><summary>Virginize / clear EWS data (bootmode only)</summary>
-        <p class="note">Clearing the immobiliser (EWS) data is a <b>bootmode-only</b> operation that rewrites the bootloader/EEPROM area &mdash; it <b>cannot</b> be done over normal flashing, and this page deliberately does <b>not</b> perform it. It needs the boot pin grounded, a full verified backup, and a recovery plan. It is kept separate from the patcher on purpose: patching the running firmware and rewriting the bootloader carry different brick risks.</p>
+        <p class="note">This is <b>not</b> the same as the "Immobilizer (EWS) Bypass" patch above. That patch is a program-side edit that makes the DME stop <i>requiring</i> the EWS handshake (an EWS <b>delete</b>, for a car you own). <b>Clearing</b> the EWS/ISN pairing data ("virginising") is a <b>bootmode-only</b> operation that rewrites the bootloader/EEPROM area &mdash; it <b>cannot</b> be done over normal flashing, and this page deliberately does <b>not</b> perform it. It needs the boot pin grounded, a full verified backup, and a recovery plan. The two are kept apart on purpose: patching the running firmware and rewriting the bootloader carry different brick risks. See <code>findings/22_EWS_delete.md</code> for which ECUs have a worked-out delete.</p>
       </details>
       </fieldset>
     </section>
@@ -3070,6 +3070,22 @@ const PATCH_BUILTIN = {
       fix_checksums: ["boot", "program"], bypass_checksums: ["calibration"] }
   ]
 };
+const PATCH_BUILTIN_MS42 = {
+  format: PATCH_FORMAT,
+  target: "Siemens MS42 (software 0110C6 and relatives)",
+  patches: [
+    { id: "ews_bypass", name: "Immobilizer (EWS) Bypass",
+      description: "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. For an engine swap or track car you own.",
+      applies_to: { family: "MS42", cal_ver: "0110C6" }, verified: false, touches_mon: true,
+      edits: [{ section: "program", offset: null, original: "", patched: "", note: "EWS-check branch / enable flag (fill from your dump)" }],
+      fix_checksums: ["boot", "program"], bypass_checksums: [] },
+    { id: "cs_bypass", name: "Checksum Bypass",
+      description: "Calibration-side edit that disables the calibration checksum check so edited maps don't fault. Boot/program checksums are still corrected; only the calibration check is disabled.",
+      applies_to: { family: "MS42", cal_ver: "0110C6" }, verified: false, touches_mon: false,
+      edits: [{ section: "calibration", offset: null, original: "", patched: "", note: "cal checksum verify routine -> skip (fill from your dump)" }],
+      fix_checksums: ["boot", "program"], bypass_checksums: ["calibration"] }
+  ]
+};
 let pPatchset = null, patchFw = null, patchFwName = "";
 const pSay = m => { $("pStatus").textContent = m; };
 function pHexBytes(s) {
@@ -3147,7 +3163,7 @@ function pApply(d, ps, select, force, ackMon) {
 function patchSource() { return patchFw || dump; }
 function renderPatchList() {
   const box = $("patchList"); box.innerHTML = "";
-  if (!pPatchset) { box.innerHTML = '<p class="note">Load a patchset JSON, or the built-in MS43 template.</p>'; $("pApply").disabled = true; return; }
+  if (!pPatchset) { box.innerHTML = '<p class="note">Load a patchset JSON, or the built-in template (MS43/MS42, matched to the loaded ECU).</p>'; $("pApply").disabled = true; return; }
   const d = patchSource();
   const hdr = document.createElement("p"); hdr.className = "note";
   hdr.textContent = d ? `Target: ${detectVersion(d).family || "?"} / ${detectVersion(d).calVer || "?"} (${d.length} bytes)` : "No target bin loaded — load one above or inspect a dump.";
@@ -3169,7 +3185,14 @@ function renderPatchList() {
   }
   $("pApply").disabled = !d;
 }
-$("pBuiltin").onclick = () => { pPatchset = pPrep(JSON.parse(JSON.stringify(PATCH_BUILTIN))); pSay("Loaded built-in MS43 template (patches are blank templates)."); renderPatchList(); };
+$("pBuiltin").onclick = () => {
+  const d = patchSource();
+  const fam = d ? (detectVersion(d).family || "") : "";
+  const src = fam === "MS42" ? PATCH_BUILTIN_MS42 : PATCH_BUILTIN;
+  pPatchset = pPrep(JSON.parse(JSON.stringify(src)));
+  pSay(`Loaded built-in ${fam === "MS42" ? "MS42" : "MS43"} template (patches are blank templates).`);
+  renderPatchList();
+};
 $("pFile").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const ps = JSON.parse(r.result); if (ps.format !== PATCH_FORMAT) throw new Error("not a " + PATCH_FORMAT + " file"); pPatchset = pPrep(ps); pSay(`Loaded ${f.name} (${(ps.patches||[]).length} patches).`); renderPatchList(); } catch (ex) { pSay("Patchset error: " + ex.message); } }; r.readAsText(f); };
 $("pFw").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { patchFw = new Uint8Array(r.result); patchFwName = f.name; renderPatchList(); }; r.readAsArrayBuffer(f); };
 $("pApply").onclick = () => {

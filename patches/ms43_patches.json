@@ -14,13 +14,14 @@
     {
       "id": "ews_bypass",
       "name": "Immobilizer (EWS) Bypass",
-      "description": "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. Effect: starts with no EWS module / any key. For an engine swap or track car you own.",
+      "description": "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. Effect: starts with no EWS module / any key. For an engine swap or track car you own. See findings/22_EWS_delete.md.",
       "applies_to": { "family": "MS43", "cal_ver": "430069" },
       "verified": false,
       "touches_mon": true,
-      "comment_touches_mon": "Set to false only if your EWS offset is outside the program _mon-summed parameter set.",
+      "comment_touches_mon": "Set to false only if your EWS offset is outside the program _mon-summed parameter set (MS43 program _mon addition is at 0x6FDAE, not recomputed here).",
+      "comment_status": "STILL A TEMPLATE. The repo has no verified EWS-delete byte for the MS43: our 13 stock 430069 reads are byte-identical from 0x00000 to 0x6FFFF, so they expose no per-car pairing to diff, and the project has no C167 disassembler. Fill 'offset'/'original'/'patched' from a C167 disassembly of the program EWS branch (or an active-vs-deleted read pair of the same software), bench-test, then set verified=true. Evidence and next steps: findings/22_EWS_delete.md.",
       "edits": [
-        { "section": "program", "offset": null, "original": "", "patched": "", "note": "EWS-check branch / enable flag (fill from your dump)" }
+        { "section": "program", "offset": null, "original": "", "patched": "", "note": "EWS-check branch / enable flag (fill from your dump - see findings/22_EWS_delete.md)" }
       ],
       "fix_checksums": ["boot", "program"],
       "bypass_checksums": []

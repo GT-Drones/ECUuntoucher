@@ -1,0 +1,47 @@
+{
+  "format": "bmw-dme-patchset/1",
+  "target": "Siemens MS42 (software 0110C6 and relatives)",
+  "notes": [
+    "These are TEMPLATES. 'offset', 'original' and 'patched' are intentionally blank.",
+    "Fill them with bytes you have derived and VERIFIED on your own dump, then set",
+    "'verified' to true. The tool refuses to apply a patch while the payload is blank",
+    "or 'verified' is false (unless you pass --force-unverified for your own bytes).",
+    "'original' is the exact bytes expected at 'offset' in a stock bin of this version.",
+    "If they do not match the file, the patch is rejected - that is the wrong-version guard.",
+    "Offsets are file offsets into the 512 KB (0x80000) image. Bytes are hex, e.g. \"3E 75 20\".",
+    "The MS42 uses the same DS2 flash routine as the MS43 (see findings/08), but it is",
+    "bench-only in this toolbox for now, and no MS42 program _mon offsets are mapped here -",
+    "so 'touches_mon' is left true until that is worked out. EWS evidence: findings/22."
+  ],
+  "patches": [
+    {
+      "id": "ews_bypass",
+      "name": "Immobilizer (EWS) Bypass",
+      "description": "Program-side edit so the DME no longer requires the EWS handshake and always allows fuel/spark. Effect: starts with no EWS module / any key. For an engine swap or track car you own. See findings/22_EWS_delete.md.",
+      "applies_to": { "family": "MS42", "cal_ver": "0110C6" },
+      "verified": false,
+      "touches_mon": true,
+      "comment_touches_mon": "Kept true because the MS42 program _mon summed set is not mapped in this repo. Set to false only once you have confirmed your EWS offset is outside it.",
+      "comment_status": "STILL A TEMPLATE. No verified EWS-delete byte exists for the MS42 in this repo. Derive it from a C167 disassembly of the program EWS branch (or an active-vs-deleted read pair of the same software), bench-test, then set verified=true. Evidence and next steps: findings/22_EWS_delete.md.",
+      "edits": [
+        { "section": "program", "offset": null, "original": "", "patched": "", "note": "EWS-check branch / enable flag (fill from your dump - see findings/22_EWS_delete.md)" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "cs_bypass",
+      "name": "Checksum Bypass",
+      "description": "Calibration-side edit that disables the calibration checksum check, so edited maps do not trip a fault. Boot and program checksums are still corrected normally - only the calibration check is disabled.",
+      "applies_to": { "family": "MS42", "cal_ver": "0110C6" },
+      "verified": false,
+      "touches_mon": false,
+      "comment_status": "STILL A TEMPLATE. Fill from your own dump and bench-test before use.",
+      "edits": [
+        { "section": "calibration", "offset": null, "original": "", "patched": "", "note": "cal checksum verify routine -> skip/return-ok (fill from your dump)" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": ["calibration"]
+    }
+  ]
+}

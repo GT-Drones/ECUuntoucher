@@ -41,7 +41,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 | Edit maps | ✅ | 151 built-in definitions, or your own `.xdf`. "Find best match" ranks them |
 | Correct checksums | ✅ | every family in the table below, except where it says otherwise |
 | Save | ✅ | always a new file; the original is never changed |
-| Binary patches | 🟡 | the engine works, but the two included MS43 patches are blank templates |
+| Binary patches | 🟡 | the engine works, but the included MS43/MS42 patches (EWS and checksum) are blank templates |
 | K-line diagnostics | 🟡 | MS41, MS42, MS43. Ident and battery voltage; other live values and fault memory are untested on a car |
 | Read a backup over the cable | 🟡 | read twice and compared; not yet proven on an ECU |
 | EEPROM programmer | 🟡 | needs a programmer you build yourself |
@@ -180,10 +180,12 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 - **Not recomputed:** two 32-bit sums over the monitoring (`_mon`) values. They are kept as they are, and only matter if you change such a value.
 - **Maps:** ms4x-net v1.16 for `430037`, `430055`, `430056`, `430064`, `430066` and `430069`, with 3,406 to 3,745 items each. Every axis matches real reads, except on `430064` and `430066`, where no read was available. Checksums and layout are tested on `430069` only, and the page warns on the others. ([findings/21](findings/21_more_definitions.md))
 - **MS43X001:** checked entry by entry on the five release files, with two mistakes in the published definition corrected. All three CRC16 match on all five. ([findings/13](findings/13_MS43X001_definition.md))
+- **EWS delete:** template only, no verified byte. The delete would be an OBD program-side edit; our 13 stock reads expose no pairing to derive it from. ([findings/22](findings/22_EWS_delete.md))
 
 ### MS42
 - **Checksums:** calibration and boot verified on 16 stock `0110C6` reads. The program rule rests on one reference, and the page says so. They need a full 512 KB read.
 - **Maps:** ms4x-net v1.3 for `0110C6`, with 2,308 items. Every axis matches. Other software, such as `0110AD`, has other addresses and no definition. ([findings/21](findings/21_more_definitions.md))
+- **EWS delete:** template only (`patches/ms42_patches.json`), no verified byte, and bench-only here for now. ([findings/22](findings/22_EWS_delete.md))
 
 ### MS41
 - **Checksums:** boot, program and all 16 or 17 calibration sums, on 256 KB and 24 KB files. Verified on two programs and five calibrations. ([findings/12](findings/12_MS41_checksums.md))
@@ -298,9 +300,15 @@ The Patches tab, and `patch-list` / `patch-apply` in the Python tool, apply name
 - **Program and boot checksums are always corrected.** So is the calibration's, if the patch edits it. Only a patch that says so may switch off the calibration check.
 - **Monitoring values.** A patch marked as touching the `_mon` area needs an extra confirmation, because that sum can't be recomputed here.
 
-**The two included MS43 patches do nothing yet.** "Immobilizer (EWS) Bypass" and "Checksum Bypass" are templates without addresses or bytes, and the tool refuses to apply them. You fill in what you have worked out and tested on your own ECU. The first is meant for an engine swap or track car that you own.
+**The included patches do nothing yet.** `patches/ms43_patches.json` and `patches/ms42_patches.json` each carry an "Immobilizer (EWS) Bypass" and a "Checksum Bypass", and both are templates without addresses or bytes, so the tool refuses to apply them. You fill in what you have worked out and tested on your own ECU.
 
-Clearing the immobiliser data ("virginizing") is a boot-mode job that the toolbox does not do.
+### EWS delete (immobiliser delete)
+
+For an engine swap or a track car **you own**, so a DME runs without being paired to that car's EWS module and key. It is a small **program-side** edit that makes the DME always release fuel and spark, not a change to the EWS/ISN pairing data — that pairing lives in the one-time-programmable boot area the toolbox never writes, and changing it ("virginising") is a boot-mode job this toolbox does not do.
+
+> ⚠️ EWS delete is also how a stolen DME is made to run. Only do this on a car you own or are authorised to work on.
+
+**No ECU has a verified EWS-delete byte yet, and the tool will not fabricate one.** The 13 stock MS43 `430069` reads are byte-identical from `0x00000` to `0x6FFFF`, so they show no per-car pairing to work backwards from, and the project has no C167 disassembler. To fill a template you need a disassembly of the program's EWS branch, or an active-vs-deleted read pair of the same software, then a bench test. What is worked out and what each ECU still needs is set out per ECU in [findings/22](findings/22_EWS_delete.md). In short: the MS43 delete would be an **OBD** job (the branch is in the program region the toolbox flashes); the MS45 delete sits in a program region the toolbox does **not** flash, so it would need the bench even once found; the rest are bench-only here.
 
 ## Python tool
 
@@ -414,7 +422,7 @@ This is a last resort for a DME that no longer answers on the K-line, not a norm
 | `xdf/` | 151 map definitions and their `index.json`. Keep it beside `index.html` |
 | `dumps/` | sample reads for the Inspect tab: 16 stock MS42 `0110C6` files and four M5.2 reads. A fifth M5.2 file is corrupted, kept for reference and not listed in the page |
 | `ecutool.py`, `ecutool_gui.py` | the Python tool |
-| `patches/ms43_patches.json` | the two patch templates |
+| `patches/ms43_patches.json`, `patches/ms42_patches.json` | EWS-bypass and checksum-bypass patch templates (blank, version-locked) |
 | [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) | the test that must pass before cable writing is unlocked |
 | `findings/` | how everything was worked out, with scripts to repeat the checks |
 | `tools/` | scripts and data that build the map definitions. The page doesn't use them |
@@ -436,6 +444,7 @@ To run the page on your own computer, serve the folder over HTTP, for example wi
 | [`14`](findings/14_M17.md), [`18`](findings/18_older_DMEs.md) | M1.7; older Motronic and MS40 |
 | [`15`](findings/15_BMS46.md), [`16`](findings/16_BMS43.md) | BMS46; BMS43 |
 | [`21`](findings/21_more_definitions.md) | MS42, MS43, MS45, MSS52 and further MS41 definitions |
+| [`22`](findings/22_EWS_delete.md) | EWS (immobiliser) delete: per-ECU status, evidence, what each still needs |
 
 ## Diagnostic trace attempt
 
