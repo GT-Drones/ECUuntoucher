@@ -2527,6 +2527,13 @@ const FLASH_DRIVERS = {
     ],
     protect:    ["boot", "ews", "low"],              // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
+    // Last file offset actually written in each region. The top 16 bytes of each
+    // flashed region (file 0x6FFF0 / 0x7FFF0) hold a 4-byte "block-valid" marker
+    // (90 48 24 42 / 42 24 48 90), not a checksum — the ECU's boot software writes
+    // it itself, so both reference flashers skip it (findings/19: write 393200 /
+    // 65519; nfsx/ms42-wiki skips the same trailer). The real CRC16 sit lower,
+    // inside the written range (findings/10).
+    writeEnd:   { program: 0x6FFEF, cal: 0x7FFEE },
     // Security access IS required to erase/write (correction: the earlier "no
     // seed/key" was true for READ only). The algorithm is weak and fully public
     // — not a secret BMW key — but the handshake is mandatory; erase returns
@@ -2665,7 +2672,11 @@ function drvForbidden(drv, a, b) {
 }
 function drvWriteRanges(drv, modeKey) {
   const names = drv.writeModes[modeKey] || drv.writeModes.cal;
-  const r = names.map(n => drv.regions[n]).filter(Boolean);
+  const r = names.map(n => {
+    const g = drv.regions[n]; if (!g) return null;
+    const end = drv.writeEnd && drv.writeEnd[n];   // stop before a block-valid marker, if the driver names one
+    return [g[0], (end != null && end < g[1]) ? end : g[1]];
+  }).filter(Boolean);
   for (const [a, b] of r) if (drvForbidden(drv, a, b)) throw new Error("internal: write range hits a protected region");
   return r;
 }

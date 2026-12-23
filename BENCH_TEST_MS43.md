@@ -64,12 +64,15 @@ This is the step that is currently gated off. To run it you temporarily enable
 the writer **on a test build**, do a **calibration-only** write of an image you
 can verify, and confirm the read-back.
 
-> **Settle this before any write.** The reference flasher stops 17 bytes before
-> the end of the calibration (last byte `0x7FFEE`) and 16 before the end of the
-> program (last byte `0x6FFEF` in the file). The page's writer goes on to the
-> very end. In the stock files that tail holds a 4-byte value at `0x7FFF0` and
-> `0x6FFF0`, which the ECU may set itself. Do not run steps 3 and 4 until this
-> is resolved.
+> **Note on the write ranges (resolved).** The writer stops at file `0x7FFEE`
+> for the calibration and `0x6FFEF` for the program, the same ranges both
+> reference flashers use (`findings/19`: 65519 / 393200 bytes). The 16 bytes at
+> the top of each region (`0x7FFF0`, `0x6FFF0`) hold a 4-byte block-valid marker
+> (`42 24 48 90` / `90 48 24 42`), not a checksum — the ECU's boot software
+> writes it itself, so the flasher must not. The real CRC16 sit lower, inside
+> the written range (`findings/10`). On the bench, after a write, read the
+> region back: the marker should be set by the ECU, and all three CRC16 should
+> verify (step 4 below).
 
 1. Build the image: take the backup from step 2, make one tiny, reversible
    calibration change on the **Maps** tab, **Save** (the page re-fixes the MS43

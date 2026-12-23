@@ -238,6 +238,8 @@ Everything here is in [findings/18](findings/18_older_DMEs.md).
 | MS43 | DS2 over K-line | Commands and address map are worked out, agree with two public flashers, and pass a test against a simulated ECU. Not tried on a real one. ([findings/19](findings/19_MS43_flash_fieldencoding.md)) |
 | MS45 | KWP2000 | Calibration area confirmed at `0x40000`, and BMW's flash commands decoded. The write sequence in the page is unproven. ([findings/07](findings/07_MS45_region_map.md)) |
 
+The writer stops at file `0x7FFEE` (calibration) and `0x6FFEF` (program), the ranges both reference flashers use. The 16 bytes above each (`0x7FFF0`, `0x6FFF0`) are a block-valid marker the ECU sets itself, not a checksum, so the writer leaves them alone ([findings/19](findings/19_MS43_flash_fieldencoding.md)).
+
 Three things about the MS43 correct what earlier versions of this README said:
 - **It needs an unlock.** The ECU refuses to erase without a short handshake. The formula is weak and public, not a secret BMW key.
 - **The program isn't where the file has it.** It stands at `0x10000` in the file and at `0x90000` in the ECU's flash. The calibration is at `0x70000` in both.

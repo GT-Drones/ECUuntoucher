@@ -103,6 +103,26 @@ for the whole program section. The firmware/software-version strings the ECU
 reports are read at `file 0x6FFBA/0x6FFCC + 0x80000`, confirming the `+0x80000`
 program offset.
 
+## The block-valid markers at the top of each region (do not write them)
+
+The write lengths above (program 393200, calibration 65519) stop short of the end
+of each region on purpose. The top 16 bytes of each flashed region hold a 4-byte
+marker, the same in every one of 13 stock `430069` reads:
+
+| file offset | bytes | region |
+|---|---|---|
+| `0x6FFF0` | `90 48 24 42` | program |
+| `0x7FFF0` | `42 24 48 90` | calibration |
+
+They are byte-mirrors of each other, constant across cars (so not a per-car
+checksum), and each appears exactly once in the 512 KB image. nfsx/ms42-wiki
+describes the same pair on MS42 (`42 24 48 90` at the cal trailer, `90 48 24 42`
+at the program header) and reads them as **block-valid markers the boot software
+writes itself, not checksums**. Both reference flashers skip them, and so does
+this writer (`writeEnd` in the `ms43` driver). The real CRC16 sit lower, inside
+the written range (`findings/10`). After a bench write, read the region back: the
+ECU should have set the marker, and all three CRC16 should still verify.
+
 The calibration is 1:1. A **calibration-only** flash (file `0x70000–0x7FFFF`, or
 a 64 KB cal dump at src 0) is the low-risk path and the one to prove first.
 
