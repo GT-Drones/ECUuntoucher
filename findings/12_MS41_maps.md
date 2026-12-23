@@ -38,8 +38,8 @@ front of each axis the number of points. A definition is right only if both agre
 | 0912 | 245 of 245 | 0 |
 
 The page runs this test when an MS41 definition is loaded, in place of the value-range test:
-nearly every MS41 value range is as wide as the stored number allows, so that test passes
-almost anything.
+nearly every MS41 value range is as wide as the stored number allows, so a wrong
+definition still scored about 90% on it.
 
 **Constants.** They have no such pointers. The evidence is that most keep their value between
 versions. Counting how many equal the 0641 file, at the mapped address and shifted by 1 to 3 items:
@@ -63,8 +63,8 @@ passed as often as the right ones, because the program reads nearly every byte t
 - Two tables of bytes were marked as floating point, which the page refuses.
 - 0912 has the rev limits and the full-load VANOS switch as tables over vehicle speed. Seven items were
   added for them. Which one is automatic or manual follows Diolum.
-- Constants that 0941, 0942 or 0912 never read say so in their description. Most belong to the
-  European version without catalyst control.
+- Constants that 0941, 0942 or 0912 never read say so in their description. Most are
+  from the catalyst variant set (`cat_var`).
 
 ## Limits
 - About 270 US-only items (misfire, EVAP, secondary air, rear O2 sensors) are not included.
