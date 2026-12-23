@@ -735,5 +735,35 @@
     "version": "0912",
     "ms41": "0912",
     "checked": true
+  },
+  {
+    "file": "BMS46_F000_1430940.xdf.gz",
+    "name": "BMS46_F000_1430940",
+    "binSize": 262144,
+    "mask": "E46 316i/318i M43TU (BMS46)",
+    "app": "BMS46 program F000 (1430940), 256 KB and 32 KB files",
+    "version": "F000",
+    "bms46": "F000",
+    "checked": true
+  },
+  {
+    "file": "BMS46_EF00_1430186.xdf.gz",
+    "name": "BMS46_EF00_1430186",
+    "binSize": 262144,
+    "mask": "E46 M43TU (BMS46, early)",
+    "app": "BMS46 program EF00 (1430186), 256 KB and 32 KB files",
+    "version": "EF00",
+    "bms46": "EF00",
+    "checked": true
+  },
+  {
+    "file": "BMS46_D100_1430633.xdf.gz",
+    "name": "BMS46_D100_1430633",
+    "binSize": 262144,
+    "mask": "M43 B19 (BMS46, older program)",
+    "app": "BMS46 program D100 (1430633), 256 KB and 32 KB files",
+    "version": "D100",
+    "bms46": "D100",
+    "checked": true
   }
 ]

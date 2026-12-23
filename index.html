@@ -107,6 +107,7 @@
         <option value="ms41">MS41 - E36 M50/M52 6-cyl</option>
         <option value="s54">S54 - E46 M3, Z3/Z4 M, CSL (MSS54)</option>
         <option value="m5_2">Bosch M5.2 - M44 4-cyl (318is/ti, Z3 1.9)</option>
+        <option value="bms46">BMS46 - M43 4-cyl (E46 316i/318i, late E36)</option>
         <option value="m17">M1.7 - E36 M42 4-cyl</option>
         <option value="other">Other / older Motronic</option>
       </select>
@@ -145,7 +146,8 @@
       <div style="margin-top:4px"><label>Checksums:</label>
         <button id="csVerify">Verify checksums</button>
         <button id="csFix">Fix calibration checksum</button>
-        <button id="csFixAll">Fix all checksums</button></div>
+        <button id="csFixAll">Fix all checksums</button>
+        <button id="swapBytes" title="Swaps every pair of bytes and saves the result as a new file. Some tools read a BMS46 this way round.">Save byte-swapped copy</button></div>
       <div style="margin-top:4px"><label>Save section:</label>
         <select id="secSel" style="max-width:200px"></select>
         <button id="secSave">Save</button></div>
@@ -350,6 +352,7 @@ const PROFILES = {
   ms41: { proto: "ds2", addr: 0x12 },
   s54:  { proto: null,  addr: null },  // MSS54 protocol not configured here
   m5_2: { proto: null,  addr: null },  // Bosch M5.2, different protocol
+  bms46:{ proto: null,  addr: null },  // DS2 at 0x12 like MS4x, but untested here
   m17:  { proto: null,  addr: null },  // protocol unconfirmed
   other:{ proto: null,  addr: null }
 };
@@ -704,7 +707,7 @@ const CS_MS43_ADD = [
   { name: "Calibration _mon addition", at: 0x72FFC }
 ];
 const CS_BOOT_MS43 = CS_MS43[0]; // kept for any older references
-function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : f === "M5.2" ? csM52Blocks(d) : f === "MS41" ? csMs41Blocks(d) : []; }
+function csBlocksFor(d) { const f = detectVersion(d).family; return f === "MS42" ? CS_BLOCKS : f === "MS43" ? CS_MS43 : f === "M5.2" ? csM52Blocks(d) : f === "MS41" ? csMs41Blocks(d) : f === "BMS46" ? csBms46Blocks(d) : []; }
 
 // ---------- Bosch M5.2 (M44) checksums ----------
 // Decoded from the ECU's own check routine (0x2D78 onwards in the USA Z3 full
@@ -841,6 +844,57 @@ function csMs41Blocks(d) {
     note: "confirmed on 2 full reads with different program code" });
   return out;
 }
+// ---------- BMS46 (M43) checksums ----------
+// CRC-16 as on MS4x, start 0, stored big-endian. Reproduced on real reads; see findings/15.
+//   Boot         0x0000 up to the address held at 0x3F42, stored there.
+//   Program      ranges and end pointers from the table at 0x14200 (group 1), one running CRC.
+//   Calibration  0x8040 up to the address held at 0xFFF6, stored there.
+// Addresses are ECU addresses. A 256 KB read starts at 0. A 32 KB read holds the calibration
+// only and starts at 0x8000 or 0x8010, depending on the tool that made it.
+const BMS46_FULL = 0x40000, BMS46_CAL = 0x8000;
+function bms46Layout(d) {
+  for (const start of d.length === BMS46_FULL ? [0] : d.length === BMS46_CAL ? [0x8000, 0x8010] : []) {
+    const at = 0x8010 - start, id = asciiAt(d, at, 16);
+    if (/^011197[0-9A-Z]{10}$/.test(id) && asciiAt(d, 0x8040 - start, 3) === "BMS") return { start, id, program: id.slice(8, 12) };
+    if (/^101179[0-9A-Z]{10}$/.test(id)) return { start, id, swapped: true };
+  }
+  return null;
+}
+const bms46Base = d => { const l = bms46Layout(d); return l ? -l.start : 0; };   // definitions hold ECU addresses
+function csBms46Blocks(d) {
+  const { start, swapped } = bms46Layout(d), full = start === 0, out = [];
+  if (swapped) return [];
+  const be32 = a => (d[a - start] << 24 | d[a - start + 1] << 16 | d[a - start + 2] << 8 | d[a - start + 3]) >>> 0;
+  const end = be32(0xFFF6), calOk = end > 0x8040 && end <= 0xFFFA && be32(0xFFFC) === 0x0055FFAA;
+  out.push({ name: "Calibration", at: end - start, init: 0, be: true, cal: true, layoutOk: calOk,
+    ranges: calOk ? [[0x8040 - start, end - 1 - start]] : [], note: "confirmed on 10 different calibrations" });
+  if (!full) return out;
+  const ranges = []; let store = 0, ok = true, a = 0x14200;
+  for (; a < 0x14250 && d[a] !== 0xFF; a += 16) {
+    if (d[a + 1] !== 1) continue;                       // group 1 is the program
+    const from = be32(a + 4), max = be32(a + 8), ptr = be32(a + 12), to = ptr < 0x3FFFC ? be32(ptr) : 0;
+    if (from < 0x10000 || to <= from || to > 0x3FFFE) { ok = false; break; }
+    ranges.push([from, Math.min(to - 1, max)]); store = to;
+  }
+  ok = ok && ranges.length > 0 && d[a] === 0xFF;
+  out.push({ name: "Program", at: store, init: 0, be: true, layoutOk: ok, ranges: ok ? ranges : [], note: "confirmed on 2 different programs" });
+  const boot = be32(0x3F42);
+  if (be32(0) !== 0xFFFFFFFF)                           // many tools can't read the boot area and leave it blank
+    out.push({ name: "Boot", at: boot, init: 0, be: true, layoutOk: boot > 0x400 && boot < 0x3FFE,
+      ranges: [[0, boot - 1]], note: "confirmed on full reads, all with the same boot code" });
+  return out;
+}
+$("swapBytes").onclick = () => {
+  if (!dump) { say("Inspect a file first."); return; }
+  if (dump.length & 1) { say("This file has an odd number of bytes, so its bytes can't be swapped in pairs."); return; }
+  const out = dump.slice();
+  for (let i = 0; i < out.length; i += 2) { out[i] = dump[i + 1]; out[i + 1] = dump[i]; }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+  link.download = dumpName.replace(/\.[^.]*$/, "") + "_swapped.bin"; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  say("Saved a copy with every pair of bytes swapped. The loaded file is unchanged. Write a file back only in the byte order your tool reads.");
+};
 // One line per checksum, except that MS41's calibration sections (up to 17) are
 // counted together and only the wrong ones are listed.
 function csLines(st) {
@@ -862,8 +916,8 @@ function csFixCal(d) {
 // Stored value of a block, and writing one back, in the byte order that block uses.
 function csStored(d, blk) { return blk.be ? d[blk.at] << 8 | d[blk.at + 1] : d[blk.at] | d[blk.at + 1] << 8; }
 function csPut(d, blk, v) { d[blk.at + (blk.be ? 1 : 0)] = v & 0xFF; d[blk.at + (blk.be ? 0 : 1)] = v >>> 8; }
-const csSupportedSize = d => d.length === MS42.size || (["M5.2", "MS41"].includes(detectVersion(d).family) && csBlocksFor(d).length > 0);
-const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, or a 128 KB or 16 KB M5.2 dump";
+const csSupportedSize = d => d.length === MS42.size || (["M5.2", "MS41", "BMS46"].includes(detectVersion(d).family) && csBlocksFor(d).length > 0);
+const CS_SIZES = "a 512 KB MS42/MS43 dump, a 256 KB or 24 KB MS41 dump, a 128 KB or 16 KB M5.2 dump, or a 256 KB or 32 KB BMS46 dump";
 function csEntry(d, at) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const cnt = v.getUint16(at + 2, true), ranges = [];
@@ -921,13 +975,13 @@ $("csFix").onclick = () => {
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
   const blk = csBlocksFor(dump).find(b => b.name === "Calibration" || b.cal);
-  if (!blk) { say("Calibration correction is only available for MS41, MS42, MS43 and M5.2 files."); return; }
+  if (!blk) { say("Calibration correction is only available for MS41, MS42, MS43, M5.2 and BMS46 files."); return; }
   const fixed = dump.slice(), done = csFixCal(fixed);
   if (!done) { say("Calibration block table is not readable, so it was not corrected."); return; }
   if (done.every(([, was, now]) => was === now)) say("Calibration checksum was already correct. Saving an unchanged copy.");
   else {
     for (const [name, was, now] of done) if (was !== now) say(`${name} checksum ${h16(was)} -> ${h16(now)}.`);
-    if (dump.length !== MS41_CAL) say(`${fam === "M5.2" ? "The program checksum was" : "Boot and program checksums were"} not touched.`);
+    if (dump.length !== MS41_CAL && dump.length !== BMS46_CAL) say(`${fam === "M5.2" ? "The program checksum was" : "Boot and program checksums were"} not touched.`);
   }
   if (fam === "MS43") say("MS43: the two 32-bit _mon addition checksums are preserved as stored. If you changed any monitoring (_mon) parameter, correct those with a bench-verified tool.");
   const broke = csRegress(dump, fixed);
@@ -961,6 +1015,12 @@ function detectVersion(d) {
     if (d.length === MS41_FULL) r.ident = asciiAt(d, 0x2025 ^ ms41.flip, 7);
     return r;
   }
+  const bms = bms46Layout(d);
+  if (bms) {
+    r.family = "BMS46"; r.bms46 = bms; r.calVer = bms.id;
+    if (bms.start === 0 && !bms.swapped) r.ident = asciiAt(d, 0x3FCD4, 7);
+    return r;
+  }
   if (d.length === 0x8000) { r.calOnly = true; r.calVer = asciiAt(d, 8, 6); return r; }
   if (d.length !== 0x80000) return r;
   const ident = asciiAt(d, 0x3F80, 64);
@@ -985,6 +1045,15 @@ function reportVersion(v, d) {
     const sw = ms41Software(d), e = catalog.find(c => c.ms41 === sw);
     say(e ? `Software ${sw}: press "Find best match" in the map viewer to select its definition (${e.name}).`
           : `Software ${sw}: no built-in map definition for this version. The built-in MS41 ones have other addresses, so don't use them on this file.`);
+    return;
+  }
+  if (v.family === "BMS46") {
+    if (v.bms46.swapped) { say("BMS46 (BMW M43 4-cyl), but every pair of bytes in this file is swapped. Press 'Save byte-swapped copy' and inspect that copy instead. If your tool reads files this way round, swap the finished file back before writing it."); return; }
+    say(`BMS46 (BMW M43 4-cyl).  Software: ${v.calVer}${v.ident ? "    BMW no. " + v.ident : ""}`);
+    say(d.length === BMS46_CAL ? `32 KB calibration read, starting at ECU address ${hx(v.bms46.start)}.` : "256 KB full read.");
+    const e = catalog.find(c => c.bms46 === v.bms46.program);
+    say(e ? `Program ${v.bms46.program}: press "Find best match" in the map viewer to select its definition (${e.name}).`
+          : `Program ${v.bms46.program}: no built-in map definition for this version. The built-in BMS46 ones have other addresses, so don't use them on this file.`);
     return;
   }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
@@ -1176,6 +1245,19 @@ function preWriteCheck(orig, out) {
     else warn.push(flip ? "this file is in programmer order (16 KB pages swapped); write it only with a tool that expects that order" : "this file is in ECU address order, not programmer order; do not write it straight to the flash chip");
     warn.push("MS41 calibrations only suit the matching software; check the calibration ID against your DME");
     warn.push("the MS41 checksums match real reads, but a file corrected here has not yet been run on an ECU");
+  } else if (v.family === "BMS46") {
+    if (v.bms46.swapped) stop.push("every pair of bytes in this file is swapped, so nothing in it could be checked");
+    for (const x of csStatus(out)) {
+      if (!x.layoutOk) stop.push(`the ${x.blk.name} checksum could not be located, so it was not checked`);
+      else if (!x.ok) stop.push(`the ${x.blk.name} checksum is wrong (stored ${h16(x.stored)}, should be ${h16(x.calc)}). Use "Fix all checksums"`);
+    }
+    const start = v.bms46.start;
+    if (changedRanges(orig, out).some(([a, b]) => a + start < 0x8078 && b + start >= 0x8010)) stop.push("the software ID at the start of the calibration changed; the ECU compares it with the program and rejects a mismatch");
+    if (out.length === BMS46_CAL) warn.push("this is a 32 KB calibration-only read, so the program checksum is not in it and was not checked");
+    else if (asciiAt(out, 0x3FCB0, 12) !== v.calVer.slice(0, 12)) stop.push(`the calibration (${v.calVer}) does not belong to the program in this file (${asciiAt(out, 0x3FCB0, 12)})`);
+    if (start === 0x8010) warn.push("this 32 KB file starts at ECU address 0x8010; tools that expect one starting at 0x8000 would write it 16 bytes out of place");
+    warn.push("BMS46 calibrations only suit the matching program; check the software ID against your DME");
+    warn.push("the BMS46 checksums match real reads, but a file corrected here has not yet been run on an ECU");
   } else if (xdf && (xdf.legacy || xdf.noChecksum) && v.family !== "MS42" && v.family !== "MS43") {
     if (out.every(x => x === 0xFF) || out.every(x => x === 0x00)) stop.push("the file is entirely blank (all 0xFF or all 0x00)");
     const okSz = [xdf.binSize, xdf.fullSize].filter(Boolean);
@@ -1231,7 +1313,7 @@ function ds2IsReadOnly(data) {
 $("csFixAll").onclick = async () => {
   if (!dump || !csSupportedSize(dump)) { say(`Inspect ${CS_SIZES}, first.`); return; }
   const fam = detectVersion(dump).family;
-  if (!csBlocksFor(dump).length) { say("Checksum correction is only available for MS41, MS42, MS43 and M5.2 files."); return; }
+  if (!csBlocksFor(dump).length) { say("Checksum correction is only available for MS41, MS42, MS43, M5.2 and BMS46 files."); return; }
   const st = csStatus(dump);
   for (const x of st.filter(x => !x.layoutOk)) say(`  ${x.blk.name}: block table differs from the known layout, so it will not be touched.`);
   const locked = st.filter(x => x.blk.readOnly && x.layoutOk && !x.ok);
@@ -1243,12 +1325,13 @@ $("csFixAll").onclick = async () => {
     const names = risky.map(x => x.blk.name).join(" and ");
     const msg = `About to rewrite the ${names} checksum.\n\n` +
       (risky.some(x => x.blk.name === "Program") && fam === "MS42" ? "The program checksum method is confirmed on one stock reference only. " : "") +
-      (risky.some(x => x.blk.name === "Boot") ? "The boot section can't be rewritten over OBD; a changed boot area needs boot-mode flashing. " : "") +
+      (risky.some(x => x.blk.name === "Boot") && fam !== "BMS46" ? "The boot section can't be rewritten over OBD; a changed boot area needs boot-mode flashing. " : "") +
       "\n\nThe corrected file is re-checked before saving. Continue?";
     if (!ask(msg)) { say("Cancelled. Nothing was saved."); return; }
   }
-  if (risky.some(x => x.blk.name === "Boot")) say("Note: the boot checksum was wrong, which means the bootloader area differs from what its checksum expects. That area is one-time programmable and holds the immobilizer data; a changed boot area needs boot-mode flashing, and a 512 KB file read over OBD must never be written in boot mode.");
-  if (risky.some(x => x.blk.name === "Program")) say(fam === "M5.2" || fam === "MS41" ? `Note: the ${fam} program checksum is confirmed on two full reads. If you did not change program code yourself, a wrong value here points to a bad read or an earlier edit.` : fam === "MS43" ? "Note: the MS43 program checksum start value is verified against 13 stock bins; its range table is read from the file." : "Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
+  if (fam === "BMS46") say("Note: normal map edits only change the calibration checksum. If you did not change program or boot code yourself, a wrong value there points to a bad read.");
+  else if (risky.some(x => x.blk.name === "Boot")) say("Note: the boot checksum was wrong, which means the bootloader area differs from what its checksum expects. That area is one-time programmable and holds the immobilizer data; a changed boot area needs boot-mode flashing, and a 512 KB file read over OBD must never be written in boot mode.");
+  if (fam !== "BMS46" && risky.some(x => x.blk.name === "Program")) say(fam === "M5.2" || fam === "MS41" ? `Note: the ${fam} program checksum is confirmed on two full reads. If you did not change program code yourself, a wrong value here points to a bad read or an earlier edit.` : fam === "MS43" ? "Note: the MS43 program checksum start value is verified against 13 stock bins; its range table is read from the file." : "Note: the program checksum method is confirmed on one stock reference only. Compare the corrected value against a known-good file if you can.");
   const out = dump.slice();
   for (const x of bad) { csPut(out, x.blk, x.calc); say(`${x.blk.name} checksum ${h16(x.stored)} -> ${h16(x.calc)}`); }
   const after = csStatus(out);
@@ -1419,9 +1502,13 @@ function buildModel(item, d) {
   const xn = axes.x ? num(ktext(axes.x, "indexcount")) : NaN, yn = axes.y ? num(ktext(axes.y, "indexcount")) : NaN;
   const rows = sp.rows || yn || 1, cols = sp.cols || xn || 1;
   if (rows * cols > 4096) return null;
+  const hd = kid(el, "MAPHEADER");     // BMS46: the ECU keeps input, output and size in front of each map
+  if (hd && (sp.addr < 0 || sp.addr >= d.length)) return null;
+  const hdAt = hd ? num(hd.getAttribute("address")) + xdf.base : 0;
+  const hdOk = hd ? hd.getAttribute("bytes").match(/../g).every((b, i) => d[hdAt + i] === parseInt(b, 16)) : null;
   const zlim = limitsOf(axes.z);
   const bosch = [boschAxis(axes.x, cols, d, xdf.base), boschAxis(axes.y, rows, d, xdf.base)].filter(b => b !== null);
-  return { title, lim: zlim, axesOk: bosch.length ? bosch.every(Boolean) : null, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
+  return { title, lim: zlim, axesOk: hd ? hdOk : bosch.length ? bosch.every(Boolean) : null, kind: "table", units: ktext(axes.z, "units"), desc: ktext(el, "description"), dp: num(ktext(axes.z, "decimalpl")),
            sp, math: m, rows, cols, colMajor: sp.colMajor, xs: axisValues(axes.x, cols, d, xdf.base, xdf.lsb), ys: axisValues(axes.y, rows, d, xdf.base, xdf.lsb),
            xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
 }
@@ -1474,6 +1561,7 @@ function xdfWarn(fileName) {
   const v = detectVersion(dump);
   if (xdf.base512 != null) xdf.base = dump.length === 0x80000 ? xdf.base512 : 0;   // MS43 definitions describe the calibration region only
   if (xdf.ms41) xdf.base = ms41Base(dump);
+  if (xdf.bms46) xdf.base = bms46Base(dump);
   if (xdf.seg) xdf.segOn = !!xdf.fullSize && dump.length === xdf.fullSize;
   if (xdf.seg) {
     if (xdf.segOn) say(`This definition describes a ${xdf.binSize / 1024} KB partial dump. Its addresses were mapped into your ${dump.length / 1024} KB full image (partial = ${xdf.seg.map(([f, l, t]) => hx(t) + "-" + hx(t + l - 1)).join(" + ")}).`);
@@ -1489,11 +1577,16 @@ function xdfWarn(fileName) {
       say(`MS41 definition applied at base ${hx(xdf.base)} (the calibration in this file).`);
       if (sw !== xdf.ms41) say(`Warning: this definition is for MS41 software ${xdf.ms41}, but the file's calibration is software ${sw}. Addresses differ between versions, so don't edit with it.`);
     }
+  } else if (xdf.bms46) {
+    const l = bms46Layout(dump);
+    if (!l) say("Warning: this definition is for a BMS46 file (256 KB or 32 KB), and this file isn't one. Don't trust the values shown.");
+    else if (l.swapped) say("Warning: every pair of bytes in this file is swapped, so no map can be read. Use 'Save byte-swapped copy' and load that.");
+    else if (l.program !== xdf.bms46) say(`Warning: this definition is for BMS46 program ${xdf.bms46}, but the file is program ${l.program}. Addresses differ between them, so don't edit with it.`);
   } else if (xdf.base512 != null) {
     if (dump.length === 0x80000) say(`MS43 definition applied at base ${hx(xdf.base)} (the calibration region of a 512 KB dump).${xdf.checked ? "" : " This software version has not been checked against a real dump here."}`);
     else if (dump.length !== 0x10000) say("Warning: this MS43 definition expects a 512 KB dump or the 64 KB calibration slice.");
   } else if (dump.length === 0x80000 && xdf.base === 0) say("Warning: this definition has base offset 0 (a 32 KB calibration-only file) but the dump is 512 KB. Addresses will be wrong; use the 512K definition.");
-  if (!xdf.legacy && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
+  if (!xdf.legacy && !xdf.bms46 && xdf.base512 == null && dump.length === 0x8000 && xdf.base !== 0) say("Warning: this definition expects a 512 KB dump but the dump is 32 KB. Use the 32K definition.");
   if (ensureWork()) xdfFit();
   if (!xdf.legacy && xdf.base512 == null && /^[0-9A-Z]{6}$/.test(v.calVer || "") && fileName && fileName.indexOf(v.calVer) < 0) say(`Warning: the dump's software ID is ${v.calVer} but the definition file name doesn't mention it. Check they match before trusting any value.`);
 }
@@ -1545,6 +1638,7 @@ function mapSelect(i) {
   if (!xdf || !ensureWork()) return;
   if (xdf.warnedFor !== dump) { xdfWarn(xdf.fileName); xdf.warnedFor = dump; }
   const m = buildModel(xdf.items[i], work);
+  if (!m && xdf.bms46 && dump.length === BMS46_CAL) { say(`${xdf.items[i].title} is in the program, which a 32 KB read doesn't contain.`); return; }
   if (!m) { say("Can't decode " + xdf.items[i].title + " (unsupported layout)."); return; }
   cur = m; renderMap();
 }
@@ -1665,6 +1759,7 @@ async function catFetch(e) {
   p.binSize = e.binSize || p.binSize; p.mask = e.mask; p.app = e.app; p.checked = !!e.checked;
   if (e.base512 != null) p.base512 = e.base512;
   if (e.ms41) p.ms41 = e.ms41;
+  if (e.bms46) p.bms46 = e.bms46;
   if (e.fitTypical != null) p.fitTypical = e.fitTypical;
   if (e.noChecksum) p.noChecksum = true;
   if (e.full) { p.seg = e.full.seg; p.fullSize = e.full.size; }
@@ -1679,7 +1774,7 @@ async function catInit() {
     catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
     sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
     const nChk = catalog.filter(e => e.checked).length;
-    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the MS41 ones, the MS43 430069 one and the S54 ones whose hardware matches a published dump, among others); the older-DME ones are as supplied and untested here.`;
+    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the MS41 and BMS46 ones, the MS43 430069 one and the S54 ones whose hardware matches a published dump, among others); the older-DME ones are as supplied and untested here.`;
   } catch (err) {
     sel.innerHTML = '<option value="">(not available)</option>';
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
@@ -1691,8 +1786,9 @@ $("xdfBuiltinLoad").onclick = async () => {
 };
 $("xdfFind").onclick = async () => {
   if (!dump || !catalog.length) { say("Inspect a dump first (and the built-in list must be available)."); return; }
-  const sw41 = ms41Software(dump);
-  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : catalog.filter(e => e.binSize === dump.length || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
+  const sw41 = ms41Software(dump), b46 = bms46Layout(dump);
+  if (b46 && b46.swapped) { say("Every pair of bytes in this file is swapped. Use 'Save byte-swapped copy' and inspect that."); return; }
+  const cands = sw41 !== null ? catalog.filter(e => e.ms41) : b46 ? catalog.filter(e => e.bms46) : catalog.filter(e => (e.binSize === dump.length && !e.bms46) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
   if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
@@ -1701,6 +1797,7 @@ $("xdfFind").onclick = async () => {
       const p = await catFetch(e);
       if (p.base512 != null) p.base = dump.length === 0x80000 ? p.base512 : 0;
       if (p.ms41) p.base = ms41Base(dump);
+      if (p.bms46) p.base = bms46Base(dump);
       if (p.seg) p.segOn = dump.length === p.fullSize;
       xdf = p; work = dump;
       const { tot, good } = p.ms41 ? ms41Fit() : fitCount();
@@ -1734,8 +1831,12 @@ $("mapSave").onclick = async () => {
   const out = work.slice(), fam = detectVersion(out).family, calIn = (a) => a >= 0x48000 && a <= 0x4FFFF;
   const stray = ranges.filter(([a, b]) => !(calIn(a) && calIn(b)));
   if (stray.length && fam === "MS42") say(`Warning: ${stray.length} edited range(s) lie outside the calibration section (${stray.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}). The definition may not match this file.`);
-  if ((fam === "M5.2" || fam === "MS41") && csBlocksFor(out).length) {
+  if ((fam === "M5.2" || fam === "MS41" || fam === "BMS46") && csBlocksFor(out).length) {
     const done = csFixCal(out);
+    if (fam === "BMS46") for (const b of csBlocksFor(out).filter(b => b.name === "Program" && b.layoutOk))     // the sensor curves are in the program
+      if (ranges.some(([x, y]) => b.ranges.some(([p, q]) => x <= q && y >= p))) {
+        const was = csStored(out, b), now = csCompute(out, b); csPut(out, b, now); say(`Program checksum ${h16(was)} -> ${h16(now)}.`);
+      }
     if (done) { for (const [name, was, now] of done) if (was !== now || fam === "M5.2") say(`${name} checksum ${h16(was)} -> ${h16(now)}.`); }
     else say("The calibration checksum could not be located, so it was NOT corrected.");
     const broke = csRegress(workSrc, out);
@@ -1763,7 +1864,7 @@ $("mapSave").onclick = async () => {
     const broke = csRegress(workSrc, out);
     if (broke.length) { say("Refusing to save: the result would fail " + broke.join(", ") + ", which passed before."); return; }
     say("The two 32-bit _mon addition checksums are preserved as stored; if you changed a monitoring (_mon) parameter, correct those with a bench-verified tool.");
-  } else say("Not a recognised MS41, MS42, MS43 or M5.2 file; the checksum was NOT corrected.");
+  } else say("Not a recognised MS41, MS42, MS43, M5.2 or BMS46 file; the checksum was NOT corrected.");
   say(`Edited ranges (${ranges.length}):`);
   for (const [a, b] of ranges.slice(0, 20)) say(`  ${hx(a)} - ${hx(b)} (${b - a + 1} bytes)${fam === "MS42" ? "  [" + sectionOf(a) + "]" : ""}`);
   if (ranges.length > 20) say(`  ...and ${ranges.length - 20} more`);

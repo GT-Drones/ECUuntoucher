@@ -5,6 +5,7 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py profiles
   python ecutool.py inspect FILE.bin             detect ECU/software, verify checksums
   python ecutool.py checksum FILE.bin --out FIXED.bin [--fix-all --yes]
+  python ecutool.py swap FILE.bin --out SWAPPED.bin   swap every pair of bytes (some BMS46 reads)
   python ecutool.py diff a.bin b.bin
   python ecutool.py dump MS42 --chip <flashrom chip> --out ms42_car1
   python ecutool.py ident  --port COM3           (or /dev/ttyUSB0)
@@ -17,12 +18,12 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py eeprom read  --port COM3 --chip 95160 --out eeprom_backup.bin
   python ecutool.py eeprom write --port COM3 --chip 95160 --in new.bin --yes   (bench; see warning)
 
-Profiles: MS43, MS42, MS41, S54 (MSS54), M5.2 (Bosch M44), M1.7.
+Profiles: MS43, MS42, MS41, S54 (MSS54), M5.2 (Bosch M44), BMS46 (M43), M1.7.
 Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only).
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
-MS43 430069 detection/checksums, and M5.2 and MS41 checksums, were checked against real files; the K-line fault,
+MS43 430069 detection/checksums, and M5.2, MS41 and BMS46 checksums, were checked against real files; the K-line fault,
 all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
 have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
@@ -43,6 +44,9 @@ PROFILES = {
     "M5.2": {"cars": "Bosch M44 4-cyl (318is/ti, Z3 1.9)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
              "notes": "Bosch Motronic, not a C167; bench/chip"},
+    "BMS46": {"cars": "M43 4-cyl (E46 316i/318i, late E36)", "proto": None, "addr": None,
+              "programmer": "ch341a_spi", "chip": None,
+              "notes": "MC68336 MCU, 256 KB flash; DS2 not wired here"},
     "M1.7": {"cars": "E36 4-cyl (Motronic 1.7/3.x)", "proto": None, "addr": None,
              "programmer": "ch341a_spi", "chip": None,
              "notes": "Often socketed EPROM; confirm protocol and chip"},
@@ -84,6 +88,22 @@ def ms41_layout(d):
     return None
 
 
+# BMS46 (M43, MC68336, 256 KB). Addresses are ECU addresses. A 32 KB read holds the calibration
+# only and starts at 0x8000 or 0x8010, depending on the tool that made it.
+BMS46_FULL, BMS46_CAL = 0x40000, 0x8000
+
+
+def bms46_layout(d):
+    """(ECU address of the first byte, software ID, bytes swapped?), or None if this isn't a BMS46 file."""
+    for start in {BMS46_FULL: (0,), BMS46_CAL: (0x8000, 0x8010)}.get(len(d), ()):
+        ident = bytes(d[0x8010 - start:0x8020 - start])
+        if re.fullmatch(rb"011197[0-9A-Z]{10}", ident) and d[0x8040 - start:0x8043 - start] == b"BMS":
+            return start, ident.decode(), False
+        if re.fullmatch(rb"101179[0-9A-Z]{10}", ident):
+            return start, ident.decode(), True
+    return None
+
+
 def detect_version(d):
     r = {"family": None, "ident": None, "cal_ver": None, "size": len(d)}
     ms41 = ms41_layout(d)
@@ -91,6 +111,12 @@ def detect_version(d):
         cal, flip = ms41
         r.update(family="MS41", cal_ver=ascii_at(d, (cal ^ flip) + 14, 8),
                  ident=ascii_at(d, 0x2025 ^ flip, 7) if len(d) == MS41_FULL else None)
+        return r
+    bms46 = bms46_layout(d)
+    if bms46:
+        start, ident, swapped = bms46
+        r.update(family="BMS46", cal_ver=ident, swapped=swapped,
+                 ident=ascii_at(d, 0x3FCD4, 7) if start == 0 and not swapped else None)
         return r
     if len(d) in (M52_FULL, M52_PARTIAL):
         m = re.search(rb"M5\.2/\d+/\d+", d)      # DAMOS tag, e.g. .../M5.2/11/166/DAMOS40/...
@@ -301,8 +327,46 @@ def cs_ms41_blocks(d):
     return out
 
 
+# BMS46. CRC-16 as on MS4x, start 0, stored big-endian. Reproduced on real reads; see findings/15.
+#   Boot         0x0000 up to the address held at 0x3F42, stored there.
+#   Program      ranges and end pointers from the table at 0x14200 (group 1), one running CRC.
+#   Calibration  0x8040 up to the address held at 0xFFF6, stored there.
+def cs_bms46_blocks(d):
+    start, _, swapped = bms46_layout(d)
+    if swapped:
+        return []
+    be = lambda a: struct.unpack_from(">I", d, a - start)[0]
+    end = be(0xFFF6)
+    ok = 0x8040 < end <= 0xFFFA and be(0xFFFC) == 0x0055FFAA
+    out = [{"name": "Calibration", "at": end - start, "init": 0, "be": True, "cal": True, "layout_ok": ok,
+            "ranges": [(0x8040 - start, end - 1 - start)] if ok else [], "note": "confirmed on 10 different calibrations"}]
+    if start:
+        return out
+    ranges, store, ok, a = [], 0, True, 0x14200
+    while a < 0x14250 and d[a] != 0xFF:
+        if d[a + 1] == 1:                     # group 1 is the program
+            first, last, ptr = be(a + 4), be(a + 8), be(a + 12)
+            to = be(ptr) if ptr < 0x3FFFC else 0
+            if first < 0x10000 or to <= first or to > 0x3FFFE:
+                ok = False
+                break
+            ranges.append((first, min(to - 1, last)))
+            store = to
+        a += 16
+    ok = ok and bool(ranges) and d[a] == 0xFF
+    out.append({"name": "Program", "at": store, "init": 0, "be": True, "layout_ok": ok, "ranges": ranges if ok else [],
+                "note": "confirmed on 2 different programs"})
+    boot = be(0x3F42)
+    if be(0) != 0xFFFFFFFF:                   # many tools can't read the boot area and leave it blank
+        out.append({"name": "Boot", "at": boot, "init": 0, "be": True, "layout_ok": 0x400 < boot < 0x3FFE,
+                    "ranges": [(0, boot - 1)], "note": "confirmed on full reads, all with the same boot code"})
+    return out
+
+
 def cs_blocks_for(d):
     f = detect_version(d)["family"]
+    if f == "BMS46":
+        return cs_bms46_blocks(d)
     if f in ("MS41", "M5.2"):
         return cs_ms41_blocks(d) if f == "MS41" else cs_m52_blocks(d)
     return CS_BLOCKS if f == "MS42" else CS_MS43 if f == "MS43" else []
@@ -409,6 +473,16 @@ def cmd_inspect(a):
         if len(d) == MS41_CAL:
             print("  24 KB calibration-only read: the boot and program checksums are not in this file.")
         return
+    if v["family"] == "BMS46":
+        print(f"BMS46 (BMW M43)  software {v['cal_ver']}" + (f"  BMW no. {v['ident']}" if v["ident"] else ""))
+        if v["swapped"]:
+            print("  Every pair of bytes is swapped in this file. Use `swap` and work on that copy; if your tool")
+            print("  reads files this way round, swap the finished file back before writing it.")
+            return
+        print_cs_status(d)
+        if len(d) == BMS46_CAL:
+            print(f"  32 KB calibration-only read starting at 0x{bms46_layout(d)[0]:X}: the program checksum is not in this file.")
+        return
     if not v["ident"]:
         print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS4x dump.")
         print("(Older-DME, S54 and other files: use the web page's map viewer; this tool has no checksum rules for them.)")
@@ -425,12 +499,24 @@ def cmd_inspect(a):
             print(f"  {name:28} stored 0x{cs_add_stored(d, at):08X}  (32-bit addition over _mon params; preserved, not recomputed)")
 
 
+def cmd_swap(a):
+    d = open(a.file, "rb").read()
+    if len(d) % 2:
+        sys.exit("Odd number of bytes; they can't be swapped in pairs.")
+    if os.path.exists(a.out):
+        sys.exit(f"{a.out} already exists; choose another name.")
+    out = bytearray(len(d))
+    out[0::2], out[1::2] = d[1::2], d[0::2]
+    open(a.out, "wb").write(out)
+    print(f"Wrote {a.out}. Write a file back only in the byte order your tool reads.")
+
+
 def cmd_checksum(a):
     d = bytearray(open(a.file, "rb").read())
     v = detect_version(bytes(d))
     if not cs_blocks_for(bytes(d)):
-        sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB) "
-                 "and M5.2 (128 KB or 16 KB) files.")
+        sys.exit("Checksum correction is only available for MS42 and MS43 (512 KB), MS41 (256 KB or 24 KB), "
+                 "M5.2 (128 KB or 16 KB) and BMS46 (256 KB or 32 KB, bytes not swapped) files.")
     for blk, _, _, ok in cs_status(bytes(d)):
         if blk.get("read_only") and not ok:
             sys.exit(f"Refusing: the {blk['name']} checksum is wrong, so the address saying where the "
@@ -440,7 +526,7 @@ def cmd_checksum(a):
     if a.fix_all and not a.yes:
         prog_note = ("" if v["family"] in ("MS43", "MS41") else
                      "The program method rests on one stock reference, and ")
-        if v["family"] == "M5.2":
+        if v["family"] in ("M5.2", "BMS46"):
             sys.exit("--fix-all rewrites the program checksum too. If you did not change program code "
                      "yourself, a wrong value points to a bad read. Re-run with --yes to go ahead.")
         sys.exit("--fix-all rewrites the boot and program checksums too. " + prog_note +
@@ -1134,6 +1220,8 @@ sub.add_parser("profiles").set_defaults(f=cmd_profiles)
 x = sub.add_parser("inspect"); x.add_argument("file"); x.set_defaults(f=cmd_inspect)
 x = sub.add_parser("checksum"); x.add_argument("file"); x.add_argument("--out", required=True)
 x.add_argument("--fix-all", action="store_true"); x.add_argument("--yes", action="store_true"); x.set_defaults(f=cmd_checksum)
+x = sub.add_parser("swap", help="write a copy with every pair of bytes swapped")
+x.add_argument("file"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_swap)
 x = sub.add_parser("patch-list", help="list patches in a patchset and whether they apply to this bin")
 x.add_argument("file"); x.add_argument("--patches", required=True); x.set_defaults(f=cmd_patch_list)
 x = sub.add_parser("patch-apply", help="apply selected binary patches, fix program/boot checksums, write a new bin")
