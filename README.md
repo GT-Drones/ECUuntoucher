@@ -2,7 +2,7 @@
 
 > **At a glance:** ✅ inspect · compare · map edit + save · MS41/MS42/MS43/M5.2/BMS43/BMS46/M1.x/M3.x/MS40 checksums — working &nbsp;·&nbsp; 🟡 binary patches (engine done; EWS/checksum payloads ship as blank templates), OBD flash read (backup), EEPROM programmer & K-line — experimental &nbsp;·&nbsp; ❌ OBD flash writing — ships inert. Full matrix below.
 
-A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs; MS45 (PowerPC) is carried as a flash driver. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43/MS45 over OBD) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until its procedure is bench-verified (no seed/key and no RAM kernel are needed for this generation — see below), the EEPROM programmer until you connect a bench programmer running the companion firmware.
+A single-page tool for inspecting, comparing and editing BMW DME dumps: Siemens MS41 / MS42 / MS43 (and the MS43X community firmware), S54 MSS54 / MSS54HP / CSL, Bosch Motronic M5.2 (M44 4-cyl), and a range of older Motronic DMEs; MS45 (PowerPC) is carried as a flash driver. It reads and edits files entirely in your browser; nothing is uploaded anywhere. Two sections can write to hardware — a multi-ECU flash writer (MS43/MS45 over OBD) and a bench pogo-pin EEPROM programmer — and both ship inert: the flash writer until its procedure is bench-verified (no *secret* key and no RAM kernel for this generation — MS43 does use a weak, public unlock handshake to flash; see below), the EEPROM programmer until you connect a bench programmer running the companion firmware.
 
 **Live page:** https://gt-drones.github.io/ECUuntoucher/ (served from the repo root; if you keep the files inside an `ecu-page/` subfolder it is https://gt-drones.github.io/ECUuntoucher/ecu-page/ instead).
 
@@ -24,7 +24,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
 | Bench EEPROM programmer | 🟡 | browser side done; you supply the programmer hardware |
 | K-line diagnostics | 🟡 | ✅ ident / battery · 🟡 live values & faults (experimental) |
-| Seed/key or login needed to flash? | ❌ none | proven across every family (see security table) |
+| Secret seed/key or login needed to flash? | ❌ none | no cryptographic challenge-response on any family. MS43 does use a weak, *public* unlock handshake to flash (not a secret key); see note 4 and the security table |
 
 ## Per-ECU support
 
@@ -32,22 +32,22 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 |---|:--:|:--:|:--:|:--:|:--:|
 | **MS42** `0110C6` | ✅ | ✅ ²² | ✅ | ✅ | ❌ bench |
 | **MS43** `430069` | ✅ | ✅ ²² | ✅ ³ | ✅ | ❌ inert, bench-ready ⁴ |
-| MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ |
+| MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ inert, bench-ready ⁴ |
 | MS41 | ✅ | ✅ ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
-| S54 (MSS54 / HP / CSL) | ✅ | ✅ | ✅ ⁵ | ✅ | ❌ ⁵ |
-| MSS52 (E39 M5, Z8) | ✅ | 🟡 `0201`, `1301`, `1601` | ✅ | ✅ | ❌ |
-| MSS50 (E36 M3 3.2 Euro) | ✅ ²¹ | 🟡 ²¹ | ✅ ²¹ | ✅ | ❌ |
+| S54 (MSS54 / HP / CSL) | ✅ | ✅ | ✅ ⁵ | ✅ | ❌ bench ⁵ |
+| MSS52 (E39 M5, Z8) | ✅ | 🟡 `0201`, `1301`, `1601` | ✅ | ✅ | ❌ bench |
+| MSS50 (E36 M3 3.2 Euro) | ✅ ²¹ | 🟡 ²¹ | ✅ ²¹ | ✅ | ❌ bench |
 | M5.2 (M44) | ✅ | ✅ ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
 | MS45 (PowerPC) | ✅ ⁷ | ✅ ⁷ | ✅ ⁷ | ✅ | ❌ inert ⁴ |
-| M1.7 | ✅ | ✅ ⁸ | ✅ ¹⁷ | ✅ | ❌ |
-| M43 BMS46 (E46) | ✅ | ✅ ¹⁵ | ✅ ¹⁶ | ✅ | ❌ |
-| M43 BMS43 (E36) | ✅ | ✅ ⁹ | ✅ ⁹ | ✅ | ❌ |
-| M1.1 / M1.3 / V12 (M20, M30, M40, M70) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ |
-| M3.1 / M3.3 / M3.3.1 (M50, M60, E36 M3) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ |
-| MS40 (M50TU 2.0) | ✅ | 🟡 ¹⁹ | ✅ ¹⁸ | ✅ | ❌ |
-| Early Motronic chips, 4-16 KB (`059`, `061`, `071` S14, `073`, `081`) | ✅ | 🟡 ²⁰ | none needed ²⁰ | ✅ | ❌ |
-| E34 M5 3.6 S38 `350` | ✅ | 🟡 ²⁰ | ❌ ²⁰ | 🟡 ² | ❌ |
-| Other old DMEs (`027`, 745i) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ |
+| M1.7 | ✅ | ✅ ⁸ | ✅ ¹⁷ | ✅ | ❌ chip |
+| M43 BMS46 (E46) | ✅ | ✅ ¹⁵ | ✅ ¹⁶ | ✅ | ❌ bench |
+| M43 BMS43 (E36) | ✅ | ✅ ⁹ | ✅ ⁹ | ✅ | ❌ bench |
+| M1.1 / M1.3 / V12 (M20, M30, M40, M70) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ chip |
+| M3.1 / M3.3 / M3.3.1 (M50, M60, E36 M3) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ chip |
+| MS40 (M50TU 2.0) | ✅ | 🟡 ¹⁹ | ✅ ¹⁸ | ✅ | ❌ bench |
+| Early Motronic chips, 4-16 KB (`059`, `061`, `071` S14, `073`, `081`) | ✅ | 🟡 ²⁰ | none needed ²⁰ | ✅ | ❌ chip |
+| E34 M5 3.6 S38 `350` | ✅ | 🟡 ²⁰ | ❌ ²⁰ | 🟡 ² | ❌ chip |
+| Other old DMEs (`027`, 745i) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ chip |
 
 **Notes**
 1. Checked entry by entry on the 5 release bins: every axis table matches the ECU's own length bytes, and maps shared with stock `430069` read the same values. Two mistakes in the published definition are corrected. All three CRC16 match on all 5 bins. An edited file has not been run on an ECU. (`findings/13`)
@@ -102,17 +102,26 @@ M42 is covered by the M1.7 definitions, plus the older supplied ones (`BMW_175_3
 
 ### Which ECUs can flash over OBD, and which are bench-only
 
-| ECU | OBD flash over the K-line? | why |
-|---|---|---|
-| **MS43** | **Yes** — the one write path being readied. Field-encoding resolved (note 4); inert until a spare-DME bench test. | DS2 flash routine at `0x12`, resident bootloader, public unlock. |
-| **MS45** | **Yes, calibration only** (inert). | KWP2000 flash is open; but the page can't recompute MS45's cal checksum/RSA signature, and program/boot is PowerPC BDM, not OBD. |
-| **MS42** | Could follow (DS2, same routine family as MS43, 1:1 addressing) — **not enabled here**; prepared and flashed on the bench. | No one has bench-verified our telegrams for it; nfsx does flash it over DS2, so it is the most likely next OBD target after MS43. |
-| **MS41** | **Bench** (boot-mode). | DS2 diag only; writes go through boot-mode on the bench. |
-| **M5.2 (M44)** | **Depends on the chip.** Flash-equipped units have a decoded DS2 path (inert); OTP-EPROM units are a chip swap. | Soldered flash is reflashable over K-line (BMW MODIC did it); an OTP EPROM is not. Identify the chip first (note 11 / `findings/03`). |
-| **S54 (MSS54)** | **No** (bench / full programming SGBD). | Needs an MSS54 programming SGBD the project doesn't have; CVN compensator not ported. |
-| BMS43 / BMS46 / M1.x / M3.x / MS40 | **Bench / chip.** | Older DMEs: EPROM or chip-level programming, no OBD flash path carried here. |
+OBD writing is **locked on every ECU** until the MS43 bench test passes, so for now everything is flashed on the bench or with other software. Grouped by how each one is set up in this toolbox:
 
-**Short version:** MS43 is the OBD-flash target being prepared; MS45 is cal-only over OBD; MS42 is the natural next OBD candidate but is bench-only for now; everything else (MS41, S54, the Bosch/Motorola older DMEs) is bench- or chip-flashed, and M5.2 is OBD-capable only if its memory chip is in-system flash rather than an OTP EPROM.
+**OBD (K-line)**
+- **MS43** — full flash. First in line and the one being readied for the bench test (note 4).
+- **MS45** — calibration only. Program and boot need the bench (PowerPC BDM).
+
+**Bench for now, OBD possible later**
+- **MS42** — the most likely next one after MS43 (DS2, same `0x07` routine family, 1:1 addressing; nfsx flashes it over DS2). Not enabled here; prepared and flashed on the bench.
+- **M5.2 (M44)** — BMW's own TSB says the M44 DME is a soldered-in flash reprogrammable over the K-line (note 11), but the M44-specific procedure isn't confirmed, so it stays bench + inert.
+
+**Bench only in the toolbox**
+- **MS41** — boot mode.
+- **S54 (MSS54 / MSS54HP / CSL)** — no MSS54 programming SGBD available, and the CVN compensator isn't ported.
+- **MSS50 / MSS52** — no OBD path worked out.
+- **BMS43 / BMS46 / MS40** — no OBD path worked out.
+
+**Chip programming (EPROM)**
+- **M1.1 / M1.3 / M1.7 / M3.1 / M3.3 / M3.3.1** — remove the chip and program or swap it.
+
+"Bench only" here means what *this toolbox* supports. Other tools may be able to flash some of these over OBD.
 
 ## Files
 
@@ -233,7 +242,7 @@ BMW/IFS WinKFP flash-interpreter `.ipo` scripts (for other ECU families) are del
 
 The "Flash writer" section is a **driver registry** (`FLASH_DRIVERS` in the page source), one entry per DME family, because these ECUs do not share a flashing method. Each entry declares a `transport` and the orchestrator dispatches on it:
 
-- **MS43** (`transport: "kwp-obd"`) — writes a 512 KB MS43/MS430069 image over K-line (**DS2**), through the application (not boot mode). **No RAM kernel** and **no seed/key** (its `SEED_KEY` is engine adaptation), so `security` is `null`. The DS2 flash procedure is **authoritative**, decoded from `11MDS43.prg` (`findings/08`): erase `12 09 06 <addr4> 02` (`0x06`), write `0x07`, read `12 04 0A` — note `0x0A`, which differs from the M5.2/MS41 family's `0x0D`. `procedure.verified` stays `false` for the last mile — the exact field encoding + checksum need **bench verification** on a spare DME — so "Write to ECU" stays disabled.
+- **MS43** (`transport: "ds2-obd"`) — writes a 512 KB MS43/MS430069 image over K-line (**DS2**, address `0x12`), through the application (not boot mode). **No RAM kernel.** The DS2 flash field-encoding is now **resolved** (`findings/19`), cross-checked against two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher): one `0x07` routine — erase `07 0F <addr3> 00`, prepare `07 06 <addr3> 00`, write `07 02 <addr3> <n> …`, read `06 00 <addr3> <n>` — with 24-bit big-endian **flash** addresses, and the file↔flash map corrected (program at file `0x10000` = flash `0x90000`; cal 1:1). **Correction to the earlier note:** flashing *does* require a security-access unlock (seed `90 "BMW" nonce` → key; erase returns `0xA2` without it), so `security` is **not** `null` — but the key is a weak, fully public transform, not a secret BMW key. The encoding round-trips against a simulated ECU; `procedure.verified` stays `false` until a spare-DME bench run ([`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md)), so "Write to ECU" stays disabled.
 - **MS45** (`transport: "kwp-obd"`) — late M54 / early N52, a **PowerPC** (MPC5xx) DME flashed over **KWP2000** (not DS2). Added **cal-scoped**: its calibration region (`0x040000–0x060000`) is confirmed (`findings/07`), telegrams authoritative from `ms450ds0.prg` — erase `82 FF F1 11 01`, set-address `89 FF F1 31 02 …`, write `89 FF F1 34 …`. `writeModes` is **cal only**. `procedure.verified` stays `false` pending a read-back verify + bench test. It is the closest any driver is to armable.
 - **MS42 / MS41 / M5.2 (M44)** (`transport: "bench"`) — kept bench **by choice**, not for lack of a path. MS42/MS41 DS2 flash is decoded (`10MDS42.prg`). For **M5.2 (M44)** the memory question is now settled: BMW's own *"Programming FLASH Control Modules"* TSB (models M44/M52/M62) confirms these DMEs carry a **soldered-in flash/EEPROM** — **not** a removable or OTP EPROM — reprogrammable in place over the **K-line** (BMW's MODIC did it; nominal ~13 reflash cycles). A DS2 flash procedure is decoded in `findings/03` (from `FLASH053`: erase `0x06` / write `0x07` / read `0x0D`, no seed/key), but that SGBD names the **M62/M52**, so the **M44-specific** job still needs confirming (community ref: `ba114/M5.2.1`). It is **version-locked**: a `0 261 203 667` (EU) image only flashes a 667 DME — the `…668` (US) maps/locations differ and cross-flashing bricks it. Kept bench + **inert** here anyway (the tool has the M44 telegrams are unverified). Note: *other / older* Motronic units can still be a true removable EPROM or OTP (chip-swap) — identify the memory per unit; "no window" alone does not mean OTP. Selecting one of these swaps "Write to ECU" for **Prepare image**: a size/ident check, a blank-region sanity pass and a checksum report, after which you flash the prepared `.bin` on the bench. See `findings/03_flash_DS2/M5_2_memory_and_kline_notes.md`.
 
@@ -277,13 +286,13 @@ A BEST/2 disassembly of each DME's diagnostic SGBD (using EDIABAS's own opcode d
 
 \*S54's `SEED_KEY` / `ABGLEICH_LOGIN_REQUEST` (identical code) do contain `mult`/`xor`/`subb` arithmetic, but it runs on the **PC clock** (`time S5`), never on a value received from the ECU, and the result is *sent* to the DME as a random adaptation value (`Z_ZAHL` = Zufallszahl). No seed is received, so it is a random-init ("Abgleich"), not a challenge-response. `LOGIN_REQUEST` is a bare fixed `12 04 FF`.
 
-The Siemens trap: MS43's `SEED_KEY` *looks* like security access (the name, plus a `Schutzmechanismus` comment), but it sends one fixed telegram (`12 04 6d`) and returns an engine "Startwert-Initialisierung" status as `Z_ZAHL`. `Startwert` is "start value," not a crypto seed. A scan of all 644 jobs/results in the MS43 SGBD found only sensor-value scaling, no challenge-response transform anywhere. That is why the open-source MS4x flashers write MS43/MS42 over K-line with no handshake. So **none of the five carries a challenge-response**: every driver sets `security: null` and the flash flow skips the login step.
+The Siemens trap: MS43's `SEED_KEY` *looks* like security access (the name, plus a `Schutzmechanismus` comment), but it sends one fixed telegram (`12 04 6d`) and returns an engine "Startwert-Initialisierung" status as `Z_ZAHL`. `Startwert` is "start value," not a crypto seed. A scan of all 644 jobs/results in the MS43 SGBD found only sensor-value scaling, no challenge-response transform anywhere. So **none of the five carries a cryptographic challenge-response.** They are not, however, handshake-free: the open-source MS4x flashers (nfsx and a decompile of the MS4x Flasher) send a **weak, public unlock** before erase — seed `90 "BMW" <nonce>` → `key[i] = f[(nonce+i)%f[1]] + f[18+i] + f[41+i]`, computed by an open formula, not a secret key (the ECU often replies "already unlocked"). So MS43's `security` carries that public transform (`findings/19`), while MS42/MS41/S54/M5.2 still set `security: null` in their (bench) drivers.
 
 ### Where the "keys" actually live
 
 Three different things get called a "key" here, and only the first was ever in scope for flashing:
 
-- **Diagnostic flash (what this project models)** — DS2 (MS41/42/43, MSS54, M5.2) or KWP2000 (MS45 and later) program-flash over OBD. **Open: no seed/key, no login.** Verified across the whole DS2/KWP2000 generation by full SGBD decode and by the open-source flashers, which just call the SGBD's flash jobs through EdiabasLib.
+- **Diagnostic flash (what this project models)** — DS2 (MS41/42/43, MSS54, M5.2) or KWP2000 (MS45 and later) program-flash over OBD. **No secret key:** no cryptographic challenge-response on any family. MS43 does gate erase/write behind a *weak, public* unlock handshake (seed→key by an open formula, `findings/19`); it protects nothing but must be sent. Verified across the DS2/KWP2000 generation by full SGBD decode and by the open-source flashers, which call the SGBD's flash jobs through EdiabasLib.
 - **Flasher activation** — a tool like the MS4X/MS45 flasher gates *itself* behind a computer-specific activation key file. That is software licensing for the PC tool; it has nothing to do with the ECU.
 - **ISN / EWS seed keys** — the immobiliser pairing lives in the DME's **bootloader area** (`0x0000–0x3FFF`, which this project never writes). It can only be read or overwritten in **bootmode** (C167 BSL, by grounding the boot pin on the bench), a separate operation this project deliberately does not do.
 
