@@ -10,6 +10,7 @@ PROFILES = {
     "MS41 - E36 M52 6-cyl":     {"proto": "ds2", "addr": 0x12, "prog": "ch341a_spi", "chip": ""},
     "MS43 - E46/E39 M54, Z3/Z4": {"proto": "ds2", "addr": 0x12, "prog": "ch341a_spi", "chip": ""},
     "S54 - E46 M3 / M coupe (MSS54)": {"proto": None, "addr": None, "prog": "ch341a_spi", "chip": ""},
+    "MSS50 - E36 M3 3.2 (S50B32)": {"proto": None, "addr": None, "prog": "ch341a_spi", "chip": ""},
     "M5.2 - Bosch M44 4-cyl":   {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
     "BMS43 - M43 4-cyl":       {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},
     "BMS46 - M43 4-cyl":       {"proto": None,  "addr": None, "prog": "ch341a_spi", "chip": ""},

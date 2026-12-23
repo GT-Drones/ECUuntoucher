@@ -18,7 +18,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | Compare / diff two dumps (hash + byte diff) | ✅ | |
 | Map viewer — edit calibration tables | ✅ | "Find best match" ranks the built-in definitions |
 | Save edited file (original never changed) | ✅ | checksums auto-fixed where supported (below) |
-| Checksum correction | 🟡 | ✅ MS41, MS42, MS43, M5.2, BMS43, BMS46, M1.x, M3.x & MS40 · ❌ all other families |
+| Checksum correction | 🟡 | ✅ MS41, MS42, MS43, M5.2, S54, BMS43, BMS46, M1.x, M3.x & MS40 · 🟡 MSS50 · ❌ all other families |
 | Binary patches (checkbox) | 🟡 | engine done & tested (version-lock, original-byte guard, auto program/boot checksum fix); EWS/checksum patches ship as blank, version-locked templates you populate |
 | OBD flash **write** | ❌ | ships **inert**; MS43/MS45 + M5.2 (M44) decoded, pending bench verify |
 | OBD flash **read** (backup) | 🟡 | DS2/KWP memory-read; reads twice and hash-compares; experimental, unverified on a car |
@@ -34,7 +34,8 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | **MS43** `430069` | ✅ | ✅ | ✅ ³ | ✅ | ❌ inert ⁴ |
 | MS43X001 firmware | ✅ | ✅ ¹ | ✅ ¹ | ✅ | ❌ |
 | MS41 | ✅ | ✅ ¹³ | ✅ ¹⁴ | ✅ | ❌ bench |
-| S54 (MSS54 / HP / CSL) | ✅ | ✅ | ❌ ⁵ | 🟡 ² | ❌ ⁵ |
+| S54 (MSS54 / HP / CSL) | ✅ | ✅ | ✅ ⁵ | ✅ | ❌ ⁵ |
+| MSS50 (E36 M3 3.2 Euro) | ✅ ¹⁹ | 🟡 ¹⁹ | 🟡 ¹⁹ | 🟡 ¹⁹ | ❌ |
 | M5.2 (M44) | ✅ | 🟡 ⁶ | ✅ ¹² | ✅ | ❌ inert ¹¹ |
 | MS45 (PowerPC) | ✅ ⁷ | 🟡 ⁷ | ✅ ⁷ | ✅ | ❌ inert ⁴ |
 | M1.7 | ✅ | 🟡 ⁸ | ✅ ¹⁷ | ✅ | ❌ |
@@ -43,14 +44,14 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 | M1.1 / M1.3 / V12 (M20, M30, M40, M70) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ |
 | M3.1 / M3.3 / M3.3.1 (M50, M60, E36 M3) | ✅ | 🟡 ¹⁸ | ✅ ¹⁸ | ✅ | ❌ |
 | MS40 (M50TU 2.0) | ✅ | ❌ ¹⁸ | ✅ ¹⁸ | ❌ | ❌ |
-| Other old DMEs (4-16 KB chips, S38 `350`, MSS50) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ |
+| Other old DMEs (4-16 KB chips, S38 `350`) | 🟡 | 🟡 ¹⁰ | ❌ | 🟡 ² | ❌ |
 
 **Notes**
 1. Checked entry by entry on the 5 release bins: every axis table matches the ECU's own length bytes, and maps shared with stock `430069` read the same values. Two mistakes in the published definition are corrected. All three CRC16 match on all 5 bins. An edited file has not been run on an ECU. (`findings/13`)
 2. **Edit + save works, but no checksum is computed** — the page saves the file and warns; fix the checksum with another tool before flashing.
 3. Three CRC16 (boot `0x2D2D` / program `0x3030` / calibration `0x3936`) pinned and verified on 13 stock reads; ranges read from the file. The two 32-bit `_mon` additions (`0x6FDAE`, `0x72FFC`) are **preserved, not recomputed** — they only change if you edit monitoring parameters. (`findings/10`)
 4. Flash procedure is **decoded** (MS43 DS2 from `11MDS43.prg`, MS45 KWP2000 from `ms450ds0.prg`) but the writer stays disabled until field-encoding + checksum are **bench-verified** on a spare DME. No key, no RAM kernel.
-5. No S54 checksum ported on purpose (the CVN compensator); save warns and fixes nothing. Full erase/program would need an MSS54 programming SGBD, not yet available.
+5. Calibration and program CRC16 for both processors, matching 84 stock calibration files and 13 full reads. The boot sums are checked but never rewritten. The CVN compensator is left out on purpose: an edited file reports its own CVN, and the page shows it. A corrected file has not yet been run on an ECU. (`findings/19_MSS5x.md`) Full erase/program would need an MSS54 programming SGBD, not yet available.
 6. Only ~7 (EU) / 5 (US) items converted. ~30 fuel/ignition/idle tables use a cumulative `bosch_subtract` axis encoding that isn't pinned yet, so they're left out. One trusted reference axis would unlock the rest.
 7. PowerPC (MPC5xx) DME: calibration is a 116 KB partial, or the `0x40000` window of a 1 MB full read. Detected by software family (ten known), and the **two calibration checksums** are verified and corrected — CRC-32/MPEG-2 at `0x100` and the 64-bit MO3 code sum — confirmed on 34 real reads. The RSA signature (`0x174`) and the program/boot checksums are **not** recomputed (the signature needs BMW's private key; the program CRC needs the separate MPC image), so a corrected file only suits flash paths that don't verify the signature, such as the open MS45 flasher. One **own-authored** map definition is carried for the ZHP (`4570LO00S`) calibration — speed + RPM limiters, ignition base and intake/exhaust VANOS target maps, each verified here (values in a sane range, axes monotonic, across the real reads). Other families (e.g. E60 `4560BN00S`) don't share these addresses and had no usable reads, so they're not covered; a full table set would mean redistributing the unlicensed MS4X A2L XDFs. (`findings/17`)
 8. One definition for each of 19 software versions (hardware 175, 520, 522, 950, 990, 276, 277, 281, 282, 357, 590), with every map in the ECU's own map directory. 32-50 items each are named, including the fuel and ignition maps; the other 97-143 are raw values under "Unidentified maps". The names come from public work on the `175` and are not confirmed on an engine. (`findings/14_M17.md`)
@@ -64,6 +65,7 @@ Legend: ✅ done & verified · 🟡 partial / unverified · ❌ not available (o
 16. Calibration, program and boot CRC16, matching real reads (ten calibrations, two programs, one boot code). A 32 KB file has only the calibration one. Byte-swapped reads are detected and can be saved in the right order. A corrected file has not yet been run on an ECU. (`findings/15`)
 17. One byte sum over the 32 KB EPROM, matching reads of 19 M1.7 and 8 M1.3 software versions. A corrected file has not yet been run on an ECU. (`findings/14_M17.md`)
 18. Byte sums matched on real reads of every listed part number. 47 definitions come from the ECUs' own map lists; the main fuel and ignition maps are named, most others are listed unnamed as raw values. The V12 ignition maps are raw, and no public map definition exists for MS40. The S38 `350` is left alone, because only one read was found. A corrected file has not yet been run on an ECU. (`findings/18_older_DMEs.md`)
+19. **No real MSS50 read was available.** The checksum rule comes from one public tool, so the page uses it only when at least one of the two checksums in your file already fits it, and otherwise corrects nothing. Two definitions: a new one for version 3.18 (19 maps, 4 constants) and the older one, whose VANOS maps were wrongly called ignition maps. Neither has been checked on a read. One unedited 32 KB read would settle both. (`findings/19_MSS5x.md`)
 
 Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other versions load but are warned about, not checked. Depth for every line is in `findings/`.
 
@@ -75,6 +77,7 @@ Only `0110C6` (MS42) and `430069` (MS43) are tested software versions; other ver
 | **MS42** | E36 6-cyl later cars, **E46 328i (M52TUB25 / M52TUB28)** | 1996-2000 |
 | **MS43** | E46 325i/330i, E39 525i/530i, E53 X5, Z3/Z4 (M54) | 2000-2006 |
 | S54 (MSS54 / MSS54HP / CSL) | E46 M3, Z3 M, Z4 M, CSL | 2000-2008 |
+| MSS50 | E36 M3 3.2 Euro (S50B32) | 1995-1999 |
 | M5.2 (Bosch Motronic) | E36 318is/ti, Z3 1.9 (M44 4-cyl) | 1996-2000 |
 
 (These are the families this tool carries map definitions for. MS45 (late M54 / early N52, PowerPC) has calibration detection + checksums and one ZHP (4570LO00S) map definition; a full table set is not bundled (licensing). Adjacent ECUs like MSV70 and the GS-series transmission units are not covered.)
@@ -151,7 +154,7 @@ Condensed from the per-ECU table above; full write-ups in `findings/`.
 
 - **MS43 checksums** — three CRC16 pinned and verified on 13 stock `430069` reads (`findings/10`). The `_mon` additions sum a scattered, pointer-referenced set that can't be reconstructed from static images, so they're preserved and you're warned if an edit touches `_mon` data. The program section is byte-identical across all 13 reads, so its addition never changes under cal tuning.
 - **MS42** — cal + boot verified on 16 files; the program checksum rests on one reference and the page warns about it.
-- **S54** — 14 `hwNNNN` definitions, big-endian, verified byte-for-byte on 11 full dumps (partials map into full images). `hw1301`/`hw1401` have no published dump. ~97 items per def are unsupported 32-bit layouts. Two E30-swap donor definitions are included but untested.
+- **S54** — 14 `hwNNNN` definitions, big-endian, verified byte-for-byte on 11 full dumps (partials map into full images). `hw1301`/`hw1401` have no published dump, and `hw1301` is for the MSS52 (E39 M5), not the S54. Checksums are in `findings/19_MSS5x.md`. ~97 items per def are unsupported 32-bit layouts. Two E30-swap donor definitions are included but untested.
 - **MS41 checksums** — boot, program and 16-17 calibration CRC16, verified on real files (`findings/12`); not yet run on an ECU.
 - **M5.2 checksums** — verified on four clean reads (`findings/11`); not yet run on an ECU.
 - **BMS43 (E36 M43)** — checksums and one definition checked on three reads from two different ECUs (`findings/16_BMS43.md`). Maps were named by comparison with BMS46 and by following the program; uncertain names say so. Ignition has a cool-air and a hot-air map that the ECU blends, so change both. Nothing edited has been run on an ECU.
