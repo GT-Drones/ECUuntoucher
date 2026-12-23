@@ -93,12 +93,37 @@ patch to `verified: true` only after it starts and runs cleanly on **your** ECU.
 |---|---|---|---|
 | **MS43** (M54) | **OBD** (program + cal) | **Filled.** `430069` offsets+originals confirmed on 13 reads; `430037`/`430056`/`430066` filled from source, unconfirmed here. | Bench/car test, then `verified: true`. |
 | **MS42** (M52TU) | bench now, OBD later | **Filled.** `0110C6` confirmed on 16 reads; `0110AD`/`0110C7`/`0110CA` filled from source, unconfirmed here. | Bench/car test; and the MS42 OBD write path. |
-| **MS41** (M52) | bench (boot mode) | **Not filled.** No open per-version bytes found (`mscoder` edits ISN/VIN, not a program EWS delete). | A real read + derivation, or a public offset to confirm; then bench. |
+| **MS41** (M52) | bench (boot mode) | **Method known, not shipped.** The community delete is a coding bit, not a code patch: set bit 7 (`+0x80`) of the EWS coding byte ("byte 8") — e.g. stock `0x07` → `0x87`, `0x14` → `0x94`. The byte's other bits are per-car (auto/manual, SAP, O2), so the stock value differs between ROMs; it is not a fixed original→patched patch. | A real MS41 read to pin the byte's file offset and confirm its stock value, then bench. |
 | **MS45** (N42/N46) | OBD **cal only** | **Not filled.** Paid services exist; no public offsets found. The delete sits in the PowerPC **program**, which this toolbox does **not** flash. | Program-side derivation **and** a bench/BDM flash path. |
-| **M5.2 (M44)** | bench | **Not filled.** No public offsets found. | A real read + derivation; then bench. |
-| **MSS50 / MSS52 / MSS54** | bench only | **Not filled.** Paid services exist; no public offsets; no OBD path worked out (findings/20). | A flash path **and** derivation. |
+| **M5.2 (M44)** | bench | **Not filled.** Sold as a file service; no public byte-level offset found. We hold two M5.2 full reads, so a located offset could be checked here. | The offset (from a disassembly or an active-vs-deleted read pair), then bench. |
+| **MSS50 / MSS52 / MSS54** | bench only | **Not filled.** File services exist; the community XDFs ([saildot4k/MSS54-XDFs](https://github.com/saildot4k/MSS54-XDFs)) document only **DTC suppression**, not the EWS check itself; no OBD path worked out (findings/20). | A flash path **and** derivation. |
 | **BMS43 / BMS46** (M43) | bench only | **Not filled.** No public offsets found. | A flash path **and** derivation. |
 | **MS40 / older Motronic** | chip / EPROM | **n/a.** Pre-immobiliser or EWS1; no program-side EWS gate to delete. | — |
+
+## Wider search for the not-filled ECUs
+
+What turned up when looking past ready-made files (forums, patcher repos, XDF notes):
+
+- **MS41 — a documented method, not bytes.** RomRaider threads describe the delete
+  as a single coding bit: bit 7 (`+0x80`) of the EWS coding byte, called "byte 8"
+  in the RomRaider "Control Bits". Reported stock values vary by car (`0x07`,
+  `0x14`, auto `0x94`, manual `0x96`), which is why it is a per-car bit-set, not a
+  fixed patch, and why we can't ship it as one without an MS41 read to pin the
+  offset and confirm the stock value. Sources:
+  [romraider t=11675](https://www.romraider.com/forum/viewtopic.php?f=42&t=11675),
+  [t=15523](https://www.romraider.com/forum/viewtopic.php?f=58&t=15523),
+  [t=17164](https://www.romraider.com/forum/viewtopic.php?f=42&t=17164).
+- **MSS54 — XDFs cover DTC suppression, not the EWS check.** The community XDF repo
+  and its wiki ([saildot4k/MSS54-XDFs](https://github.com/saildot4k/MSS54-XDFs),
+  "DTC Deletion Strategies") only change how a stored fault is reported; the one
+  EWS mention is a DTC group suffix (`0x34` = "enabled/EWS, immobilizer"). No EWS
+  gate offset, and we hold no S5x firmware read (only the diagnostic `MSS54DS0.prg`).
+- **MS45, M5.2, BMS43/BMS46 — file services only.** EWS delete is offered as a paid
+  file service for all of them, but no public byte-level offset was found. The MS45
+  delete would be in the PowerPC program, which this toolbox does not flash.
+
+So nothing here could be cross-checked against a real read and turned into a patch;
+the MS41 method is recorded above for whoever has a read to finish it.
 
 ## If you are finishing one of these yourself
 

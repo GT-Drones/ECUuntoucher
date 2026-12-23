@@ -308,11 +308,24 @@ For an engine swap or a track car **you own**, so a DME runs without being paire
 
 > ⚠️ EWS delete is also how a stolen DME is made to run. Only do this on a car you own or are authorised to work on.
 
+✅ proven on a car · 🟡 derived, not bench-tested · ❌ none worked out
+
+| ECU | EWS delete | Where it stands |
+|---|:--:|---|
+| [**MS43**](#ms43-and-ms43x) (M54) | 🟡 | `430069` filled and the expected-original bytes checked on all 13 stock reads; `430037` / `430056` / `430066` from the same public patcher, unchecked here. Not bench-tested, so still gated. |
+| [**MS42**](#ms42) (M52TU) | 🟡 | `0110C6` filled and checked on all 16 stock reads; `0110AD` / `0110C7` / `0110CA` from the same source, unchecked here. Not bench-tested; bench-only flash here. |
+| [**MS41**](#ms41) (M52, US S52) | 🟡 | Documented method only: set bit 7 (`+0x80`) of the EWS coding byte ("byte 8") in the coding block. It is a per-car coding bit, not a fixed byte patch, so it isn't shipped as a patch; no MS41 read here to pin the offset or verify. Needs your read. |
+| [**MS45**](#ms45) (N42/N46) | ❌ | No public bytes found (file services only). Its delete sits in a PowerPC **program** region this toolbox does not flash, so it needs the bench even once found. |
+| [**M5.2**](#m52-m44) (M44) | ❌ | Sold as a file service; no public byte-level offset found. We hold two M5.2 reads, so a located offset could be checked here — it needs the offset or a bench step. |
+| [**MSS50 / MSS52 / MSS54**](#s54-mss52-and-mss50) | ❌ | File services only. Community XDFs cover DTC suppression, not the EWS check itself. No S5x read here. |
+| [**BMS43 / BMS46**](#bms46-and-bms43-m43) (M43) | ❌ | No public bytes found. Needs a read and derivation. |
+| MS40 and older Motronic | — | Pre-immobiliser or EWS1; no program-side EWS gate to delete. |
+
 The **MS43** and **MS42** deletes are filled in, from the open-source immobiliser patchers ([MS43EWSPATCHER](https://github.com/ayyo42069/MS43EWSPATCHER), [MS42EWSPATCHER](https://github.com/ayyo42069/MS42EWSPATCHER)), and then cross-checked here: for `430069` and `0110C6` — the versions we hold stock reads of — the patch's expected-original bytes were confirmed to sit at the stated offsets in every one of our 13 and 16 reads. The other listed versions are filled from the same source but unconfirmed here; the expected-original guard still rejects a wrong file, so that is safe.
 
 **They are still `verified: false`, because none has been started on a car.** The tool keeps refusing them unless you pass `--force-unverified` (or tick the unverified box on the page) — the deliberate "my own bytes, my own car" override. The file the tool produces is well-formed and checksum-correct (the MS43 and page engines give byte-identical output); what remains is a real start-and-run test, after which you set `verified: true` for that software.
 
-**Not yet worked out:** MS41, MS45, M5.2, the MSS5x and BMS families — no public per-version bytes were found, and for the MS45 the delete sits in a PowerPC program region this toolbox does not flash. What each still needs is set out per ECU in [findings/22](findings/22_EWS_delete.md).
+The wider search for the ❌ rows turned up only closed file services, except the MS41 coding-bit method above. Full per-ECU detail and sources are in [findings/22](findings/22_EWS_delete.md).
 
 ## Python tool
 
