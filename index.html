@@ -333,7 +333,7 @@
       <legend>Binary patches &mdash; checkbox patching (version-locked)</legend>
       <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (now enabled for MS43/MS45 but untested on a real ECU) or on the bench.</p>
       <div><label>Patchset JSON:</label><input type="file" id="pFile" accept=".json">
-        <button id="pBuiltin">Load built-in MS43 template</button></div>
+        <button id="pBuiltin">Load built-in patch template</button></div>
       <div style="margin-top:4px"><label>Target bin:</label><input type="file" id="pFw">
         <span class="note" id="pFwNote" style="display:inline">or uses the dump from the Inspect tab</span></div>
       <div id="patchList" style="margin-top:8px"></div>
@@ -433,6 +433,19 @@
           <tr><td>Sensor curves and engine models</td><td>These describe the air mass meter and the engine. Change them only if you fit another sensor, because all fuel and spark depends on them.</td></tr>
         </table>
         <p>The split goes by the map names and descriptions, and has not been checked on an engine. If a map's role isn't clear, it is under Advanced. "Role not confirmed" beside its name means the definition itself isn't sure.</p>
+
+        <h2>Removing EWS (the immobiliser), for a car you own</h2>
+        <p>The EWS delete is already on this page, on the <b>Patches</b> tab in the list on the left. It's called <b>Immobilizer (EWS) Bypass</b>. It makes the DME stop needing the immobiliser handshake, so a swapped or bench-run ECU will give fuel and spark. Use it only on an engine or car you own.</p>
+        <p>The Patches tab appears only when you've loaded an <b>MS43, MS42 or MS41</b> file, and the EWS delete bytes are worked out only for <b>MS43 (430069)</b> and <b>MS42 (0110C6)</b> so far. For other ECUs see the EWS delete column in the <a href="https://github.com/GT-Drones/ECUuntoucher#readme">README table</a>.</p>
+        <ol>
+          <li><b>Open your file.</b> Load the .bin in the Inspect tab (the Patches tab uses that same file), or choose it under "Target bin" on the Patches tab.</li>
+          <li><b>Go to the Patches tab</b> and press "Load built-in patch template". The patch list appears.</li>
+          <li><b>Tick "Immobilizer (EWS) Bypass".</b></li>
+          <li><b>Tick "Allow unverified patches".</b> The EWS bytes come from open-source patchers and match every stock read we have, but haven't been proven on a running car, so the page makes you confirm this.</li>
+          <li><b>Press "Apply selected & fix checksums"</b>, then download the patched .bin. The page corrects the checksums and makes a new file; it does not touch the bootloader or the ISN.</li>
+          <li><b>Flash it</b> from the Flash tab or on the bench, on a spare first.</li>
+        </ol>
+        <p class="warn"><b>Clearing the EWS/ISN pairing ("virginising") is a different, bootmode-only job and this page does not do it.</b> The bypass patch above leaves the pairing data alone; it only stops the firmware from checking it. As with any change here, no EWS-delete file has been run on a real ECU yet, so confirm the car starts and runs before you rely on it.</p>
 
         <h2>Ways to change values</h2>
         <table>
