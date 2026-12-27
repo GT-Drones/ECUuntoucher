@@ -21,6 +21,11 @@ const GUIDES = {
     ["#tuneView", "Colour the table by your values, the original ones or the difference."],
     ["#tuneShow", "List all changes: everything that differs from the file as opened. Undo covers every step."],
     ["#mapSave", "Save edited file: corrects the three MS43 CRC16 and saves a new file. The two _mon sums are kept as they are."]]],
+  patches: ["Patches — deleting EWS (immobiliser), for a car you own", [
+    ["#pBuiltin", "Load built-in patch template: fills the list for your file's family (MS43 or MS42)."],
+    ["#patchList", "Tick \u201cImmobilizer (EWS) Bypass\u201d \u2014 this is the EWS delete."],
+    ["#pForce", "Allow unverified patches: required, because the EWS bytes aren't bench-proven yet."],
+    ["#pApply", "Apply selected & fix checksums, then download the patched .bin and flash it on a spare first."]]],
   flash: ["Flash — the cable writer is untested, use a spare", [
     ["#flEcu", "The driver follows your ECU. MS43 and MS45 are set up for OBD; MS42, MS41 and M5.2 are only prepared here."],
     ["#flFile", "Choose the .bin file."],
@@ -59,12 +64,19 @@ const GUIDES = {
       await p.locator("#tuneTree button").first().click(); await p.fill("#xdfSearch", "");
       await p.evaluate(() => { setSel(2, 1, 4, 3); tuneBlock("add 2", v => v + 2); });
     }
+    if (name === "patches") {
+      await p.click("#pBuiltin");
+      await p.waitForSelector("#patchList input[type=checkbox]");
+      await p.check("#patchList input[type=checkbox]");   // first patch is the EWS bypass
+      await p.check("#pForce");
+    }
     if (name === "flash" || name === "eeprom" || name === "kline") await p.click("#logClear");
     await p.evaluate(([title, steps]) => {
       scrollTo(0, 0);                                   // the sidebar sticks to the top of the window
       const dot = "display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#d97706;color:#fff;font:bold 13px sans-serif;";
       steps.forEach(([sel], i) => {
-        const r = document.querySelector(sel).getBoundingClientRect(), e = document.createElement("div");
+        const t = sel === "#patchList" ? document.querySelector("#patchList input[type=checkbox]") : document.querySelector(sel);
+        const r = t.getBoundingClientRect(), e = document.createElement("div");
         e.className = "guide"; e.textContent = i + 1;
         e.style.cssText = dot + `border:2px solid #fff;position:absolute;z-index:99;left:${r.right + scrollX - 12}px;top:${r.top + scrollY - 13}px`;
         document.body.append(e);
