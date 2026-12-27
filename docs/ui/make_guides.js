@@ -1,4 +1,4 @@
-// Retakes the annotated screenshots in this folder and the PDF that holds all five.
+// Retakes the annotated screenshots in this folder and the PDF that holds the Help tab's text and all five.
 // Needs Playwright. Serve the repository first:  python -m http.server 8123
 // Then:  node docs/ui/make_guides.js YOUR_MS43_READ.bin [http://localhost:8123/]
 const { chromium } = require("playwright"), path = require("path"), fs = require("fs");
@@ -21,11 +21,11 @@ const GUIDES = {
     ["#tuneView", "Colour the table by your values, the original ones or the difference."],
     ["#tuneShow", "List all changes: everything that differs from the file as opened. Undo covers every step."],
     ["#mapSave", "Save edited file: corrects the three MS43 CRC16 and saves a new file. The two _mon sums are kept as they are."]]],
-  flash: ["Flash — the writer is locked", [
+  flash: ["Flash — the cable writer is untested, use a spare", [
     ["#flEcu", "The driver follows your ECU. MS43 and MS45 are set up for OBD; MS42, MS41 and M5.2 are only prepared here."],
     ["#flFile", "Choose the .bin file."],
     ["#flInspect", "Check image: looks at the size, the ECU family and the boot checksum."],
-    ["#flWrite", "Write to ECU stays disabled until the procedure has passed a bench test on a spare DME."],
+    ["#flWrite", "Write to ECU: enabled for MS43 and MS45 but not yet proven on a real ECU. It needs a connected cable, a file and the ticked box."],
     ["#flRead", "Read ECU → backup: experimental. Connect the cable in the K-line tab first. It reads twice and compares."]]],
   eeprom: ["EEPROM — bench programmer", [
     ["#eeConnect", "Connect the programmer you built. This is for the chip on the bench, not the car."],
@@ -81,7 +81,12 @@ const GUIDES = {
     shots.push([file, h]);
   }
   const H = Math.max(...shots.map(s => s[1])), d = await ctx.newPage();
-  await d.setContent(`<style>@page{size:1500px ${H}px;margin:0}body{margin:0}img{display:block;width:1500px;break-after:page}img:last-child{break-after:auto}</style>` +
+  const help = await p.evaluate(() => document.getElementById("helpText").innerHTML);
+  await d.setContent(`<style>@page{size:1500px ${H}px;margin:0}@page help{size:1500px 2120px;margin:90px 130px}
+    #help{page:help;font:23px/1.5 'DejaVu Sans',sans-serif;color:#1f2937}#help h1{font-size:44px;margin:0 0 6px}#help h2{font-size:30px;margin:34px 0 8px;break-after:avoid}
+    #help li{margin:8px 0;break-inside:avoid}#help p{margin:8px 0 14px}#help tr,#help .warn{break-inside:avoid}#help .warn{border:2px solid #d0b062;background:#fffbe9;border-radius:8px;padding:12px 18px}
+    #help table{border-collapse:collapse;font:inherit;break-inside:avoid}#help td,#help th{border:1px solid #aca899;padding:8px 14px;text-align:left;vertical-align:top}
+    body{margin:0}img{display:block;width:1500px;break-after:page}img:last-child{break-after:auto}</style><div id="help"><h1>BMW DME Toolbox: how to use it</h1><p>The same text is in the page's Help tab. Annotated screenshots follow after it.</p>${help}</div>` +
     shots.map(([f]) => `<img src="data:image/png;base64,${fs.readFileSync(f).toString("base64")}">`).join(""), { waitUntil: "load" });
   await d.pdf({ path: path.join(__dirname, "BMW_ECU_Toolbox_UI_guide.pdf"), preferCSSPageSize: true, printBackground: true });
   await b.close();

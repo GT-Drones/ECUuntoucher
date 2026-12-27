@@ -122,6 +122,8 @@ The MS43 test uses the OBD method, over the same K-line, with the DME lying on t
 
 ## How to use the page
 
+**Step-by-step instructions** are in the page's [Help tab](https://gt-drones.github.io/ECUuntoucher/#help) and at the front of the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). In short:
+
 Use desktop Chrome or Edge for anything with a cable; the rest works in any current browser. Each time the page opens, you accept the disclaimer and privacy statement first.
 
 Pick your ECU at the top left. The tabs that don't apply to it disappear: K-line and Patches are for MS41, MS42 and MS43; Flash and EEPROM are for those plus MS45 and M5.2.
@@ -165,7 +167,7 @@ The tools change numbers; they don't know what is safe for an engine. Make small
 
 ### Screenshots
 
-All five are also in [one PDF](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). `docs/ui/make_guides.js` retakes them when the page changes.
+All five are also in the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf), after the instructions. `docs/ui/make_guides.js` retakes them and copies the Help tab's text into the PDF when the page changes.
 
 **Inspect**, with a real MS43 read whose three CRC16 are OK:
 

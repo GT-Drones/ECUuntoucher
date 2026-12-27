@@ -84,6 +84,15 @@
   .checklist > summary { color:#8a5a00; font-weight:bold; cursor:pointer; }
   .checklist ol { margin:6px 0 0 18px; padding:0; }
   .checklist li { margin:2px 0; }
+  #helpText { max-width:80ch; font-size:13px; line-height:1.55; }
+  #helpText h2 { font-size:16px; margin:18px 0 4px; }
+  #helpText h2:first-child { margin-top:4px; }
+  #helpText ol, #helpText ul { margin:4px 0 8px; padding-left:24px; }
+  #helpText li { margin:4px 0; }
+  #helpText p { margin:4px 0 8px; }
+  #helpText .warn { border:1px solid #d0b062; background:#fffbe9; border-radius:4px; padding:6px 10px; }
+  #helpText table { border-collapse:collapse; margin:4px 0 8px; }
+  #helpText td, #helpText th { border:1px solid #aca899; padding:3px 8px; text-align:left; vertical-align:top; background:#fff; }
 </style>
 </head>
 <body>
@@ -150,6 +159,7 @@
       <button class="tab-btn" data-tab="patches" data-ecu="ms43 ms42 ms41">Patches</button>
       <button class="tab-btn" data-tab="eeprom" data-ecu="ms43 ms42 ms41 m5_2 ms45">EEPROM</button>
       <button class="tab-btn" data-tab="notes">Notes</button>
+      <button class="tab-btn" data-tab="help">Help</button>
     </nav>
     <div class="content">
       <details class="checklist" open>
@@ -162,7 +172,7 @@
         <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
         <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
       </ol>
-        <p class="note">This page never writes to the ECU. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
+        <p class="note">Only "Write to ECU" in the Flash tab flashes an ECU, and that writer hasn't been proven on a real one yet. These warnings come up again when you save a file meant to be flashed, and before any command that isn't a documented read-only request.</p>
       </details>
     <section class="tab" id="tab-inspect">
       <fieldset>
@@ -212,7 +222,7 @@
       <legend>Tuning</legend>
       <div class="tn-top"><input type="file" id="tuneOpenFile" hidden>
         <button id="tuneOpen">Open ECU file...</button><button id="mapSave">Save edited file</button>
-        <button id="tuneUndo" disabled>Undo</button><button id="tuneRedo" disabled>Redo</button><button id="mapReset">Discard edits</button><button id="tuneShow">List all changes</button>
+        <button id="tuneUndo" disabled>Undo</button><button id="tuneRedo" disabled>Redo</button><button id="mapReset">Discard edits</button><button id="tuneShow">List all changes</button><button id="tuneHelp">How to use this</button>
         <span id="tuneFileInfo">No file open</span></div>
       <div id="tuneMsg" role="status">Open the .bin file you read from your ECU. The matching map definition is found for you.</div>
       <details id="tuneDefs"><summary>Map definition: <span id="tuneDefInfo">none loaded</span></summary>
@@ -265,7 +275,7 @@
       <button id="lvCsv">Save CSV</button>
       <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory (experimental)</button>
         <button id="fsClear" disabled>Clear fault memory</button></div>
-      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Writing to the ECU is on the Flash tab and is locked.</p>
+      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Writing to the ECU is on the Flash tab, enabled but untested on a real ECU.</p>
     </fieldset>
       <fieldset>
       <legend>DS2 command sender</legend>
@@ -362,6 +372,72 @@
       <textarea id="notes" rows="3" placeholder="Part numbers, chip markings, software version..."></textarea>
     </fieldset>
     </section>
+    <section class="tab" id="tab-help">
+      <fieldset>
+      <legend>Help</legend>
+      <!-- docs/ui/make_guides.js copies this text into the PDF guide -->
+      <div id="helpText">
+        <h2>From start to finish</h2>
+        <ol>
+          <li><b>Read your ECU</b> and keep that file as your backup. Read it twice; under Compare, "Compare Hashes" shows whether both reads are the same.</li>
+          <li><b>Check the file.</b> Open it in the Inspect tab and press "Verify checksums". Wrong checksums in a file nobody has edited usually mean a bad read, so read again.</li>
+          <li><b>Change maps</b> in the Tuning tab.</li>
+          <li><b>Save</b> the edited file. The page corrects the checksums it knows and always makes a new file.</li>
+          <li><b>Write it to the ECU</b>, on a spare first.</li>
+          <li><b>Test, then repeat</b> with one small change at a time.</li>
+        </ol>
+        <p>Use desktop Chrome or Edge if you want to use a cable. For files alone, any current browser will do. Your files never leave your computer.</p>
+        <p class="warn"><b>No file edited here has been run on a real ECU yet.</b> The page changes numbers and corrects checksums. It doesn't know what is safe for your engine: too much ignition advance or too lean a mixture can destroy it.</p>
+
+        <h2>Tuning a file</h2>
+        <ol>
+          <li><b>Open.</b> In the Tuning tab, press "Open ECU file" and choose your .bin. The page looks for the matching map definition and loads it. If none clearly matches, it loads none and says so. Don't edit with a definition made for another software version.</li>
+          <li><b>Check the match.</b> Find the "Definition fit" line in the log at the bottom. If it is followed by a warning, don't trust the values.</li>
+          <li><b>Pick a map.</b> Open a folder in the list on the left, or type part of a name or description in the search box. &#9638; is a map, # a single value and &#8644; an on/off switch.</li>
+          <li><b>Read the map.</b> The headings of the table are its axes, often engine speed and load. The graph shows the same numbers, as a 3D surface or as 2D lines.</li>
+          <li><b>Select cells.</b> Drag across the table, or click a row or column heading. The top-left corner selects the whole map. On the graph, click a point, then Shift+click another for a block.</li>
+          <li><b>Change them</b> in one of the ways listed below.</li>
+          <li><b>Compare.</b> Set "Show" to "Difference" to see what you changed. On the graph, the dashed line is the original.</li>
+          <li><b>Review.</b> Press "List all changes" and read every line. Undo whatever you didn't mean to change.</li>
+          <li><b>Save.</b> Press "Save edited file" and read the warnings that come up. If a checksum is known to be wrong, the page refuses to save.</li>
+        </ol>
+
+        <h2>Ways to change values</h2>
+        <table>
+          <tr><th>To do this</th><th>Do this</th></tr>
+          <tr><td>Change one cell</td><td>Type the new value in the table and press Enter.</td></tr>
+          <tr><td>Drag on the graph</td><td>In 2D, drag a point of the blue line up or down; click a grey line to work on that one. In 3D, click a point first, then drag it. Dragging anywhere else turns the view.</td></tr>
+          <tr><td>Give a block one value</td><td>Type the number in the Value box and press Set.</td></tr>
+          <tr><td>Raise or lower a block</td><td>Type a number and press Add, or "Change by %". Use a minus sign to lower.</td></tr>
+          <tr><td>Make the smallest change</td><td>"+ 1 step" and "- 1 step", or Ctrl+Up and Ctrl+Down.</td></tr>
+          <tr><td>Fill between the ends</td><td>Across, Down or "From corners". The ends stay, and the cells between follow a straight line.</td></tr>
+          <tr><td>Even out bumps</td><td>Smooth. Press it again for more.</td></tr>
+          <tr><td>Use a spreadsheet</td><td>Ctrl+C copies the selected block, and Ctrl+V pastes one from the selected cell on.</td></tr>
+          <tr><td>Go back</td><td>Undo and Redo, "Selection back to original", or "Discard edits" for everything.</td></tr>
+        </table>
+        <p>The ECU stores values in fixed steps, so the page may round what you enter. It tells you when a change was too small to store.</p>
+
+        <h2>Stop now, carry on later</h2>
+        <p>"Save tune file" stores only your changes. To continue, open the original .bin again and choose the tune file under "Load tune file". It loads only if the software, the definition and every original value match. You can't flash a tune file; use "Save edited file" for that.</p>
+
+        <h2>Writing the file to the ECU</h2>
+        <p class="warn"><b>The cable writer is untested on a real ECU, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
+        <ul>
+          <li><b>MS43</b> can be written over the cable, <b>MS45</b> only its calibration. Connect the cable in the K-line tab, then choose the file and "Calibration only" in the Flash tab, tick the box and press "Write to ECU". The page first reads a backup, and compares every byte after writing. For the MS45, the K-line tab is hidden, and connecting to one is unconfirmed.</li>
+          <li><b>MS42, MS41 and M5.2:</b> the Flash tab checks the file, but you write it on the bench with other equipment.</li>
+          <li><b>Other ECUs:</b> write the saved file on the bench, or program the memory chip. The README says which applies to yours.</li>
+        </ul>
+
+        <h2>If something doesn't work</h2>
+        <ul>
+          <li><b>No definition matches:</b> check that the file is a full, clean read. Then compare the software number in the log with the list under "Map definition".</li>
+          <li><b>A map is read-only:</b> its scaling can't be converted back safely, so the page only shows it.</li>
+          <li><b>The tune file won't load:</b> the .bin isn't the same original. The message says what differs.</li>
+          <li><b>The lists are empty:</b> the page was opened as a file. Use the live page, or serve the folder over HTTP.</li>
+        </ul>
+      </div>
+    </fieldset>
+    </section>
       <div class="console">
         <div id="log"></div>
     <div><button id="logSave">Save log</button><button id="logClear">Clear log</button></div>
@@ -395,8 +471,10 @@
               if(map[ecu]){ fl.value=map[ecu]; fl.dispatchEvent(new Event('change')); } }
     }
     btns.forEach(function(b){ b.addEventListener('click', function(){ show(b.dataset.tab); }); });
+    document.getElementById('tuneHelp').addEventListener('click', function(){ show('help'); });
     var init='inspect';
     try{ var s=localStorage.getItem('ecuTab'); if(s && document.getElementById('tab-'+s)) init=s; }catch(e){}
+    if(location.hash==='#help') init='help';
     show(init);
     var prof=document.getElementById('profile');
     if(prof) prof.addEventListener('change', applyEcuScope);
@@ -1846,7 +1924,7 @@ function preWriteCheck(orig, out) {
     if (bootDiff.length) warn.push(`the BOOTLOADER area differs from the original at ${bootDiff.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}; it holds immobilizer data, is one-time programmable, needs boot-mode flashing and can desync the EWS`);
     const monHit = changedRanges(orig, out).some(([a, b]) => CS_MS43_ADD.some(x => a <= x.at + 3 && b >= x.at));
     warn.push("the two 32-bit _mon addition checksums are preserved as stored, not recomputed here" + (monHit ? "; your edits touch their stored bytes, so correct them with a bench-verified tool" : "; if you changed any monitoring (_mon) parameter, correct them with a bench-verified tool"));
-    warn.push("the MS43 flash path in this build is still inert and must be bench-verified on a spare DME before it is armed");
+    warn.push("the MS43 cable writer in the Flash tab is enabled but has not been proven on a real ECU, so use it on a spare DME first");
   } else if (v.family === "MS45") {
     const s = ms45Status(out);
     if (!s.crcOk) stop.push(`the calibration CRC-32 is wrong (stored ${h32(s.crcStored)}, should be ${h32(s.crcCalc)}). Use "Fix calibration checksum"`);
