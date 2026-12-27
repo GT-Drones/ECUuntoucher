@@ -39,7 +39,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 | Inspect a file | ✅ | ECU family, software number, size, checksums, hex view |
 | Compare files | ✅ | hashes and byte differences |
 | Edit maps | ✅ | 151 built-in definitions, or your own `.xdf`. "Find best match" ranks them |
-| Tune | ✅ | change blocks of cells, blend, smooth, undo, compare with the original, list every change, keep a tune file |
+| Tune | ✅ | 3D and 2D graphs you can drag, colour-shaded table, change blocks of cells, blend, smooth, undo, compare with the original, list every change, keep a tune file |
 | Correct checksums | ✅ | every family in the table below, except where it says otherwise |
 | Save | ✅ | always a new file; the original is never changed |
 | Binary patches | 🟡 | the engine works; MS43/MS42 EWS-delete patches are filled and original-checked on stock reads but not bench-tested (so still gated), checksum patches are blank templates |
@@ -128,7 +128,7 @@ Pick your ECU at the top left. The tabs that don't apply to it disappear: K-line
 
 1. **Inspect.** Choose a `.bin` file, or a built-in sample dump, and press Inspect. You see the ECU family, software number, and whether a map definition exists for it.
 2. **Check the checksums.** Press "Verify checksums". A wrong program or boot checksum in a file whose code you didn't change usually means a bad read.
-3. **Edit maps.** Load the same file in the Maps tab, press "Find best match", and look at the "Definition fit" line before you trust a value. Edit, then press "Save edited file". See [Tuning](#tuning) for the block tools.
+3. **Edit maps.** Press "Open ECU file" in the Tuning tab. The matching definition is found and loaded for you; look at the "Definition fit" line in the log before you trust a value. Edit, then press "Save edited file". See [Tuning](#tuning).
 4. **Saving.** The page corrects the calibration checksums it knows, runs its checks and shows any warnings. It refuses to save a file whose checksums it can tell are wrong.
 5. **Fix checksums without editing.** "Fix calibration checksum" is the normal one. "Fix all checksums" also covers program and boot and asks first. On the MS45, only the first one applies.
 6. **Compare.** Hash several reads of one ECU to prove they are identical, or list the bytes that differ between two files.
@@ -142,9 +142,15 @@ Special files:
 
 ### Tuning
 
-Pick a map in the Maps tab and the tuning tools appear above it. They work with every definition whose values the page can edit.
+The Tuning tab works like other map editors: a tree of maps on the left, and a graph, the tools and a colour-shaded table on the right. If no built-in definition clearly matches your file, none is loaded, and you can choose one yourself under "Map definition".
 
-- **Select** by dragging, by clicking a row or column heading, or with Shift and the arrow keys. The top-left corner selects the whole map.
+- **Find a map** in the tree, which uses the definition's own categories, or search names and descriptions. "Changed" at the top holds every map you have edited.
+- **3D surface:** drag to turn it. Click a point to select it and Shift+click for a block, then drag a selected point up or down to change the whole selection.
+- **2D lines:** drag any point of the blue line. Click a grey line to work on that one. "Swap axes" changes which axis runs along the bottom.
+- The dashed line or mesh is the original.
+
+- **Select in the table** by dragging, by clicking a row or column heading, or with Shift and the arrow keys. The top-left corner selects the whole map.
+- **1 step up or down** (Ctrl+Up, Ctrl+Down) is the smallest change the ECU can store.
 - **Set, Add, Change by %** use the number in the Value box on every selected cell.
 - **Across, Down, From corners** keep the ends of the selection and fill a straight line between them, following the axis values. **Smooth** moves each cell halfway to the average of its neighbours.
 - **Copy and paste** blocks with Ctrl+C and Ctrl+V, also to and from a spreadsheet.
@@ -165,9 +171,9 @@ All five are also in [one PDF](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). `docs/ui/m
 
 ![Inspect tab](docs/ui/inspect_guide.png)
 
-**Maps**, where you pick a definition and edit the tables:
+**Tuning**, where you edit the maps on a graph or in the table:
 
-![Maps tab](docs/ui/maps_guide.png)
+![Tuning tab](docs/ui/maps_guide.png)
 
 **Flash**, with "Write to ECU" enabled for MS43/MS45 (untested — use a spare):
 

@@ -47,7 +47,25 @@
   #mapGrid th[data-r], #mapGrid th[data-c], #mapGrid th[data-all] { cursor:pointer; user-select:none; }
   #mapGrid td.changed input { font-weight:bold; text-decoration:underline; }
   #mapGrid td.sel { box-shadow:inset 0 0 0 2px #0046d5; }
-  #tuneBar { border:1px solid #d0d0bf; border-radius:4px; padding:4px 8px; margin-top:8px; }
+  #tuneBar { border:1px solid #d0d0bf; border-radius:4px; padding:4px 8px; margin-top:6px; }
+  body[data-tab=maps] .win { max-width:1600px; }
+  .tn-top { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+  #tuneFileInfo { font-weight:bold; margin-left:6px; }
+  #tuneMsg { background:#fff; border:1px solid #aca899; padding:3px 8px; margin:6px 0; min-height:1.45em; }
+  .tn-main { display:grid; grid-template-columns:290px minmax(0,1fr); gap:10px; align-items:start; }
+  @media (max-width:900px) { .tn-main { grid-template-columns:minmax(0,1fr); } }
+  #tuneTree { background:#fff; border:1px solid #7f9db9; height:640px; overflow:auto; margin-top:4px; padding:3px; }
+  @media (max-width:900px) { #tuneTree { height:240px; } }
+  #tuneTree summary { cursor:pointer; padding:2px; }
+  #tuneTree button { display:block; width:100%; text-align:left; background:none; border:0; border-radius:0; margin:0; padding:2px 4px 2px 20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tuneTree button:hover:not(:disabled) { box-shadow:none; background:#eef3fb; }
+  #tuneTree button.on { background:#316ac5; color:#fff; }
+  #tuneTree i { font-style:normal; color:#555; font-size:11px; }
+  #tuneTree button.on i { color:#fff; }
+  #tuneGraph { position:relative; background:#fff; border:1px solid #7f9db9; margin-top:4px; }
+  #tuneCanvas { display:block; width:100%; height:340px; touch-action:none; cursor:grab; }
+  #tuneCanvas:focus-visible { outline:2px solid #0046d5; outline-offset:-2px; }
+  #tuneTip { position:absolute; pointer-events:none; background:#fffff2; border:1px solid #000; padding:2px 6px; white-space:pre; z-index:2; }
   #tuneBar label { min-width:0; margin-right:4px; }
   #tuneBar .grp { display:inline-block; margin-right:12px; white-space:nowrap; }
   #tuneList button { margin:1px 6px 1px 0; }
@@ -126,7 +144,7 @@
     </fieldset></div>
       <button class="tab-btn" data-tab="inspect">Inspect</button>
       <button class="tab-btn" data-tab="compare">Compare</button>
-      <button class="tab-btn" data-tab="maps">Maps</button>
+      <button class="tab-btn" data-tab="maps">Tuning</button>
       <button class="tab-btn" data-tab="kline" data-ecu="ms43 ms42 ms41">K-line</button>
       <button class="tab-btn" data-tab="flash" data-ecu="ms43 ms42 ms41 m5_2 ms45">Flash</button>
       <button class="tab-btn" data-tab="patches" data-ecu="ms43 ms42 ms41">Patches</button>
@@ -191,29 +209,42 @@
     </section>
     <section class="tab" id="tab-maps">
       <fieldset>
-      <legend>Maps and tuning (TunerPro XDF)</legend>
-      <div><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
+      <legend>Tuning</legend>
+      <div class="tn-top"><input type="file" id="tuneOpenFile" hidden>
+        <button id="tuneOpen">Open ECU file...</button><button id="mapSave">Save edited file</button>
+        <button id="tuneUndo" disabled>Undo</button><button id="tuneRedo" disabled>Redo</button><button id="mapReset">Discard edits</button><button id="tuneShow">List all changes</button>
+        <span id="tuneFileInfo">No file open</span></div>
+      <div id="tuneMsg" role="status">Open the .bin file you read from your ECU. The matching map definition is found for you.</div>
+      <details id="tuneDefs"><summary>Map definition: <span id="tuneDefInfo">none loaded</span></summary>
+      <div style="margin-top:4px"><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
         <button id="xdfBuiltinLoad">Load</button><button id="xdfFind">Find best match</button></div>
       <p class="note" id="xdfBuiltinNote"></p>
       <div style="margin-top:4px"><label>Or your file:</label><input type="file" id="xdfFile" accept=".xdf"><button id="xdfLoad">Load</button></div>
-      <div style="margin-top:4px"><label>Category:</label><select id="xdfCat"></select></div>
-      <div style="margin-top:4px"><label>Search:</label><input type="text" id="xdfSearch" placeholder="part of a name or description, e.g. ignition"></div>
-      <select id="xdfList" size="8" style="max-width:none;width:100%;margin-top:6px"></select>
+      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The older-DME definitions not named by software number were not tested against real dumps. The MSS50 checksums and definitions were tested on one read, version 4.16. This page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
+      </details>
+      <div class="tn-main" style="margin-top:6px">
+        <div><input type="text" id="xdfSearch" aria-label="Search maps" placeholder="Search names and descriptions" style="max-width:none">
+          <div id="tuneTree"><p class="note">The maps appear here.</p></div></div>
+        <div>
+          <div id="tuneHead"></div>
+          <div id="tuneGraphBar" hidden><label for="tuneMode" style="min-width:0">Graph:</label> <select id="tuneMode" style="width:auto"><option value="3d">3D surface</option><option value="2d">2D lines</option><option value="off">Off</option></select>
+            <button id="tuneTurn" title="Swaps which axis runs along the bottom.">Swap axes</button><span class="note" id="tuneHint"></span></div>
+          <div id="tuneGraph" hidden><canvas id="tuneCanvas" tabindex="0" aria-label="Graph of the selected map. The table below holds the same values."></canvas><div id="tuneTip" hidden></div></div>
       <div id="tuneBar" hidden>
         <div id="tuneSel" class="note" style="margin:0"></div>
         <div><span class="grp"><label for="tuneVal">Value:</label><input type="text" id="tuneVal" inputmode="decimal" style="width:70px">
-            <button id="tuneSet">Set</button><button id="tuneAdd" title="Adds the value to every selected cell. Use a minus sign to subtract.">Add</button><button id="tunePct" title="Changes every selected cell by this percentage. 3 means 3% higher, -3 means 3% lower.">Change by %</button></span>
+            <button id="tuneSet">Set</button><button id="tuneAdd" title="Adds the value to every selected cell. Use a minus sign to subtract.">Add</button><button id="tuneDown" title="Lowers every selected cell by the smallest step the ECU can store. Ctrl+Down does the same.">&minus; 1 step</button><button id="tuneUp" title="Raises every selected cell by the smallest step the ECU can store. Ctrl+Up does the same.">+ 1 step</button><button id="tunePct" title="Changes every selected cell by this percentage. 3 means 3% higher, -3 means 3% lower.">Change by %</button></span>
           <span class="grp" id="tuneBlend"><label>Blend:</label><button id="tuneIpX" title="Keeps the first and last selected column and fills a straight line between them, using the axis values.">Across</button><button id="tuneIpY" title="Keeps the first and last selected row and fills a straight line between them, using the axis values.">Down</button><button id="tuneIpXY" title="Keeps the four corners of the selection and fills the rest from them.">From corners</button><button id="tuneSmooth" title="Moves each selected cell halfway to the average of its neighbours.">Smooth</button></span></div>
-        <div><span class="grp"><button id="tuneUndo">Undo</button><button id="tuneRedo">Redo</button><button id="tuneStock" title="Puts the selected cells back to the values in the file you loaded.">Selection back to original</button></span>
+        <div><span class="grp"><button id="tuneStock" title="Puts the selected cells back to the values in the file you loaded.">Selection back to original</button></span>
           <span class="grp"><label for="tuneView">Show:</label><select id="tuneView" style="width:auto"><option value="now">Edited values</option><option value="stock">Original values</option><option value="diff">Difference</option><option value="pct">Difference in %</option></select></span></div>
-        <p class="note">Drag across cells to select a block, or click a row or column heading or the top-left corner. Shift+arrow keys also select. Ctrl+C and Ctrl+V copy and paste blocks, also to and from a spreadsheet. Changed cells are bold and underlined.</p>
+        <details><summary>Selecting and shortcuts</summary><p class="note">Drag across cells to select a block, or click a row or column heading or the top-left corner. Shift+arrow keys also select, and Ctrl+Up and Ctrl+Down change the cells by one step. Ctrl+C and Ctrl+V copy and paste blocks, also to and from a spreadsheet. Changed cells are bold and underlined.</p></details>
       </div>
       <div id="mapGrid"></div>
-      <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
-      <div style="margin-top:4px"><button id="tuneShow">List all changes</button><button id="tuneExport">Save tune file</button><label style="min-width:0;margin-left:8px">Load tune file:</label> <input type="file" id="tuneFile" accept=".json"></div>
       <div id="tuneList"></div>
+        </div>
+      </div>
+      <div style="margin-top:8px"><button id="tuneExport">Save tune file</button><label style="min-width:0;margin-left:8px">Load tune file:</label> <input type="file" id="tuneFile" accept=".json"></div>
       <p class="note">A tune file holds only your changes, so you can stop and carry on later, or put them on a new read of the same software. It loads only where every original value matches. It can't be flashed: use "Save edited file" for that.</p>
-      <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The older-DME definitions not named by software number were not tested against real dumps. The MSS50 checksums and definitions were tested on one read, version 4.16. This page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
     </section>
     <section class="tab" id="tab-kline">
@@ -345,6 +376,8 @@
     function show(id){
       tabs.forEach(function(t){ t.classList.toggle('show', t.id==='tab-'+id); });
       btns.forEach(function(b){ b.classList.toggle('active', b.dataset.tab===id); });
+      document.body.dataset.tab=id;
+      if(id==='maps') document.querySelector('.checklist').open=false;   // room for the graph; saving shows the same list again
       try{ localStorage.setItem('ecuTab', id); }catch(e){}
     }
     function applyEcuScope(){
@@ -395,7 +428,7 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, "0")).join(" ");
 
-function say(msg) { $("log").textContent += msg + "\n"; $("log").scrollTop = 1e9; }
+function say(msg) { $("tuneMsg").textContent = msg.trim(); $("log").textContent += msg + "\n"; $("log").scrollTop = 1e9; }
 function status(msg) { $("status").textContent = msg; }
 
 let port = null;
@@ -590,7 +623,7 @@ async function runInspect(bytes, name, hashStr) {
   say("SHA-256: " + (hashStr || await sha256Bytes(dump)));
   reportVersion(detectVersion(dump), dump);
   if (work && workSrc && changedRanges(workSrc, work).length) say("Note: the map edits made on the previous file were not carried over to this one.");
-  work = null; cur = null; tuneReset(); $("mapGrid").innerHTML = "";
+  work = null; cur = null; tuneReset(); $("tuneFileInfo").textContent = name;
   if (dump.length !== MS42.size) {
     say("Size is not 512 KB (0x80000), so the section layout doesn't apply. The hex viewer still works.");
     renderHex(); return;
@@ -2054,15 +2087,16 @@ const TUNE_VIEWS = {                                   // what a cell shows, fro
   pct: (m, v, o) => { const p = v === o ? 0 : 100 * (v - o) / Math.abs(o); return { n: p, t: v === o ? "0" : Number.isFinite(p) ? (p > 0 ? "+" : "") + p.toFixed(1) : "n/a" }; }
 };
 function renderMap() {
-  const m = cur; $("tuneBar").hidden = !m || !m.editable; if (!m) return;
+  const m = cur; $("tuneBar").hidden = !m || !m.editable; $("tuneGraphBar").hidden = !m || m.rows * m.cols < 2; if (!m) return;
   const lo = m.sp.addr, hi = cellAddr(m, m.rows - 1, m.cols - 1) + m.sp.bits / 8 - 1;
-  let h = `<p class="mapinfo"><b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}<br>${esc((m.desc || "").replace(/\s+/g, " "))}<br>`
+  let h = `<p class="mapinfo"><b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}${m.desc ? "<br>" + esc(m.desc.replace(/\s+/g, " ")) : ""}<br>`
         + `Address ${hx(lo)} - ${hx(hi)}, ${m.sp.bits}-bit ${m.sp.signed ? "signed" : "unsigned"}, ${m.rows} x ${m.cols}.`
         + (m.axesOk === false ? " <b>The axes are not where this definition expects them, so it does not match this file. Do not edit this map.</b>" : "")
         + (m.xUnits || m.yUnits ? `<br>${[m.xUnits && "Across: " + esc(m.xUnits), m.yUnits && "Down: " + esc(m.yUnits)].filter(Boolean).join(". ")}.` : "")
         + (m.mask ? ` Switch: 1 = on, 0 = off (bit mask ${hx(m.mask)}; the other bits here are left alone).` : "")
         + (m.editable ? "" : " Read-only (the scaling isn't a straight line, so edits can't be converted back safely).") + "</p>";
-  h += "<table><tr><th data-all></th>" + m.xs.map((x, c) => `<th data-c="${c}"></th>`).join("") + "</tr>";
+  $("tuneHead").innerHTML = h;
+  h = "<table><tr><th data-all></th>" + m.xs.map((x, c) => `<th data-c="${c}"></th>`).join("") + "</tr>";
   for (let r = 0; r < m.rows; r++) {
     h += `<tr><th data-r="${r}"></th>`;
     for (let c = 0; c < m.cols; c++) h += `<td><input type="text" data-r="${r}" data-c="${c}"></td>`;
@@ -2078,47 +2112,223 @@ function paintMap() {
     const r = +el.dataset.r, c = +el.dataset.c, now = cellValue(m, r, c), was = cellValue(m, r, c, workSrc);
     return { el, r, c, now, was, show: TUNE_VIEWS[view](m, now.v, was.v) };
   });
-  const ns = cells.map(x => x.show.n).filter(Number.isFinite), lo = Math.min(...ns), hi = Math.max(...ns);
+  const ns = cells.map(x => x.show.n).filter(Number.isFinite), lo = Math.min(...ns), hi = Math.max(...ns), dif = view === "diff" || view === "pct", top = Math.max(Math.abs(lo), Math.abs(hi));
   for (const { el, r, c, now, was, show } of cells) {
     const td = el.parentNode;
     el.value = el.defaultValue = show.t;
     el.readOnly = !m.editable || view !== "now";
     el.title = `raw ${now.raw} at ${hx(cellAddr(m, r, c))}` + (now.v !== was.v ? `, original ${fmtCell(m, was.v)}` : "");
     td.className = (now.v !== was.v ? "changed " : "") + (inSel(r, c) ? "sel" : "");
-    td.style.background = hi > lo && Number.isFinite(show.n) ? heat((show.n - lo) / (hi - lo)) : "";
+    td.style.background = !Number.isFinite(show.n) ? "" : dif ? (top ? heatDiff(0.5 + show.n / top / 2) : "") : hi > lo ? heat((show.n - lo) / (hi - lo)) : "";
   }
   grid.querySelectorAll("th[data-c]").forEach(t => { t.textContent = fmtAxis(m.xs[+t.dataset.c]); });
   grid.querySelectorAll("th[data-r]").forEach(t => { t.textContent = fmtAxis(m.ys[+t.dataset.r]); });
-  tuneInfo();
+  tuneInfo(); graphDraw();
 }
-function heat(f) {                                     // blue (low) - cream - red (high), all light enough for black text
-  const a = f < 0.5 ? [190, 216, 240] : [255, 249, 219], b = f < 0.5 ? [255, 249, 219] : [244, 183, 160], k = f < 0.5 ? f * 2 : f * 2 - 1;
-  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(",")})`;
+function mixColour(stops, f) {
+  const k = Math.min(0.9999, Math.max(0, f)) * (stops.length - 1), i = Math.floor(k);
+  return `rgb(${stops[i].map((x, n) => Math.round(x + (stops[i + 1][n] - x) * (k - i))).join(",")})`;
 }
+const heat = f => mixColour([[150, 208, 150], [255, 240, 150], [245, 150, 130]], f);        // green - yellow - red, as other tuning tools show it; light enough for black text
+const heatDiff = f => mixColour([[140, 185, 235], [240, 240, 236], [245, 150, 130]], f);    // lower - unchanged - higher
+
+// ---------- Tuning: open a file and match its definition in one go ----------
+const TUNE_PROFILE = { MS43: "ms43", MS42: "ms42", MS41: "ms41", MS45: "ms45", "M5.2": "m5_2", BMS43: "bms43", BMS46: "bms46", MS40: "ms40", "M3.x": "m3x" };
+let matching = false, matchedFor = null;
+async function tuneMatch() {
+  if (matching || !dump) return;
+  matching = true; matchedFor = dump; $("tuneOpen").disabled = true;
+  try {
+    await catReady;
+    const d = dump, sure = await xdfFindBest();
+    if (sure && d === dump) await xdfLoadBuiltin();
+    if (sure && xdf && xdf.warnedFor === dump) { $("tuneDefs").open = false; $("tuneMsg").textContent = `${dumpName} is open. Pick a map on the left.`; }
+    else {
+      xdf = null; cur = null; tuneClose(); xdfRefresh(); $("tuneDefInfo").textContent = "none loaded"; $("tuneDefs").open = true;
+      $("tuneMsg").textContent = "No definition clearly matches this file, so none was loaded. The log below says why. You can pick one yourself under Map definition.";
+    }
+  } finally { matching = false; $("tuneOpen").disabled = false; }
+}
+$("tuneOpen").onclick = () => $("tuneOpenFile").click();
+$("tuneOpenFile").onchange = async () => {
+  const f = $("tuneOpenFile").files[0]; $("tuneOpenFile").value = ""; if (!f) return;
+  if (work && workSrc && changedRanges(workSrc, work).length && !ask("Open another file? The edits you made to this one will be lost unless you saved them.")) return;
+  await runInspect(new Uint8Array(await f.arrayBuffer()), f.name, await sha256(f));
+  const v = detectVersion(dump), prof = v.mss ? (v.mss.type === "MSS50" ? "mss50" : "s54") : TUNE_PROFILE[v.family];
+  if (prof && $("profile").value !== prof) { $("profile").value = prof; $("profile").dispatchEvent(new Event("change")); }
+  await tuneMatch();
+};
+// A file opened in the Inspect tab is picked up here, unless the person loaded a definition of their own.
+document.querySelector('.tab-btn[data-tab="maps"]').addEventListener("click", () => { if (dump && matchedFor !== dump && !(xdf && (xdf.own || xdf.warnedFor === dump))) tuneMatch(); });
+
+// ---------- Tuning: 3D surface and 2D lines, both editable ----------
+const GRAPH_START = { yaw: -0.65, pitch: 0.6 };
+let graph = { ...GRAPH_START, turn: false, pts: [], per: 1, drag: null };
+function graphModel() {                                // the map as the graph sees it: a runs along the bottom, b is the other axis
+  const m = cur, flip = m.cols === 1 || (graph.turn && m.rows > 1), at = (a, b) => flip ? [a, b] : [b, a];
+  return { m, flip, na: flip ? m.rows : m.cols, nb: flip ? m.cols : m.rows, as: flip ? m.ys : m.xs, bs: flip ? m.xs : m.ys, aUnits: flip ? m.yUnits : m.xUnits, bUnits: flip ? m.xUnits : m.yUnits, at };
+}
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(k => k * p).find(x => x >= raw) || raw, out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toPrecision(10));
+  return out;
+}
+const unitText = u => (u || "").replace(/^\[|\]$/g, "").replace(/^-$/, "");
+function graphDraw() {
+  const m = cur, mode = $("tuneMode").value, box = $("tuneGraph");
+  box.hidden = !m || mode === "off" || m.rows * m.cols < 2; if (box.hidden) return;
+  const cv = $("tuneCanvas"), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (!W) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.font = "11px Tahoma, 'Segoe UI', sans-serif"; g.lineJoin = "round";
+  const G = graphModel(), flat = G.na < 2 || G.nb < 2, is3d = mode === "3d" && !flat, off = graph.drag && graph.drag.edit ? graph.drag.delta : 0;
+  $("tuneTurn").hidden = flat;
+  const val = [], was = []; let lo = Infinity, hi = -Infinity, changed = false;
+  for (let b = 0; b < G.nb; b++) { val.push([]); was.push([]); for (let a = 0; a < G.na; a++) {
+    const [r, c] = G.at(a, b), o = cellValue(m, r, c, workSrc).v, v = cellValue(m, r, c).v + (off && inSel(r, c) ? off : 0);
+    val[b].push(v); was[b].push(o); if (v !== o) changed = true;
+    for (const x of [cellValue(m, r, c).v, o]) if (Number.isFinite(x)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  } }
+  if (!Number.isFinite(lo)) return;
+  if (hi === lo) { hi += Math.abs(hi) * 0.1 || 1; lo -= Math.abs(lo) * 0.1 || 1; }
+  if (m.editable && !m.mask) { const pad = (hi - lo) * 0.08; hi += pad; lo -= pad; }
+  graph.pts = []; graph.is3d = is3d;
+  $("tuneHint").textContent = !m.editable ? "Read-only." : is3d ? "Click a point to select it, Shift+click for a block. Drag a selected point up or down to change it; drag anywhere else to turn the view." : "Drag a point up or down to change it. Click selects, Shift+click selects a block.";
+  (is3d ? graph3d : graph2d)(g, W, H, G, val, was, lo, hi, changed);
+}
+function graphDot(g, x, y, on) {
+  g.beginPath(); g.arc(x, y, on ? 5 : 3, 0, 7); g.fillStyle = on ? "#0046d5" : "#444"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#fff"; if (on) g.stroke();
+}
+function graph3d(g, W, H, G, val, was, lo, hi, changed) {
+  const cy = Math.cos(graph.yaw), sy = Math.sin(graph.yaw), cp = Math.cos(graph.pitch), sp = Math.sin(graph.pitch), zs = 0.55, S = Math.min(W * 0.62, (H - 70) / (zs * cp + 1.35 * sp));
+  const P = (a, b, v) => {                             // a, b in 0..1, v a map value
+    const x = a - 0.5, y = b - 0.5, z = ((v - lo) / (hi - lo) - 0.5) * zs, u = x * cy - y * sy, w = x * sy + y * cy;
+    return [W / 2 + u * S, H / 2 - (z * cp + w * sp) * S + 4, w * cp - z * sp];
+  };
+  graph.per = (hi - lo) / (zs * cp * S);
+  const fa = a => a / (G.na - 1), fb = b => 1 - b / (G.nb - 1), line = (pts, col, w = 1, dash = []) => { g.beginPath(); pts.forEach((p, i) => g[i ? "lineTo" : "moveTo"](p[0], p[1])); g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
+  const nearB = P(0.5, 0, lo)[2] < P(0.5, 1, lo)[2] ? 0 : 1, nearA = P(0, 0.5, lo)[2] < P(1, 0.5, lo)[2] ? 0 : 1;   // the edges that face the viewer
+  line([P(0, 0, lo), P(1, 0, lo), P(1, 1, lo), P(0, 1, lo), P(0, 0, lo)], "#b8b4a4");
+  for (const t of niceTicks(lo, hi, 5)) line([P(nearA, 1 - nearB, t), P(1 - nearA, 1 - nearB, t), P(1 - nearA, nearB, t)], "#dddbd0");
+  const quads = [];
+  for (let b = 0; b < G.nb - 1; b++) for (let a = 0; a < G.na - 1; a++) {
+    const q = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]], v = q.map(([i, j]) => val[j][i]); if (!v.every(Number.isFinite)) continue;
+    const p = q.map(([i, j], k) => P(fa(i), fb(j), v[k]));
+    quads.push({ p, d: p.reduce((s, x) => s + x[2], 0), f: (v.reduce((s, x) => s + x, 0) / 4 - lo) / (hi - lo) });
+  }
+  quads.sort((x, y) => y.d - x.d);
+  for (const { p, f } of quads) { g.beginPath(); p.forEach((x, i) => g[i ? "lineTo" : "moveTo"](x[0], x[1])); g.closePath(); g.fillStyle = heat(f); g.fill(); g.strokeStyle = "rgba(60,60,60,.55)"; g.lineWidth = 0.7; g.stroke(); }
+  if (changed) {                                       // the original, as a dashed mesh where it differs
+    const seg = (a, b, i, j) => { if ((val[b][a] !== was[b][a] || val[j][i] !== was[j][i]) && Number.isFinite(was[b][a]) && Number.isFinite(was[j][i])) line([P(fa(a), fb(b), was[b][a]), P(fa(i), fb(j), was[j][i])], "#1c4f9c", 1, [4, 3]); };
+    for (let b = 0; b < G.nb; b++) for (let a = 0; a < G.na; a++) { if (a + 1 < G.na) seg(a, b, a + 1, b); if (b + 1 < G.nb) seg(a, b, a, b + 1); }
+  }
+  for (let b = 0; b < G.nb; b++) for (let a = 0; a < G.na; a++) {
+    if (!Number.isFinite(val[b][a])) continue;
+    const [x, y, d] = P(fa(a), fb(b), val[b][a]), [r, c] = G.at(a, b); graph.pts.push({ r, c, x, y, d });
+    if (inSel(r, c)) graphDot(g, x, y, true);
+  }
+  g.fillStyle = "#333"; g.textBaseline = "middle"; g.textAlign = "center";
+  const every = n => Math.max(1, Math.ceil(n / 8)), away = (a, b, a2, b2, k) => { const p = P(a, b, lo), q = P(a2, b2, lo), n = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + (p[0] - q[0]) / n * k, p[1] + (p[1] - q[1]) / n * k + 4]; };
+  for (let a = 0; a < G.na; a += every(G.na)) g.fillText(fmtAxis(G.as[a]), ...away(fa(a), nearB, fa(a), 1 - nearB, 16));
+  for (let b = 0; b < G.nb; b += every(G.nb)) g.fillText(fmtAxis(G.bs[b]), ...away(nearA, fb(b), 1 - nearA, fb(b), 20));
+  g.fillStyle = "#000"; g.fillText(unitText(G.aUnits), ...away(0.5, nearB, 0.5, 1 - nearB, 34)); g.fillText(unitText(G.bUnits), ...away(nearA, 0.5, 1 - nearA, 0.5, 48));
+  g.fillStyle = "#333"; const left = P(nearA, 1 - nearB, lo)[0] < P(1 - nearA, nearB, lo)[0]; g.textAlign = left ? "right" : "left";
+  for (const t of niceTicks(lo, hi, 5)) { const p = P(nearA, 1 - nearB, t); g.fillText(String(t), p[0] + (left ? -6 : 6), p[1]); }
+  g.textAlign = "left"; g.fillStyle = "#000"; g.fillText((unitText(G.m.units) ? "Height: " + unitText(G.m.units) : "") + (changed ? "   Dashed blue: original" : ""), 8, 12);
+}
+function graph2d(g, W, H, G, val, was, lo, hi, changed) {
+  const L = 58, R = 28, T = 26, B = 40, num = G.as.every(x => typeof x === "number" && Number.isFinite(x)), up = num && G.as.every((x, i) => !i || x > G.as[i - 1]);
+  const X = a => L + (W - L - R) * (G.na < 2 ? 0.5 : up ? (G.as[a] - G.as[0]) / (G.as[G.na - 1] - G.as[0]) : a / (G.na - 1)), Y = v => T + (H - T - B) * (hi - v) / (hi - lo);
+  graph.per = (hi - lo) / (H - T - B);
+  g.textBaseline = "middle"; g.textAlign = "right"; g.lineWidth = 1;
+  for (const t of niceTicks(lo, hi, 6)) { g.strokeStyle = "#e4e2d8"; g.beginPath(); g.moveTo(L, Y(t)); g.lineTo(W - R, Y(t)); g.stroke(); g.fillStyle = "#333"; g.fillText(String(t), L - 6, Y(t)); }
+  g.textAlign = "center"; let last = -99;
+  for (let a = 0; a < G.na; a++) if (X(a) - last > 42) { g.fillText(fmtAxis(G.as[a]), X(a), H - B + 12); last = X(a); }
+  g.fillStyle = "#000"; g.fillText(unitText(G.aUnits), L + (W - L - R) / 2, H - 10);
+  const act = sel ? Math.min(G.nb - 1, G.flip ? sel.c2 : sel.r2) : 0;
+  const line = (row, col, w, dash = []) => { g.beginPath(); let on = false; row.forEach((v, a) => { if (!Number.isFinite(v)) { on = false; return; } g[on ? "lineTo" : "moveTo"](X(a), Y(v)); on = true; }); g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
+  for (let b = 0; b < G.nb; b++) if (b !== act) line(val[b], "#c3c0b4", 1);
+  if (val[act].some((v, a) => v !== was[act][a])) line(was[act], "#555", 1.5, [5, 4]);
+  line(val[act], "#0046d5", 2);
+  for (let b = 0; b < G.nb; b++) for (let a = 0; a < G.na; a++) if (Number.isFinite(val[b][a])) {
+    const [r, c] = G.at(a, b); graph.pts.push({ r, c, x: X(a), y: Y(val[b][a]), d: b === act ? 0 : 1 });
+    if (b === act || inSel(r, c)) graphDot(g, X(a), Y(val[b][a]), inSel(r, c));
+  }
+  g.textAlign = "left"; g.fillStyle = "#000";
+  g.fillText(`${unitText(G.m.units) || "Value"}${G.nb > 1 ? `   Blue: line at ${fmtAxis(G.bs[act])} ${unitText(G.bUnits)}. Grey: the others.` : ""}${changed ? "   Dashed: original" : ""}`, 8, 12);
+}
+function graphNear(x, y) {
+  let best = null, bd = 14 * 14;
+  for (const p of graph.pts) { const d = (p.x - x) ** 2 + (p.y - y) ** 2 + (graph.is3d ? 0 : p.d * 30); if (d < bd || (d < bd + 4 && best && p.d < best.d)) { bd = Math.min(d, bd); best = p; } }
+  return best;
+}
+function graphTip(p) {
+  const t = $("tuneTip"); t.hidden = !p; if (!p) return;
+  const m = cur, v = cellValue(m, p.r, p.c).v, o = cellValue(m, p.r, p.c, workSrc).v, d = graph.drag && graph.drag.edit ? graph.drag.delta : 0;
+  const ax = (vals, u, i, n) => n > 1 ? `${unitText(u) || "Axis"}: ${fmtAxis(vals[i])}\n` : "";
+  t.textContent = ax(m.xs, m.xUnits, p.c, m.cols) + ax(m.ys, m.yUnits, p.r, m.rows) + `Value: ${fmtCell(m, v + d)} ${unitText(m.units)}` + (v + d !== o ? `\nOriginal: ${fmtCell(m, o)}` : "");
+  const W = $("tuneCanvas").clientWidth; t.style.left = Math.min(p.x + 14, W - t.offsetWidth - 4) + "px"; t.style.top = Math.max(2, p.y - t.offsetHeight - 10) + "px";
+}
+const graphPt = (r, c) => graph.pts.find(p => p.r === r && p.c === c);
+$("tuneCanvas").onpointerdown = e => {
+  if (!cur || e.button !== 0) return;
+  const cv = $("tuneCanvas"), p = graphNear(e.offsetX, e.offsetY); cv.setPointerCapture(e.pointerId); cv.focus({ preventScroll: true });
+  const can = p && cur.editable && !cur.mask && cur.axesOk !== false && !e.shiftKey, edit = can && (!graph.is3d || inSel(p.r, p.c));
+  graph.drag = { p, x: e.offsetX, y: e.offsetY, yaw: graph.yaw, pitch: graph.pitch, per: graph.per, can: edit, edit: false, moved: false, delta: 0, shift: e.shiftKey };
+};
+$("tuneCanvas").onpointermove = e => {
+  const d = graph.drag, cv = $("tuneCanvas"); if (!cur) return;
+  if (!d) { const p = graphNear(e.offsetX, e.offsetY); cv.style.cursor = p ? (cur.editable && (!graph.is3d || inSel(p.r, p.c)) ? "ns-resize" : "pointer") : graph.is3d ? "grab" : "default"; graphTip(p); return; }
+  const dx = e.offsetX - d.x, dy = e.offsetY - d.y; if (!d.moved && Math.hypot(dx, dy) < 4) return;
+  if (!d.moved && d.can && !inSel(d.p.r, d.p.c)) setSel(d.p.r, d.p.c, d.p.r, d.p.c);
+  d.moved = true;
+  if (d.can) { d.edit = true; d.delta = -dy * d.per; graphDraw(); graphTip(graphPt(d.p.r, d.p.c)); }
+  else if (graph.is3d) { graph.yaw = d.yaw + dx * 0.01; graph.pitch = Math.min(1.35, Math.max(0.1, d.pitch + dy * 0.008)); graphDraw(); graphTip(null); }
+};
+$("tuneCanvas").onpointerup = () => {
+  const d = graph.drag; graph.drag = null; if (!d || !cur) return;
+  if (d.edit) tuneBlock("dragged on the graph", v => v + d.delta);
+  else if (!d.moved && d.p) { if (d.shift && sel) setSel(sel.r, sel.c, d.p.r, d.p.c); else setSel(d.p.r, d.p.c, d.p.r, d.p.c); }
+  graphDraw(); graphTip(null);
+};
+$("tuneCanvas").onpointercancel = () => { graph.drag = null; graphDraw(); graphTip(null); };
+$("tuneCanvas").onpointerleave = () => { if (!graph.drag) graphTip(null); };
+$("tuneCanvas").ondblclick = e => { if (graph.is3d && !graphNear(e.offsetX, e.offsetY)) { Object.assign(graph, GRAPH_START); graphDraw(); } };
+$("tuneCanvas").onkeydown = e => {
+  const key = e.key.toLowerCase(), move = { arrowup: [-1, 0], arrowdown: [1, 0], arrowleft: [0, -1], arrowright: [0, 1] }[key], cmd = e.ctrlKey || e.metaKey; if (!cur || !sel) return;
+  if (key === "escape" && graph.drag) { graph.drag = null; graphDraw(); graphTip(null); }
+  else if (cmd && (key === "z" || key === "y")) { e.preventDefault(); if (key === "y" || e.shiftKey) tuneRedo(); else tuneUndo(); }
+  else if (cmd && move && move[0]) { e.preventDefault(); tuneNudge(-move[0]); }
+  else if (move) { e.preventDefault(); const r = Math.min(cur.rows - 1, Math.max(0, sel.r2 + move[0])), c = Math.min(cur.cols - 1, Math.max(0, sel.c2 + move[1])); if (e.shiftKey) setSel(sel.r, sel.c, r, c); else setSel(r, c, r, c); }
+};
+$("tuneMode").onchange = graphDraw;
+$("tuneTurn").onclick = () => { graph.turn = !graph.turn; graphDraw(); };
+new ResizeObserver(() => graphDraw()).observe($("tuneCanvas"));
 
 // ---------- Tuning: block edits, undo, compare with the original, tune files ----------
 let sel = null, curIdx = -1, undoList = [], redoList = [];
-function tuneReset() { sel = null; undoList = []; redoList = []; $("tuneList").innerHTML = ""; $("tuneBar").hidden = true; }
+function tuneReset() { sel = null; undoList = []; redoList = []; $("tuneList").innerHTML = ""; tuneClose(); tuneInfo(); }
+function tuneClose() { for (const id of ["tuneBar", "tuneGraphBar", "tuneGraph"]) $(id).hidden = true; $("tuneHead").innerHTML = ""; $("mapGrid").innerHTML = ""; }
 const selBox = () => sel && { r0: Math.min(sel.r, sel.r2), r1: Math.max(sel.r, sel.r2), c0: Math.min(sel.c, sel.c2), c1: Math.max(sel.c, sel.c2) };
 function inSel(r, c) { const b = selBox(); return !!b && r >= b.r0 && r <= b.r1 && c >= b.c0 && c <= b.c1; }
 function selCells() { const b = selBox(), o = []; if (b) for (let r = b.r0; r <= b.r1; r++) for (let c = b.c0; c <= b.c1; c++) o.push([r, c]); return o; }
 function setSel(r, c, r2, c2) {
   sel = { r, c, r2, c2 };
   $("mapGrid").querySelectorAll("td input").forEach(el => el.parentNode.classList.toggle("sel", inSel(+el.dataset.r, +el.dataset.c)));
-  tuneInfo();
+  tuneInfo(); graphDraw();
 }
 function tuneInfo() {
+  $("tuneUndo").disabled = !undoList.length; $("tuneRedo").disabled = !redoList.length;
   const m = cur; if (!m) return;
   const vs = selCells().map(([r, c]) => cellValue(m, r, c).v), n = vs.length;
   $("tuneSel").textContent = !n ? "Nothing selected yet." : `${n} cell${n > 1 ? "s" : ""} selected` + (vs.every(Number.isFinite) ? n > 1 ? `: lowest ${fmtCell(m, Math.min(...vs))}, average ${fmtCell(m, vs.reduce((a, b) => a + b, 0) / n)}, highest ${fmtCell(m, Math.max(...vs))}` : `: ${fmtCell(m, vs[0])}` : "");
   $("tuneBlend").hidden = m.kind !== "table";
-  $("tuneUndo").disabled = !undoList.length; $("tuneRedo").disabled = !redoList.length;
   $("tuneUndo").title = undoList.length ? "Undo: " + undoList[undoList.length - 1].label : "";
   $("tuneRedo").title = redoList.length ? "Redo: " + redoList[redoList.length - 1].label : "";
 }
 // Another map may hold this one's axes or a constant in its scaling, so the model is read again after every change.
 function tuneRefresh() {
   if (cur) { cur = buildModel(xdf.items[curIdx], work) || cur; paintMap(); }
+  tuneInfo(); treeChanged();
   if ($("tuneList").innerHTML) tuneShowChanges();
 }
 function tuneCommit(label, before) {
@@ -2194,6 +2404,12 @@ function tuneInterpolate(across, down) {
   tuneBlock(across && down ? "blended from the corners" : across ? "blended across" : "blended down", (x, r, c) =>
     across && down ? mix(mix(v(b.r0, b.c0), v(b.r0, b.c1), fx(c)), mix(v(b.r1, b.c0), v(b.r1, b.c1), fx(c)), fy(r))
     : across ? mix(v(r, b.c0), v(r, b.c1), fx(c)) : mix(v(b.r0, c), v(b.r1, c), fy(r)));
+}
+function tuneNudge(dir) {                              // one raw step, in the direction that raises or lowers the shown value
+  const m = cur; if (!m || !m.editable) return;
+  if (m.mask) { say(`${m.title} is an on/off switch: set it to 1 or 0.`); return; }
+  const up = m.math.f(2) >= m.math.f(1) ? 1 : -1, sg = m.sp, lo = sg.signed ? -Math.pow(2, sg.bits - 1) : 0, hi = lo + Math.pow(2, sg.bits) - 1;
+  tuneBlock(dir > 0 ? "+1 step" : "-1 step", (v, r, c) => m.math.f(Math.min(hi, Math.max(lo, cellValue(m, r, c).raw + dir * up))));
 }
 function tuneSmooth() {
   const m = cur;
@@ -2422,19 +2638,36 @@ function mapSelect(i) {
   if (!m && xdf.bms46 && dump.length === BMS46_CAL) { say(`${xdf.items[i].title} is in the program, which a 32 KB read doesn't contain.`); return; }
   if (!m) { say("Can't decode " + xdf.items[i].title + " (unsupported layout)."); return; }
   cur = m; curIdx = i; sel = { r: 0, c: 0, r2: 0, c2: 0 }; renderMap();
+  $("tuneTree").querySelectorAll("button[data-item]").forEach(b => b.classList.toggle("on", +b.dataset.item === i));
+}
+// The tree: the definition's own categories, the ones a tune starts with first. A folder is filled when it is opened.
+const TREE_FIRST = [/^ignition/i, /^(injection|fuel$)/i, /full load/i, /limiter|engine speed/i, /vehicle speed/i, /torque/i, /vanos/i, /knock/i, /lambda|closed loop/i, /throttle/i, /^idle/i];
+const TREE_LAST = [/axis/i, /unsorted|uncategorised|^none$|other/i, /unidentified/i, /dtc|trouble|fault code|error filter|checksum|heading/i];
+const catRank = n => { const a = TREE_FIRST.findIndex(x => x.test(n)), b = TREE_LAST.findIndex(x => x.test(n)); return b >= 0 ? 200 + b : a >= 0 ? a : 100; };
+const itemDesc = it => it.desc !== undefined ? it.desc : (it.desc = (ktext(it.el, "description") || "").replace(/\s+/g, " ").trim());
+function itemButton(i) {
+  const it = xdf.items[i], d = itemDesc(it);
+  return `<button data-item="${i}" class="${i === curIdx && cur ? "on" : ""}" title="${esc(it.title + (d ? "\n" + d : ""))}">${({ const: "#", flag: "⇄" })[it.kind] || "▦"} ${esc(it.title)}${d ? ` <i>${esc(d.slice(0, 90))}</i>` : ""}</button>`;
 }
 function xdfRefresh() {
-  if (!xdf) return;
-  const q = $("xdfSearch").value.trim().toLowerCase(), cat = $("xdfCat").value;
-  const hits = [];
-  for (let i = 0; i < xdf.items.length && hits.length < 300; i++) {
-    const it = xdf.items[i];
-    if (cat !== "" && String(it.cat) !== cat) continue;
-    if (q && it.title.toLowerCase().indexOf(q) < 0 && (ktext(it.el, "description") || "").toLowerCase().indexOf(q) < 0) continue;
-    hits.push(i);
+  if (!xdf) { $("tuneTree").innerHTML = '<p class="note">The maps appear here.</p>'; return; }
+  const q = $("xdfSearch").value.trim().toLowerCase();
+  if (q) {
+    const hits = []; xdf.items.forEach((it, i) => { if (it.title.toLowerCase().includes(q) || itemDesc(it).toLowerCase().includes(q)) hits.push(i); });
+    $("tuneTree").innerHTML = `<p class="note">${hits.length} found${hits.length > 300 ? ", first 300 shown" : ""}</p>` + hits.slice(0, 300).map(itemButton).join("");
+    return;
   }
-  $("xdfList").innerHTML = hits.map(i => `<option value="${i}">${esc(xdf.items[i].title)}${({ const: " (constant)", flag: " (switch)" })[xdf.items[i].kind] || ""}</option>`).join("");
-  status(hits.length >= 300 ? "Showing the first 300 matches; narrow the search." : `${hits.length} matches`);
+  const groups = {}; xdf.items.forEach((it, i) => { (groups[it.cat] = groups[it.cat] || []).push(i); });
+  const kindRank = i => ["table", "const", "flag"].indexOf(xdf.items[i].kind);
+  xdf.groups = Object.entries(groups).map(([k, list]) => ({ name: xdf.catNames[k] || "Uncategorised", list: list.sort((a, b) => kindRank(a) - kindRank(b) || a - b) }))
+    .sort((a, b) => catRank(a.name) - catRank(b.name) || a.name.localeCompare(b.name));
+  $("tuneTree").innerHTML = '<div id="treeChanged"></div>' + xdf.groups.map((g, n) => `<details data-group="${n}"><summary>${esc(g.name)} (${g.list.length})</summary></details>`).join("");
+  treeChanged();
+}
+function treeChanged() {
+  const box = document.getElementById("treeChanged"); if (!box || !xdf) return;
+  const list = tuneChanges();
+  box.innerHTML = list.length ? `<details open><summary><b>Changed (${list.length})</b></summary>${list.map(x => itemButton(x.i)).join("")}</details>` : "";
 }
 // Old TunerPro "XDF 1.11" text definitions are rewritten as 1.50-style XML so one decoder handles everything.
 function legacyToXml(text) {
@@ -2514,14 +2747,10 @@ $("xdfLoad").onclick = async () => {
   if (!f) { say("Pick a .xdf definition file."); return; }
   const parsed = xdfParse(await f.text(), f.name);
   if (!parsed) { say("That doesn't look like a TunerPro XDF file."); return; }
-  xdfActivate(parsed, f.name);
+  xdfActivate(parsed, f.name); xdf.own = true;
 };
 function xdfActivate(parsed, label) {
-  xdf = parsed; xdfWarned = false; cur = null; sel = null; $("mapGrid").innerHTML = ""; $("tuneList").innerHTML = ""; $("tuneBar").hidden = true;
-  const counts = {};
-  for (const it of xdf.items) counts[it.cat] = (counts[it.cat] || 0) + 1;
-  const opts = Object.keys(counts).map(k => [k, xdf.catNames[k] || "Uncategorised"]).sort((p, q) => p[1].localeCompare(q[1]));
-  $("xdfCat").innerHTML = `<option value="">All categories (${xdf.items.length})</option>` + opts.map(([k, n]) => `<option value="${k}">${esc(n)} (${counts[k]})</option>`).join("");
+  xdf = parsed; xdfWarned = false; cur = null; sel = null; $("tuneList").innerHTML = ""; tuneClose(); $("tuneDefInfo").textContent = label;
   say(`Loaded ${label}: ${xdf.items.length} tables, constants and switches, base offset ${hx(xdf.base)}${xdf.legacy ? " (older definition format)" : ""}.`);
   if (xdf.legacy && xdf.checksums.length) say(`  The definition lists ${xdf.checksums.length} checksum range(s); this page can display them but cannot calculate them.`);
   xdfRefresh();
@@ -2569,22 +2798,25 @@ async function catInit() {
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
   }
 }
-$("xdfBuiltinLoad").onclick = async () => {
-  const e = catalog[+$("xdfBuiltin").value]; if (!e) { say("No built-in definition selected."); return; }
+$("xdfBuiltinLoad").onclick = xdfLoadBuiltin;
+async function xdfLoadBuiltin() {
+  const e = $("xdfBuiltin").value === "" ? null : catalog[+$("xdfBuiltin").value]; if (!e) { say("No built-in definition selected."); return; }
   try { xdfActivate(await catFetch(e), e.name + ".xdf"); } catch (err) { say("Couldn't load " + e.name + ": " + err.message); }
-};
-$("xdfFind").onclick = async () => {
-  if (!dump || !catalog.length) { say("Inspect a dump first (and the built-in list must be available)."); return; }
+}
+// Ranks the built-in definitions for the open file and selects the best one. Returns true only if it is a clear match.
+async function xdfFindBest() {
+  let sure = false;
+  if (!dump || !catalog.length) { say("Inspect a dump first (and the built-in list must be available)."); return false; }
   const sw41 = ms41Software(dump), b46 = bms46Layout(dump), b43 = bms43Layout(dump);
-  if ((b46 && b46.swapped) || (b43 && b43.swapped)) { say("Every pair of bytes in this file is swapped. Use 'Save byte-swapped copy' and inspect that."); return; }
+  if ((b46 && b46.swapped) || (b43 && b43.swapped)) { say("Every pair of bytes in this file is swapped. Use 'Save byte-swapped copy' and inspect that."); return false; }
   const swB = boschSw(dump), sw17 = swB && catalog.some(e => defSw(e) === swB) ? swB : null;
   if (swB && sw17 === null) say(`No built-in definition was made from software ${swB}; trying the others.`);
   const ms45 = ms45Layout(dump), mss = mssLayout(dump), keyM = mss && mssKey(mss), swM = mss && catalog.some(e => e.mss === keyM) ? keyM : null;
   if (mss && !swM) say(mss.type === "MSS50" ? "Trying both MSS50 definitions." : `No built-in definition was made for ${keyM}; trying the other ${mss.type} ones.`);
   const sw4x = ms4xSoftware(dump), named = sw41 !== null ? ["ms41", "MS41", sw41] : ms45 ? ["ms45", "MS45", ms45.family] : sw4x && catalog.some(e => e.ms4x === sw4x) ? ["ms4x", sw4x[0] === "0" ? "MS42" : "MS43", sw4x] : null;
-  if (sw4x && !named) { say(`No built-in definition is for software ${sw4x}. Don't use one made for another version.`); return; }
+  if (sw4x && !named) { say(`No built-in definition is for software ${sw4x}. Don't use one made for another version.`); return false; }
   const cands = named && named[0] === "ms4x" ? catalog.filter(e => e.ms4x === sw4x) : sw41 !== null ? catalog.filter(e => e.ms41) : ms45 ? catalog.filter(e => e.ms45) : b46 ? catalog.filter(e => e.bms46) : b43 ? catalog.filter(e => e.bms43) : mss ? catalog.filter(e => swM ? e.mss === swM : e.mss && e.mss.split(" ")[0] === mss.type) : sw17 !== null ? catalog.filter(e => defSw(e) === sw17) : catalog.filter(e => (e.binSize === dump.length && !e.bms46 && !e.bms43) || (e.full && e.full.size === dump.length) || (e.base512 != null && dump.length === 0x80000));
-  if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return; }
+  if (!cands.length) { say(`No built-in definition is for a ${dump.length}-byte image.`); return false; }
   say(`Trying ${cands.length} definition(s) against ${dumpName}...`);
   const saveX = xdf, saveW = work, res = [];
   try {
@@ -2604,31 +2836,42 @@ $("xdfFind").onclick = async () => {
   for (const r of res.slice(0, 6)) say(`  ${r.pct < 0 ? " n/a " : r.pct.toFixed(1).padStart(5) + "%"}  ${r.e.name}  (${r.good}/${r.tot} ${r.e.ms41 || r.e.ms40 ? "tables line up" : r.e.ms4x || r.e.ms45 ? "axes line up" : "items in range"})  ${r.e.mask}`);
   if (named) {                                               // the file names its software, so no guessing
     const [key, ecu, sw] = named, t = res.find(x => x.e[key] === sw);
-    say(t && t.good === t.tot ? `Best match: ${t.e.name}, by software number ${sw}. Pick it in the list and press Load.`
+    sure = !!t && t.good === t.tot;
+    say(sure ? `Best match: ${t.e.name}, by software number ${sw}. Pick it in the list and press Load.`
       : t ? `${t.e.name} is for software ${sw}, but its tables don't all line up with this file. Don't rely on it.`
       : `No built-in definition is for ${ecu} software ${sw}. Don't use one made for another version.`);
     if (t) $("xdfBuiltin").value = String(catalog.indexOf(t.e));
   } else if (swM) {
     const t = res[0], typ = t.e.fitTypical != null ? t.e.fitTypical : 100;
-    say(t.pct < 0 || t.pct >= typ - 3 ? `Best match: ${t.e.name}, by software number ${mss.version}. Pick it in the list and press Load.`
+    sure = t.pct < 0 || t.pct >= typ - 3;
+    say(sure ? `Best match: ${t.e.name}, by software number ${mss.version}. Pick it in the list and press Load.`
       : `${t.e.name} is for software ${mss.version}, but fewer values than usual sit inside its limits. Check them before you trust it.`);
     $("xdfBuiltin").value = String(catalog.indexOf(t.e));
   } else if (sw17 !== null) {
     const t = res.find(x => defSw(x.e) === sw17);
-    if (!t) return;
-    say(t.good === t.tot ? `Best match: ${t.e.name}, by ${t.e.ms40 ? "calibration" : "software"} number ${sw17}. Pick it in the list and press Load.`
+    if (!t) return false;
+    sure = t.good === t.tot;
+    say(sure ? `Best match: ${t.e.name}, by ${t.e.ms40 ? "calibration" : "software"} number ${sw17}. Pick it in the list and press Load.`
       : `${t.e.name} is for software ${sw17}, but its maps don't all line up with this file. Don't rely on it.`);
     $("xdfBuiltin").value = String(catalog.indexOf(t.e));
   } else if (res.length && res[0].pct >= 0) {
     const t = res[0], second = res[1] ? res[1].pct : -1;
-    say(t.pct >= (t.e.fitTypical != null ? t.e.fitTypical : 100) - 3 && t.pct - second >= 2 ? `Best match: ${t.e.name}. Pick it in the list and press Load.` : "No clear winner. Several definitions fit about equally (normal for hardware variants of the same ECU, whose maps sit in the same places), or none fit well. Match the hardware number printed on your DME instead and don't rely on the fit alone.");
+    sure = t.pct >= (t.e.fitTypical != null ? t.e.fitTypical : 100) - 3 && t.pct - second >= 2;
+    say(sure ? `Best match: ${t.e.name}. Pick it in the list and press Load.` : "No clear winner. Several definitions fit about equally (normal for hardware variants of the same ECU, whose maps sit in the same places), or none fit well. Match the hardware number printed on your DME instead and don't rely on the fit alone.");
     const idx = catalog.indexOf(t.e); if (idx >= 0) $("xdfBuiltin").value = String(idx);
   }
-};
-catInit();
+  return sure;
+}
+$("xdfFind").onclick = xdfFindBest;
+
+const catReady = catInit();
 $("xdfSearch").oninput = xdfRefresh;
-$("xdfCat").onchange = xdfRefresh;
-$("xdfList").onchange = () => mapSelect(+$("xdfList").value);
+const treePick = e => { const b = e.target.closest("button[data-item]"); if (b) mapSelect(+b.dataset.item); };
+$("tuneTree").onclick = treePick;
+$("tuneTree").addEventListener("toggle", e => {
+  const d = e.target, n = d.dataset.group;
+  if (n !== undefined && d.open && !d.querySelector("button")) d.insertAdjacentHTML("beforeend", xdf.groups[+n].list.map(itemButton).join(""));
+}, true);
 $("mapGrid").onchange = e => { const t = e.target; if (t && t.getAttribute && t.getAttribute("data-r") !== null) mapSetCell(+t.getAttribute("data-r"), +t.getAttribute("data-c"), t.value); };
 $("mapReset").onclick = () => {
   if (!work || !workSrc) return;
@@ -2637,6 +2880,8 @@ $("mapReset").onclick = () => {
 };
 $("tuneSet").onclick = () => tuneNumber("set to", (v, n) => n);
 $("tuneAdd").onclick = () => tuneNumber("add", (v, n) => v + n);
+$("tuneUp").onclick = () => tuneNudge(1);
+$("tuneDown").onclick = () => tuneNudge(-1);
 $("tunePct").onclick = () => tuneNumber("%", (v, n) => v + Math.abs(v) * n / 100);
 $("tuneIpX").onclick = () => tuneInterpolate(true, false);
 $("tuneIpY").onclick = () => tuneInterpolate(false, true);
@@ -2667,6 +2912,7 @@ $("mapGrid").onkeydown = e => {
   const at = cellOf(e.target), key = e.key.toLowerCase(), move = { arrowup: [-1, 0], arrowdown: [1, 0], arrowleft: [0, -1], arrowright: [0, 1], enter: [1, 0] }[key]; if (!cur || !at || !sel) return;
   const typing = e.target.value !== e.target.defaultValue, keep = (x, n) => Math.min(n - 1, Math.max(0, x));
   if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y") && !typing) { e.preventDefault(); if (key === "y" || e.shiftKey) tuneRedo(); else tuneUndo(); }
+  else if ((e.ctrlKey || e.metaKey) && !typing && (key === "arrowup" || key === "arrowdown")) { e.preventDefault(); tuneNudge(key === "arrowup" ? 1 : -1); }
   else if (move && e.shiftKey && key !== "enter") { e.preventDefault(); setSel(sel.r, sel.c, keep(sel.r2 + move[0], cur.rows), keep(sel.c2 + move[1], cur.cols)); }
   else if (move && move[0]) {
     e.preventDefault();

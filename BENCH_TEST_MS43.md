@@ -76,7 +76,7 @@ verify, and confirm the read-back.
 > verify (step 4 below).
 
 1. Build the image: take the backup from step 2, make one tiny, reversible
-   calibration change on the **Maps** tab, **Save** (the page re-fixes the MS43
+   calibration change on the **Tuning** tab, **Save** (the page re-fixes the MS43
    CRC16), and keep both the original and the edited file.
 2. The writer is already enabled, so no code change is needed to run it.
 3. Flash tab → scope **Calibration only** → tick the *I have a full backup,
