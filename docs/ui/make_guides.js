@@ -57,7 +57,7 @@ const GUIDES = {
       await p.waitForFunction(() => /Pick a map on the left/.test(document.getElementById("tuneMsg").textContent));
       await p.click("#logClear"); await p.fill("#xdfSearch", "ip_iga_ch_2__n");
       await p.locator("#tuneTree button").first().click(); await p.fill("#xdfSearch", "");
-      await p.evaluate(() => { setSel(2, 1, 4, 3); tuneBlock("add 2", v => v + 2); document.querySelector("#tuneTree [data-group='0'] summary").click(); });
+      await p.evaluate(() => { setSel(2, 1, 4, 3); tuneBlock("add 2", v => v + 2); });
     }
     if (name === "flash" || name === "eeprom" || name === "kline") await p.click("#logClear");
     await p.evaluate(([title, steps]) => {

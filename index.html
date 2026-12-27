@@ -57,6 +57,12 @@
   #tuneTree { background:#fff; border:1px solid #7f9db9; height:640px; overflow:auto; margin-top:4px; padding:3px; }
   @media (max-width:900px) { #tuneTree { height:240px; } }
   #tuneTree summary { cursor:pointer; padding:2px; }
+  #tuneTree .tn-part > details, #tuneTree .tn-part > p { margin-left:10px; }
+  #tuneTree .tn-sec { font-weight:bold; margin:4px 0 2px; padding:4px 6px; border-left:5px solid; }
+  #tuneTree .tn-sec.basic, .tn-badge.basic { background:#e2f2e2; border-color:#2e7d32; color:#1b5e20; }
+  #tuneTree .tn-sec.adv, .tn-badge.adv { background:#fdeedb; border-color:#b26a00; color:#7a4700; }
+  #tuneTree .tn-sec i { font-weight:normal; color:inherit; }
+  .tn-badge { font-size:11px; font-weight:bold; padding:1px 6px; border-left:4px solid; white-space:nowrap; }
   #tuneTree button { display:block; width:100%; text-align:left; background:none; border:0; border-radius:0; margin:0; padding:3px 4px 3px 34px; text-indent:-14px; overflow-wrap:anywhere; }
   #tuneTree button:hover:not(:disabled):not(.on) { box-shadow:none; background:#eef3fb; }
   #tuneTree button.on { background:#316ac5; color:#fff; }
@@ -393,7 +399,7 @@
         <ol>
           <li><b>Open.</b> In the Tuning tab, press "Open ECU file" and choose your .bin. The page looks for the matching map definition and loads it. If none clearly matches, it loads none and says so. Don't edit with a definition made for another software version.</li>
           <li><b>Check the match.</b> Find the "Definition fit" line in the log at the bottom. If it is followed by a warning, don't trust the values.</li>
-          <li><b>Pick a map.</b> Open a folder in the list on the left, or type part of a name or description in the search box. &#9638; is a map, # a single value and &#8644; an on/off switch.</li>
+          <li><b>Pick a map.</b> The list on the left has a green Basic part and an orange Advanced part. Start with Basic. You can also type part of a name or description in the search box. &#9638; is a map, # a single value and &#8644; an on/off switch.</li>
           <li><b>Read the map.</b> The headings of the table are its axes, often engine speed and load. The graph shows the same numbers, as 2D lines or, if the map has two axes, as a 3D surface.</li>
           <li><b>Select cells.</b> Drag across the table, or click a row or column heading. The top-left corner selects the whole map. On the graph, click a point, then Shift+click another for a block.</li>
           <li><b>Change them</b> in one of the ways listed below.</li>
@@ -401,6 +407,32 @@
           <li><b>Review.</b> Press "List all changes" and read every line. Undo whatever you didn't mean to change.</li>
           <li><b>Save.</b> Press "Save edited file" and read the warnings that come up. If a checksum is known to be wrong, the page refuses to save.</li>
         </ol>
+
+        <h2>Basic tuning: air, fuel, spark and boost</h2>
+        <p>Basic holds the maps that set one of these four directly, for power or response. Your ECU may not have all of them.</p>
+        <table>
+          <tr><th>Folder</th><th>What is in it</th><th>What to watch</th></tr>
+          <tr><td><b>Air and pedal</b></td><td>How far the throttle opens for each pedal position, the pedal position where full load starts, and the load limit, where the ECU has them.</td><td>A steeper pedal map feels quicker but adds no power. Raise a load limit only if the engine really reaches it.</td></tr>
+          <tr><td><b>Fuel</b></td><td>The main fuel maps for part load and full load, the target mixture where the ECU has one, and the injector values.</td><td>Measure the mixture with a wideband sensor. Change the injector values only if you fit other injectors.</td></tr>
+          <tr><td><b>Spark</b></td><td>The main ignition maps for part load and full load.</td><td>More advance helps only up to a point, and too much causes knock, which breaks engines. Add a little at a time and listen or log for knock.</td></tr>
+          <tr><td><b>Boost</b></td><td>Boost target and wastegate duty. Among the built-in definitions, only MS43X001 has these.</td><td>For turbo engines only. Set fuel and spark for the higher load first.</td></tr>
+        </table>
+        <p>A good order is: correct the injector values if you changed the injectors, then the fuel, then the spark, and the pedal map last. Many ECUs hold several copies or sets of a map, for example for cold and warm engine, for 91 and 98 RON fuel, or for VANOS on and off. Read the descriptions, and change every set your engine uses.</p>
+
+        <h2>Advanced tuning: everything else</h2>
+        <p>Leave these alone until the Basic maps are right. They affect each other, and several of them protect the engine. The folders have the names used in the map definition, so they differ between ECUs.</p>
+        <table>
+          <tr><th>Subject</th><th>What it does and what to watch</th></tr>
+          <tr><td>Rev and speed limits</td><td>A higher rev limit is only as safe as the valve springs, rods and oil supply. Many ECUs have a soft and a hard limit, and separate ones for manual and automatic.</td></tr>
+          <tr><td>VANOS and DISA</td><td>Cam timing and the intake flap change how much air the engine takes in, so fuel and spark must be checked again afterwards.</td></tr>
+          <tr><td>Knock control</td><td>This is the engine's protection against knock. Don't make it less sensitive to hide knock.</td></tr>
+          <tr><td>Torque model and limits</td><td>The ECU compares the torque it expects with other signals. If the two don't agree, it can cut power or go into limp mode.</td></tr>
+          <tr><td>Acceleration and overrun</td><td>Extra fuel when you open the throttle, and the fuel cut when you close it. These are for smooth driving.</td></tr>
+          <tr><td>Temperature, start and idle</td><td>Corrections for a cold or hot engine and hot air, and the maps for starting and idling.</td></tr>
+          <tr><td>Catalyst protection, EWS, fault codes</td><td>Not for power. Changing them can damage parts, stop the engine from starting or hide a real fault.</td></tr>
+          <tr><td>Sensor curves and engine models</td><td>These describe the air mass meter and the engine. Change them only if you fit another sensor, because all fuel and spark depends on them.</td></tr>
+        </table>
+        <p>The split goes by the map names and descriptions, and has not been checked on an engine. If a map's role isn't clear, it is under Advanced. "Role not confirmed" beside its name means the definition itself isn't sure.</p>
 
         <h2>Ways to change values</h2>
         <table>
@@ -2167,7 +2199,9 @@ const TUNE_VIEWS = {                                   // what a cell shows, fro
 function renderMap() {
   const m = cur; $("tuneBar").hidden = !m || !m.editable; $("tuneGraphBar").hidden = !m || m.rows * m.cols < 2; if (!m) return;
   const lo = m.sp.addr, hi = cellAddr(m, m.rows - 1, m.cols - 1) + m.sp.bits / 8 - 1;
-  let h = `<p class="mapinfo"><b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}${m.desc ? "<br>" + esc(m.desc.replace(/\s+/g, " ")) : ""}<br>`
+  const it = xdf && xdf.items[curIdx], b = it && itemBasic(it);
+  const badge = !it ? "" : b ? `<span class="tn-badge basic">BASIC: ${b}</span> ` : `<span class="tn-badge adv">ADVANCED${itemUnsure(it) ? ": role not confirmed" : ""}</span> `;
+  let h = `<p class="mapinfo">${badge}<b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}${m.desc ? "<br>" + esc(m.desc.replace(/\s+/g, " ")) : ""}<br>`
         + `Address ${hx(lo)} - ${hx(hi)}, ${m.sp.bits}-bit ${m.sp.signed ? "signed" : "unsigned"}, ${m.rows} x ${m.cols}.`
         + (m.axesOk === false ? " <b>The axes are not where this definition expects them, so it does not match this file. Do not edit this map.</b>" : "")
         + (m.xUnits || m.yUnits ? `<br>${[m.xUnits && "Across: " + esc(m.xUnits), m.yUnits && "Down: " + esc(m.yUnits)].filter(Boolean).join(". ")}.` : "")
@@ -2725,8 +2759,37 @@ function mapSelect(i) {
   cur = m; curIdx = i; sel = { r: 0, c: 0, r2: 0, c2: 0 }; renderMap();
   $("tuneTree").querySelectorAll("button[data-item]").forEach(b => b.classList.toggle("on", +b.dataset.item === i));
 }
-// The tree: the definition's own categories, the ones a tune starts with first. A folder is filled when it is opened.
-const TREE_FIRST = [/^ignition/i, /^(injection|fuel$)/i, /full load/i, /limiter|engine speed/i, /vehicle speed/i, /torque/i, /vanos/i, /knock/i, /lambda|closed loop/i, /throttle/i, /^idle/i];
+// Basic is what sets air, fuel, spark or boost directly, for power or response. Only maps named here count as Basic.
+// Everything else is Advanced: limits, corrections, idle, start, protection, models of the engine, sensor curves, and any map whose role is unclear.
+// "label" is matched against the ECU maker's own name (ip_..., KF_...), "title" against the plain English names.
+const BASIC = [
+  { name: "Air and pedal", label: [/^(ip_tps_sp_pvs(_tco_\d)?__pvs__n|id_(pvs|maf)_fl__n|ip_fac_tq_req_driv|KL_PWG_SOLL_(SPORT|KOMFORT))$/],
+    title: [/^load limit( - base)?$/, /^fuel - maximum load\b/, /^maximum load value/, /^maf load max rpm$/, /^throttle angle wot$/, /^full load detection$/, /^fuel - full load threshold$/] },
+  { name: "Fuel", label: [/^(ip_ti_tco_\d_pl_ivvt(_\d)?__n__maf|ip_ti_fl__n|ip_af_target_\w+__maf__n|ip_lamb_(bas_\d|fl__n)|ip_mff_cor_\d|c_fac_mff_ti_stnd_\d|c_ti_as|(c_)?t_ti_as_\d|c_inj_flow|ip_ti_add_dly(__vb)?|KF_TI_N_RF(_VL)?|KL_TI_UB)$/],
+    title: [/^fuel - (base injection time|full load|part load)/, /^fuel scalar - (full load|part throttle - \d)/, /^fuel factor, (part|full) throttle$/, /^injection (normal|wot)$/, /^main lambda fuel map/, /^fuel map$/,
+      /^(fuel - )?injector (constants?|dead time|latency|lag)\b/, /^fuel scaling \(injector constant\)/, /^(?=.*fuel)(?!.*(ignition|idle map$)).*(wot|wide open throttle|part ?throttle|\bpt\b|low throttle|(high|low) load|main )/, /^fuel part throttle and idle map/] },
+  { name: "Spark", label: [/^(ip_iga_(ron_?9[18]|tco_\d|e85)_pl(_ivvt)?__n__maf|ip_iga_bas_ron_\d+__n__maf|KF_TZ_(GRUND|VL))$/],
+    title: [/^ignition - (base map \d|full load|part load)/, /^ignition timing - (full load|part load - variant \d)$/, /^ignition, (part|full) throttle$/, /^ignition (normal|wot)\b/, /^ignition map$/,
+      /^(?=.*(ignition|spark))(?!.*fuel).*(wot|part ?throttle|\bpt\b|(high|low) (load|part)|full load table|main )/] },
+  { name: "Boost", label: [/^ip_bc_(fixed_pwm__n|pwm_pilot__map_req__n|map_req_(ron98|e85)__gear__n|map_req_fac__pvs_av)$/], title: [] },
+];
+// The MS41 has no complete maps for VANOS on: it adds a difference map to the base map, so there the base maps are the main ones. MS42 and MS43 use theirs only with a VANOS fault.
+const BASIC_MS41 = { Fuel: /^ip_ti(b|_ivvt)__n__maf$/, Spark: /^ip_ig(a_ivvt|ab|ab_cat_var)__n__maf$/ };
+const NOT_BASIC = /correct|weight|warm blend|after-start|without knock|knock|idle ignition|catalyst|coolant|\biat\b|crank|dwell|trim|temperature|\baxis\b|\[raw|raw data|\?|^-|vanos, |injection timing|threshold|limp|transmission|warm-?up|accel|resistor/;
+const UNSURE = /likely, not certain|name is likely|not identified|not known|could be|unknown|unidentified|no use of this map|never reads/i;
+const itemUnsure = it => /\?/.test(it.title) || UNSURE.test(it.title + " | " + itemDesc(it) + " | " + (xdf.catNames[it.cat] || ""));
+function itemBasic(it) {
+  if (it.basic !== undefined) return it.basic;
+  it.basic = null;
+  if (it.kind === "flag" || /^axis$/i.test(xdf.catNames[it.cat] || "") || itemUnsure(it)) return null;
+  const d = itemDesc(it), label = (d.match(/^(?:Siemens|BMW) label: (\w+)/) || d.match(/^(K[FL]?_\w+)/) || [0, it.title.replace(/ \(Lambda\)$/, "")])[1], own = it.title.replace(/ \(Lambda\)$/, "");
+  const title = it.title.toLowerCase().replace(/^0x[0-9a-f]+\s+|^t_/, "").replace(/\s+/g, " ").trim();
+  if (xdf.ms41 === undefined) xdf.ms41 = xdf.items.some(x => x.title === "ip_iga_ivvt__n__maf");
+  for (const g of BASIC) if (g.label.some(x => x.test(label) || x.test(own)) || (xdf.ms41 && BASIC_MS41[g.name] && BASIC_MS41[g.name].test(own)) || (g.title.some(x => x.test(title)) && (title === "fuel - full load threshold" || !NOT_BASIC.test(title)))) return it.basic = g.name;
+  return null;
+}
+// The tree: Basic by what it changes, then Advanced in the definition's own categories. An Advanced folder is filled when it is opened.
+const TREE_FIRST = [/limiter|^limits|engine speed/i, /vehicle speed/i, /^vanos/i, /^knock/i, /torque/i, /disa/i, /^(ignition|zuendung)/i, /^(injection|fuel$|einspritzung)/i, /full load/i, /throttle|alpha|^load|air and load|airflow/i, /lambda|closed loop/i, /transient|overrun|decel|fuel cut/i, /^idle/i, /start|warm|coolant|intake air/i, /cataly/i];
 const TREE_LAST = [/axis/i, /unsorted|uncategorised|^none$|other/i, /unidentified/i, /dtc|trouble|fault code|error filter|checksum|heading/i];
 const catRank = n => { const a = TREE_FIRST.findIndex(x => x.test(n)), b = TREE_LAST.findIndex(x => x.test(n)); return b >= 0 ? 200 + b : a >= 0 ? a : 100; };
 const itemDesc = it => it.desc !== undefined ? it.desc : (it.desc = (ktext(it.el, "description") || "").replace(/\s+/g, " ").trim());
@@ -2739,14 +2802,23 @@ function xdfRefresh() {
   const q = $("xdfSearch").value.trim().toLowerCase();
   if (q) {
     const hits = []; xdf.items.forEach((it, i) => { if (it.title.toLowerCase().includes(q) || itemDesc(it).toLowerCase().includes(q)) hits.push(i); });
-    $("tuneTree").innerHTML = `<p class="note">${hits.length} found${hits.length > 300 ? ", first 300 shown" : ""}</p>` + hits.slice(0, 300).map(itemButton).join("");
+    const basic = hits.filter(i => itemBasic(xdf.items[i])), rest = hits.filter(i => !itemBasic(xdf.items[i])), part = (cls, name, l) => l.length ? `<div class="tn-sec ${cls}">${name} (${l.length})</div>` + l.map(itemButton).join("") : "";
+    $("tuneTree").innerHTML = `<p class="note">${hits.length} found${hits.length > 300 ? ", first 300 shown" : ""}</p>` + part("basic", "BASIC", basic.slice(0, 300)) + part("adv", "ADVANCED", rest.slice(0, Math.max(0, 300 - basic.length)));
     return;
   }
-  const groups = {}; xdf.items.forEach((it, i) => { (groups[it.cat] = groups[it.cat] || []).push(i); });
+  const groups = {}, basic = BASIC.map(g => ({ name: g.name, list: [] }));
+  xdf.items.forEach((it, i) => { const b = itemBasic(it); (b ? basic.find(g => g.name === b).list : (groups[it.cat] = groups[it.cat] || [])).push(i); });
   const kindRank = i => ["table", "const", "flag"].indexOf(xdf.items[i].kind);
-  xdf.groups = Object.entries(groups).map(([k, list]) => ({ name: xdf.catNames[k] || "Uncategorised", list: list.sort((a, b) => kindRank(a) - kindRank(b) || a - b) }))
+  const adv = Object.entries(groups).map(([k, list]) => ({ name: xdf.catNames[k] || "Uncategorised", list: list.sort((a, b) => kindRank(a) - kindRank(b) || a - b) }))
     .sort((a, b) => catRank(a.name) - catRank(b.name) || a.name.localeCompare(b.name));
-  $("tuneTree").innerHTML = '<div id="treeChanged"></div>' + xdf.groups.map((g, n) => `<details data-group="${n}"><summary>${esc(g.name)} (${g.list.length})</summary></details>`).join("");
+  for (const g of basic) g.list.sort((a, b) => kindRank(a) - kindRank(b) || a - b);
+  const first = basic.filter(g => g.list.length), count = l => l.reduce((n, g) => n + g.list.length, 0);
+  xdf.groups = first.concat(adv);
+  $("tuneTree").innerHTML = '<div id="treeChanged"></div>'
+    + `<details class="tn-part" open><summary class="tn-sec basic">BASIC (${count(first)})<i>Air, fuel, spark and boost, for power or response</i></summary>`
+    + (first.length ? first.map((g, n) => `<details data-group="${n}" open><summary>${g.name} (${g.list.length})</summary>${g.list.map(itemButton).join("")}</details>`).join("") : '<p class="note">This definition names no map that clearly belongs here.</p>') + "</details>"
+    + `<details class="tn-part" open><summary class="tn-sec adv">ADVANCED (${count(adv)})<i>Limits, VANOS, knock, torque, corrections, idle, sensors and everything else</i></summary>`
+    + adv.map((g, n) => `<details data-group="${first.length + n}"><summary>${esc(g.name)} (${g.list.length})</summary></details>`).join("") + "</details>";
   treeChanged();
 }
 function treeChanged() {

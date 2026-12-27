@@ -39,7 +39,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 | Inspect a file | ✅ | ECU family, software number, size, checksums, hex view |
 | Compare files | ✅ | hashes and byte differences |
 | Edit maps | ✅ | 151 built-in definitions, or your own `.xdf`. "Find best match" ranks them |
-| Tune | ✅ | 3D and 2D graphs you can drag, colour-shaded table, change blocks of cells, blend, smooth, undo, compare with the original, list every change, keep a tune file |
+| Tune | ✅ | Maps split into Basic and Advanced, 3D and 2D graphs you can drag, colour-shaded table, change blocks of cells, blend, smooth, undo, compare with the original, list every change, keep a tune file |
 | Correct checksums | ✅ | every family in the table below, except where it says otherwise |
 | Save | ✅ | always a new file; the original is never changed |
 | Binary patches | 🟡 | the engine works; MS43/MS42 EWS-delete patches are filled and original-checked on stock reads but not bench-tested (so still gated), checksum patches are blank templates |
@@ -146,7 +146,10 @@ Special files:
 
 The Tuning tab works like other map editors: a tree of maps on the left, and a graph, the tools and a colour-shaded table on the right. If no built-in definition clearly matches your file, none is loaded, and you can choose one yourself under "Map definition".
 
-- **Find a map** in the tree, which uses the definition's own categories, or search names and descriptions. "Changed" at the top holds every map you have edited.
+- **Find a map** in the tree or search names and descriptions. "Changed" at the top holds every map you have edited. Below it, the tree has two parts:
+  - **Basic:** the maps that set air, fuel, spark or boost directly, for power or response: pedal to throttle and load limits, main fuel maps and injector values, main ignition maps, and boost target and wastegate duty (MS43X001 only).
+  - **Advanced:** everything else, in the definition's own categories: rev and speed limits, VANOS, knock, torque, DISA, corrections, idle, sensors and so on. A map whose role is unclear is here too.
+  - The split goes by map names and descriptions (the `BASIC` list in `index.html`), checked against all 151 built-in definitions but not on an engine. The Help tab explains both parts and a sensible order.
 - **3D surface,** for maps with two axes: drag to turn it. Click a point to select it and Shift+click for a block, then drag a selected point up or down to change the whole selection.
 - **2D lines:** drag any point of the blue line. Click a grey line to work on that one. "Swap axes" changes which axis runs along the bottom.
 - The dashed line or mesh is the original.
