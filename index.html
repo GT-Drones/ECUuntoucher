@@ -394,7 +394,7 @@
           <li><b>Open.</b> In the Tuning tab, press "Open ECU file" and choose your .bin. The page looks for the matching map definition and loads it. If none clearly matches, it loads none and says so. Don't edit with a definition made for another software version.</li>
           <li><b>Check the match.</b> Find the "Definition fit" line in the log at the bottom. If it is followed by a warning, don't trust the values.</li>
           <li><b>Pick a map.</b> Open a folder in the list on the left, or type part of a name or description in the search box. &#9638; is a map, # a single value and &#8644; an on/off switch.</li>
-          <li><b>Read the map.</b> The headings of the table are its axes, often engine speed and load. The graph shows the same numbers, as a 3D surface or as 2D lines.</li>
+          <li><b>Read the map.</b> The headings of the table are its axes, often engine speed and load. The graph shows the same numbers, as 2D lines or, if the map has two axes, as a 3D surface.</li>
           <li><b>Select cells.</b> Drag across the table, or click a row or column heading. The top-left corner selects the whole map. On the graph, click a point, then Shift+click another for a block.</li>
           <li><b>Change them</b> in one of the ways listed below.</li>
           <li><b>Compare.</b> Set "Show" to "Difference" to see what you changed. On the graph, the dashed line is the original.</li>
@@ -2241,7 +2241,7 @@ document.querySelector('.tab-btn[data-tab="maps"]').addEventListener("click", ()
 
 // ---------- Tuning: 3D surface and 2D lines, both editable ----------
 const GRAPH_START = { yaw: -0.65, pitch: 0.6 };
-let graph = { ...GRAPH_START, turn: false, pts: [], per: 1, drag: null };
+let graph = { ...GRAPH_START, want: "3d", turn: false, pts: [], per: 1, drag: null };
 function graphModel() {                                // the map as the graph sees it: a runs along the bottom, b is the other axis
   const m = cur, flip = m.cols === 1 || (graph.turn && m.rows > 1), at = (a, b) => flip ? [a, b] : [b, a];
   return { m, flip, na: flip ? m.rows : m.cols, nb: flip ? m.cols : m.rows, as: flip ? m.ys : m.xs, bs: flip ? m.xs : m.ys, aUnits: flip ? m.yUnits : m.xUnits, bUnits: flip ? m.xUnits : m.yUnits, at };
@@ -2252,7 +2252,14 @@ function niceTicks(lo, hi, n) {
   return out;
 }
 const unitText = u => (u || "").replace(/^\[|\]$/g, "").replace(/^-$/, "");
+// A surface needs at least two points along both axes, so other maps are only offered the lines. The person's choice returns with the next map that has a surface.
+function graphModes() {
+  const el = $("tuneMode"), can = !!cur && cur.rows > 1 && cur.cols > 1, had = el.options[0].value === "3d";
+  if (can && !had) el.insertBefore(new Option("3D surface", "3d"), el.options[0]); else if (!can && had) el.remove(0);
+  el.value = !can && graph.want === "3d" ? "2d" : graph.want;
+}
 function graphDraw() {
+  graphModes();
   const m = cur, mode = $("tuneMode").value, box = $("tuneGraph");
   box.hidden = !m || mode === "off" || m.rows * m.cols < 2; if (box.hidden) return;
   const cv = $("tuneCanvas"), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (!W) return;
@@ -2378,7 +2385,7 @@ $("tuneCanvas").onkeydown = e => {
   else if (cmd && move && move[0]) { e.preventDefault(); tuneNudge(-move[0]); }
   else if (move) { e.preventDefault(); const r = Math.min(cur.rows - 1, Math.max(0, sel.r2 + move[0])), c = Math.min(cur.cols - 1, Math.max(0, sel.c2 + move[1])); if (e.shiftKey) setSel(sel.r, sel.c, r, c); else setSel(r, c, r, c); }
 };
-$("tuneMode").onchange = graphDraw;
+$("tuneMode").onchange = () => { graph.want = $("tuneMode").value; graphDraw(); };
 $("tuneTurn").onclick = () => { graph.turn = !graph.turn; graphDraw(); };
 new ResizeObserver(() => graphDraw()).observe($("tuneCanvas"));
 

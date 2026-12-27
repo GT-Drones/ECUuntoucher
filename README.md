@@ -147,7 +147,7 @@ Special files:
 The Tuning tab works like other map editors: a tree of maps on the left, and a graph, the tools and a colour-shaded table on the right. If no built-in definition clearly matches your file, none is loaded, and you can choose one yourself under "Map definition".
 
 - **Find a map** in the tree, which uses the definition's own categories, or search names and descriptions. "Changed" at the top holds every map you have edited.
-- **3D surface:** drag to turn it. Click a point to select it and Shift+click for a block, then drag a selected point up or down to change the whole selection.
+- **3D surface,** for maps with two axes: drag to turn it. Click a point to select it and Shift+click for a block, then drag a selected point up or down to change the whole selection.
 - **2D lines:** drag any point of the blue line. Click a grey line to work on that one. "Swap axes" changes which axis runs along the bottom.
 - The dashed line or mesh is the original.
 
