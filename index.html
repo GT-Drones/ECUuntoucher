@@ -44,6 +44,13 @@
   #mapGrid input { width:6.5em; border:0; padding:1px 2px; font:11px "Lucida Console", "Courier New", monospace; background:transparent; }
   #mapGrid input[readonly] { color:#555; }
   .mapinfo { margin:6px 0 0; }
+  #mapGrid th[data-r], #mapGrid th[data-c], #mapGrid th[data-all] { cursor:pointer; user-select:none; }
+  #mapGrid td.changed input { font-weight:bold; text-decoration:underline; }
+  #mapGrid td.sel { box-shadow:inset 0 0 0 2px #0046d5; }
+  #tuneBar { border:1px solid #d0d0bf; border-radius:4px; padding:4px 8px; margin-top:8px; }
+  #tuneBar label { min-width:0; margin-right:4px; }
+  #tuneBar .grp { display:inline-block; margin-right:12px; white-space:nowrap; }
+  #tuneList button { margin:1px 6px 1px 0; }
   .app { display:flex; gap:12px; align-items:flex-start; }
   .sidebar { flex:0 0 160px; display:flex; flex-direction:column; gap:3px; position:sticky; top:14px; }
   .sidebar .ecuType { margin-bottom:6px; }
@@ -184,16 +191,28 @@
     </section>
     <section class="tab" id="tab-maps">
       <fieldset>
-      <legend>Map viewer (TunerPro XDF)</legend>
+      <legend>Maps and tuning (TunerPro XDF)</legend>
       <div><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
         <button id="xdfBuiltinLoad">Load</button><button id="xdfFind">Find best match</button></div>
       <p class="note" id="xdfBuiltinNote"></p>
       <div style="margin-top:4px"><label>Or your file:</label><input type="file" id="xdfFile" accept=".xdf"><button id="xdfLoad">Load</button></div>
       <div style="margin-top:4px"><label>Category:</label><select id="xdfCat"></select></div>
-      <div style="margin-top:4px"><label>Search:</label><input type="text" id="xdfSearch" placeholder="part of a name, e.g. ignition"></div>
+      <div style="margin-top:4px"><label>Search:</label><input type="text" id="xdfSearch" placeholder="part of a name or description, e.g. ignition"></div>
       <select id="xdfList" size="8" style="max-width:none;width:100%;margin-top:6px"></select>
+      <div id="tuneBar" hidden>
+        <div id="tuneSel" class="note" style="margin:0"></div>
+        <div><span class="grp"><label for="tuneVal">Value:</label><input type="text" id="tuneVal" inputmode="decimal" style="width:70px">
+            <button id="tuneSet">Set</button><button id="tuneAdd" title="Adds the value to every selected cell. Use a minus sign to subtract.">Add</button><button id="tunePct" title="Changes every selected cell by this percentage. 3 means 3% higher, -3 means 3% lower.">Change by %</button></span>
+          <span class="grp" id="tuneBlend"><label>Blend:</label><button id="tuneIpX" title="Keeps the first and last selected column and fills a straight line between them, using the axis values.">Across</button><button id="tuneIpY" title="Keeps the first and last selected row and fills a straight line between them, using the axis values.">Down</button><button id="tuneIpXY" title="Keeps the four corners of the selection and fills the rest from them.">From corners</button><button id="tuneSmooth" title="Moves each selected cell halfway to the average of its neighbours.">Smooth</button></span></div>
+        <div><span class="grp"><button id="tuneUndo">Undo</button><button id="tuneRedo">Redo</button><button id="tuneStock" title="Puts the selected cells back to the values in the file you loaded.">Selection back to original</button></span>
+          <span class="grp"><label for="tuneView">Show:</label><select id="tuneView" style="width:auto"><option value="now">Edited values</option><option value="stock">Original values</option><option value="diff">Difference</option><option value="pct">Difference in %</option></select></span></div>
+        <p class="note">Drag across cells to select a block, or click a row or column heading or the top-left corner. Shift+arrow keys also select. Ctrl+C and Ctrl+V copy and paste blocks, also to and from a spreadsheet. Changed cells are bold and underlined.</p>
+      </div>
       <div id="mapGrid"></div>
       <div><button id="mapReset">Discard edits</button><button id="mapSave">Save edited file</button></div>
+      <div style="margin-top:4px"><button id="tuneShow">List all changes</button><button id="tuneExport">Save tune file</button><label style="min-width:0;margin-left:8px">Load tune file:</label> <input type="file" id="tuneFile" accept=".json"></div>
+      <div id="tuneList"></div>
+      <p class="note">A tune file holds only your changes, so you can stop and carry on later, or put them on a new read of the same software. It loads only where every original value matches. It can't be flashed: use "Save edited file" for that.</p>
       <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The older-DME definitions not named by software number were not tested against real dumps. The MSS50 checksums and definitions were tested on one read, version 4.16. This page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
     </fieldset>
     </section>
@@ -570,7 +589,8 @@ async function runInspect(bytes, name, hashStr) {
   say(`Inspecting ${name} (${dump.length} bytes)`);
   say("SHA-256: " + (hashStr || await sha256Bytes(dump)));
   reportVersion(detectVersion(dump), dump);
-  work = null;
+  if (work && workSrc && changedRanges(workSrc, work).length) say("Note: the map edits made on the previous file were not carried over to this one.");
+  work = null; cur = null; tuneReset(); $("mapGrid").innerHTML = "";
   if (dump.length !== MS42.size) {
     say("Size is not 512 KB (0x80000), so the section layout doesn't apply. The hex viewer still works.");
     renderHex(); return;
@@ -2024,11 +2044,17 @@ function buildModel(item, d) {
            xUnits: axes.x ? ktext(axes.x, "units") : null, yUnits: axes.y ? ktext(axes.y, "units") : null, editable: m.linear };
 }
 function cellAddr(m, r, c) { return m.sp.addr + (m.colMajor ? c * m.rows + r : r * m.cols + c) * m.sp.bits / 8; }
-function cellValue(m, r, c) { const raw = readRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.signed, m.sp.lsb); return { raw, v: m.mask ? ((raw & m.mask) === m.mask ? 1 : 0) : m.math.f(raw) }; }
+function cellValue(m, r, c, d = work) { const raw = readRaw(d, cellAddr(m, r, c), m.sp.bits, m.sp.signed, m.sp.lsb); return { raw, v: m.mask ? ((raw & m.mask) === m.mask ? 1 : 0) : m.math.f(raw) }; }
 function fmtCell(m, v) { const dp = Number.isFinite(m.dp) ? Math.max(0, Math.min(6, m.dp)) : 2; return Number.isFinite(v) ? v.toFixed(dp) : "n/a"; }
 
+const TUNE_VIEWS = {                                   // what a cell shows, from its edited and original value
+  now: (m, v) => ({ n: v, t: fmtCell(m, v) }),
+  stock: (m, v, o) => ({ n: o, t: fmtCell(m, o) }),
+  diff: (m, v, o) => ({ n: v - o, t: v === o ? "0" : (v > o ? "+" : "") + fmtCell(m, v - o) }),
+  pct: (m, v, o) => { const p = v === o ? 0 : 100 * (v - o) / Math.abs(o); return { n: p, t: v === o ? "0" : Number.isFinite(p) ? (p > 0 ? "+" : "") + p.toFixed(1) : "n/a" }; }
+};
 function renderMap() {
-  const m = cur; if (!m) return;
+  const m = cur; $("tuneBar").hidden = !m || !m.editable; if (!m) return;
   const lo = m.sp.addr, hi = cellAddr(m, m.rows - 1, m.cols - 1) + m.sp.bits / 8 - 1;
   let h = `<p class="mapinfo"><b>${esc(m.title)}</b>${m.units ? " [" + esc(m.units) + "]" : ""}<br>${esc((m.desc || "").replace(/\s+/g, " "))}<br>`
         + `Address ${hx(lo)} - ${hx(hi)}, ${m.sp.bits}-bit ${m.sp.signed ? "signed" : "unsigned"}, ${m.rows} x ${m.cols}.`
@@ -2036,35 +2062,234 @@ function renderMap() {
         + (m.xUnits || m.yUnits ? `<br>${[m.xUnits && "Across: " + esc(m.xUnits), m.yUnits && "Down: " + esc(m.yUnits)].filter(Boolean).join(". ")}.` : "")
         + (m.mask ? ` Switch: 1 = on, 0 = off (bit mask ${hx(m.mask)}; the other bits here are left alone).` : "")
         + (m.editable ? "" : " Read-only (the scaling isn't a straight line, so edits can't be converted back safely).") + "</p>";
-  h += "<table><tr><th></th>" + m.xs.map(x => `<th>${esc(fmtAxis(x))}</th>`).join("") + "</tr>";
+  h += "<table><tr><th data-all></th>" + m.xs.map((x, c) => `<th data-c="${c}"></th>`).join("") + "</tr>";
   for (let r = 0; r < m.rows; r++) {
-    h += `<tr><th>${esc(fmtAxis(m.ys[r]))}</th>`;
-    for (let c = 0; c < m.cols; c++) {
-      const { raw, v } = cellValue(m, r, c);
-      h += `<td><input type="text" data-r="${r}" data-c="${c}" value="${esc(fmtCell(m, v))}" title="raw ${raw} at ${hx(cellAddr(m, r, c))}"${m.editable ? "" : " readonly"}></td>`;
-    }
+    h += `<tr><th data-r="${r}"></th>`;
+    for (let c = 0; c < m.cols; c++) h += `<td><input type="text" data-r="${r}" data-c="${c}"></td>`;
     h += "</tr>";
   }
   $("mapGrid").innerHTML = h + "</table>";
+  paintMap();
+}
+// Refills the table that is already there, so the cursor and the selection stay where they are.
+function paintMap() {
+  const m = cur, view = $("tuneView").value, grid = $("mapGrid"); if (!m) return;
+  const cells = [...grid.querySelectorAll("td input")].map(el => {
+    const r = +el.dataset.r, c = +el.dataset.c, now = cellValue(m, r, c), was = cellValue(m, r, c, workSrc);
+    return { el, r, c, now, was, show: TUNE_VIEWS[view](m, now.v, was.v) };
+  });
+  const ns = cells.map(x => x.show.n).filter(Number.isFinite), lo = Math.min(...ns), hi = Math.max(...ns);
+  for (const { el, r, c, now, was, show } of cells) {
+    const td = el.parentNode;
+    el.value = el.defaultValue = show.t;
+    el.readOnly = !m.editable || view !== "now";
+    el.title = `raw ${now.raw} at ${hx(cellAddr(m, r, c))}` + (now.v !== was.v ? `, original ${fmtCell(m, was.v)}` : "");
+    td.className = (now.v !== was.v ? "changed " : "") + (inSel(r, c) ? "sel" : "");
+    td.style.background = hi > lo && Number.isFinite(show.n) ? heat((show.n - lo) / (hi - lo)) : "";
+  }
+  grid.querySelectorAll("th[data-c]").forEach(t => { t.textContent = fmtAxis(m.xs[+t.dataset.c]); });
+  grid.querySelectorAll("th[data-r]").forEach(t => { t.textContent = fmtAxis(m.ys[+t.dataset.r]); });
+  tuneInfo();
+}
+function heat(f) {                                     // blue (low) - cream - red (high), all light enough for black text
+  const a = f < 0.5 ? [190, 216, 240] : [255, 249, 219], b = f < 0.5 ? [255, 249, 219] : [244, 183, 160], k = f < 0.5 ? f * 2 : f * 2 - 1;
+  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(",")})`;
+}
+
+// ---------- Tuning: block edits, undo, compare with the original, tune files ----------
+let sel = null, curIdx = -1, undoList = [], redoList = [];
+function tuneReset() { sel = null; undoList = []; redoList = []; $("tuneList").innerHTML = ""; $("tuneBar").hidden = true; }
+const selBox = () => sel && { r0: Math.min(sel.r, sel.r2), r1: Math.max(sel.r, sel.r2), c0: Math.min(sel.c, sel.c2), c1: Math.max(sel.c, sel.c2) };
+function inSel(r, c) { const b = selBox(); return !!b && r >= b.r0 && r <= b.r1 && c >= b.c0 && c <= b.c1; }
+function selCells() { const b = selBox(), o = []; if (b) for (let r = b.r0; r <= b.r1; r++) for (let c = b.c0; c <= b.c1; c++) o.push([r, c]); return o; }
+function setSel(r, c, r2, c2) {
+  sel = { r, c, r2, c2 };
+  $("mapGrid").querySelectorAll("td input").forEach(el => el.parentNode.classList.toggle("sel", inSel(+el.dataset.r, +el.dataset.c)));
+  tuneInfo();
+}
+function tuneInfo() {
+  const m = cur; if (!m) return;
+  const vs = selCells().map(([r, c]) => cellValue(m, r, c).v), n = vs.length;
+  $("tuneSel").textContent = !n ? "Nothing selected yet." : `${n} cell${n > 1 ? "s" : ""} selected` + (vs.every(Number.isFinite) ? n > 1 ? `: lowest ${fmtCell(m, Math.min(...vs))}, average ${fmtCell(m, vs.reduce((a, b) => a + b, 0) / n)}, highest ${fmtCell(m, Math.max(...vs))}` : `: ${fmtCell(m, vs[0])}` : "");
+  $("tuneBlend").hidden = m.kind !== "table";
+  $("tuneUndo").disabled = !undoList.length; $("tuneRedo").disabled = !redoList.length;
+  $("tuneUndo").title = undoList.length ? "Undo: " + undoList[undoList.length - 1].label : "";
+  $("tuneRedo").title = redoList.length ? "Redo: " + redoList[redoList.length - 1].label : "";
+}
+// Another map may hold this one's axes or a constant in its scaling, so the model is read again after every change.
+function tuneRefresh() {
+  if (cur) { cur = buildModel(xdf.items[curIdx], work) || cur; paintMap(); }
+  if ($("tuneList").innerHTML) tuneShowChanges();
+}
+function tuneCommit(label, before) {
+  const bytes = [];
+  for (const [a, b] of changedRanges(before, work)) for (let i = a; i <= b; i++) bytes.push([i, before[i], work[i]]);
+  if (bytes.length) { undoList.push({ label, bytes }); redoList = []; }
+  tuneRefresh();
+  return bytes.length > 0;
+}
+function tuneStep(from, to, col, word) {
+  const step = from.pop(); if (!step) return;
+  for (const b of step.bytes) work[b[0]] = b[col];
+  to.push(step); say(`${word}: ${step.label}`); tuneRefresh();
+}
+const tuneUndo = () => tuneStep(undoList, redoList, 1, "Undid");
+const tuneRedo = () => tuneStep(redoList, undoList, 2, "Redid");
+function tuneWarnMon(title) {
+  if (/_mon/i.test(title) && detectVersion(workSrc).family === "MS43") say(`Warning: ${title} is a monitoring value. The MS43 guards those with a second sum that this page can't recompute, so the ECU may reject the file. Undo this unless you can correct that sum with another tool.`);
+}
+// Writes physical values into cells [row, col, value] as one step that can be undone.
+function applyCells(label, cells) {
+  const m = cur, before = work.slice(); if (!m || !m.editable) return false;
+  if (cells.length > 1 && m.axesOk === false) { say(`${m.title} does not match this file, so it was not changed.`); return false; }
+  const lo = m.sp.signed ? -Math.pow(2, m.sp.bits - 1) : 0, hi = m.sp.signed ? Math.pow(2, m.sp.bits - 1) - 1 : Math.pow(2, m.sp.bits) - 1;
+  let done = 0, clamped = 0, coarse = 0, outside = 0;
+  for (const [r, c, v] of cells) {
+    const now = cellValue(m, r, c), want = m.mask ? (v ? now.raw | m.mask : now.raw & ~m.mask) : Math.round(m.math.inv(v));
+    if (Number.isNaN(want)) continue;
+    const raw = Math.min(hi, Math.max(lo, want));
+    if (raw !== want) clamped++;
+    if (raw === now.raw) { if (raw === want && Math.abs(v - now.v) > 1e-9 * Math.max(1, Math.abs(v))) coarse++; continue; }
+    if (m.lim && (v < m.lim.mn - 1e-9 || v > m.lim.mx + 1e-9)) outside++;
+    writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, raw); done++;
+  }
+  const one = cells.length === 1, [r, c] = cells[0], was = one ? fmtCell(m, cellValue(m, r, c, before).v) : "";
+  const text = one ? `${m.title} [row ${r + 1}, col ${c + 1}]: ${was} -> ${fmtCell(m, cellValue(m, r, c).v)}` : `${m.title}: ${label}, ${done} of ${cells.length} cells changed`;
+  say((done ? "Edited " : "No change to ") + text);
+  if (outside) say(`Warning: ${one ? "the value is" : outside + " of the new values are"} outside this definition's limits for ${m.title} (${m.lim.mn} to ${m.lim.mx}). Applied anyway.`);
+  if (clamped) say(`  ${one ? "The value" : clamped + " value(s)"} did not fit the field and stopped at its lowest or highest value.`);
+  if (coarse) say(`  ${one ? "The change is" : coarse + " cell(s) stayed the same because the change is"} smaller than the ECU can store here (one step is about ${+Math.abs(m.math.f(1) - m.math.f(0)).toPrecision(3)}).`);
+  if (done) tuneWarnMon(m.title);
+  return tuneCommit(text, before);
 }
 function mapSetCell(r, c, text) {
-  const m = cur;
+  const m = cur, v = parseFloat(text);
   if (!m || !m.editable) return false;
-  const v = parseFloat(text);
-  if (!Number.isFinite(v)) { say("Not a number: " + text); renderMap(); return false; }
-  if (m.mask && v !== 0 && v !== 1) { say(`${m.title} is an on/off switch: enter 1 or 0.`); renderMap(); return false; }
-  const lo = m.sp.signed ? -Math.pow(2, m.sp.bits - 1) : 0, hi = m.sp.signed ? Math.pow(2, m.sp.bits - 1) - 1 : Math.pow(2, m.sp.bits) - 1;
-  const now = cellValue(m, r, c), before = now.v;
-  const want = m.mask ? (v ? now.raw | m.mask : now.raw & ~m.mask) : Math.round(m.math.inv(v)), raw = Math.min(hi, Math.max(lo, want));
-  if (m.lim && (v < m.lim.mn - 1e-9 || v > m.lim.mx + 1e-9)) say(`Warning: ${v} is outside this definition's limits for ${m.title} (${m.lim.mn} to ${m.lim.mx}). Applied anyway.`);
-  writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, raw);
-  say(`Edited ${m.title} [row ${r + 1}, col ${c + 1}]: ${fmtCell(m, before)} -> ${fmtCell(m, cellValue(m, r, c).v)}` + (raw !== want ? "  (clamped to the field's range)" : ""));
-  renderMap();
+  if (!Number.isFinite(v)) { say("Not a number: " + text); paintMap(); return false; }
+  if (m.mask && v !== 0 && v !== 1) { say(`${m.title} is an on/off switch: enter 1 or 0.`); paintMap(); return false; }
+  return applyCells("", [[r, c, v]]);
+}
+function tuneBlock(label, fn) {                        // fn(value, row, col) gives the new value of a selected cell
+  const cells = selCells();
+  if (!cells.length) { say("Select one or more cells first."); return; }
+  applyCells(label, cells.map(([r, c]) => [r, c, fn(cellValue(cur, r, c).v, r, c)]));
+}
+function tuneNumber(label, fn) {
+  const t = $("tuneVal").value.trim().replace(/^(-?\d*),(\d+)$/, "$1.$2"), n = t === "" ? NaN : Number(t);
+  if (!Number.isFinite(n)) { say("Type a number in the Value box first."); return; }
+  if (cur && cur.mask && (label !== "set to" || (n !== 0 && n !== 1))) { say(`${cur.title} is an on/off switch: set it to 1 or 0.`); return; }
+  tuneBlock(label === "%" ? `${n > 0 ? "+" : ""}${n}%` : `${label} ${n}`, v => fn(v, n));
+}
+// How far i lies between a and b (0 to 1): by the axis values if they rise or fall steadily, else by position.
+function axisPart(axis, a, b, i) {
+  const s = axis.slice(a, b + 1), up = Math.sign(s[s.length - 1] - s[0]);
+  const ok = s.every(x => typeof x === "number" && Number.isFinite(x)) && up !== 0 && s.every((x, k) => !k || Math.sign(x - s[k - 1]) === up);
+  return ok ? (axis[i] - axis[a]) / (axis[b] - axis[a]) : (i - a) / (b - a);
+}
+function tuneInterpolate(across, down) {
+  const b = selBox(), m = cur;
+  if (!b || (across && b.c1 - b.c0 < 2 && !(down && b.r1 - b.r0 > 1)) || (down && !across && b.r1 - b.r0 < 2)) { say("Select at least three cells in that direction: the ones at the ends stay, the ones between are filled."); return; }
+  const v = (r, c) => cellValue(m, r, c).v;
+  const mix = (p, q, k) => p + (q - p) * k, fx = c => b.c1 > b.c0 ? axisPart(m.xs, b.c0, b.c1, c) : 0, fy = r => b.r1 > b.r0 ? axisPart(m.ys, b.r0, b.r1, r) : 0;
+  tuneBlock(across && down ? "blended from the corners" : across ? "blended across" : "blended down", (x, r, c) =>
+    across && down ? mix(mix(v(b.r0, b.c0), v(b.r0, b.c1), fx(c)), mix(v(b.r1, b.c0), v(b.r1, b.c1), fx(c)), fy(r))
+    : across ? mix(v(r, b.c0), v(r, b.c1), fx(c)) : mix(v(b.r0, c), v(b.r1, c), fy(r)));
+}
+function tuneSmooth() {
+  const m = cur;
+  tuneBlock("smoothed", (v, r, c) => {
+    const near = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].filter(([y, x]) => y >= 0 && x >= 0 && y < m.rows && x < m.cols).map(([y, x]) => cellValue(m, y, x).v);
+    return near.length ? (v + near.reduce((a, b) => a + b, 0) / near.length) / 2 : v;
+  });
+}
+function tuneToStock() {
+  const cells = selCells(), m = cur, before = work.slice();
+  if (!cells.length) { say("Select one or more cells first."); return; }
+  for (const [r, c] of cells) {
+    const now = cellValue(m, r, c).raw, was = cellValue(m, r, c, workSrc).raw;
+    writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, m.mask ? (now & ~m.mask) | (was & m.mask) : was);
+  }
+  const text = `${m.title}: ${cells.length} cell(s) back to original`;
+  say(tuneCommit(text, before) ? "Edited " + text : "Those cells already hold their original values.");
+}
+function tunePaste(text) {
+  const b = selBox(), rows = text.replace(/\r/g, "").replace(/\n+$/, "").split("\n").map(l => l.split("\t").map(t => t.trim()));
+  if (!b) return;
+  if (rows.some(l => l.length !== rows[0].length) || rows.some(l => l.some(t => t === "" || !Number.isFinite(Number(t))))) { say("Nothing pasted: the block must hold only numbers, with a point as decimal mark, and every row must be equally long."); return; }
+  if (b.r0 + rows.length > cur.rows || b.c0 + rows[0].length > cur.cols) { say(`Nothing pasted: a block of ${rows.length} x ${rows[0].length} doesn't fit in the map from the selected cell on.`); return; }
+  if (cur.mask) { say("Nothing pasted: this is an on/off switch."); return; }
+  setSel(b.r0, b.c0, b.r0 + rows.length - 1, b.c0 + rows[0].length - 1);
+  applyCells("pasted", rows.flatMap((l, r) => l.map((t, c) => [b.r0 + r, b.c0 + c, Number(t)])));
+}
+// Every map, constant and switch whose values differ from the loaded file: [{ i, m, cells: [[row, col, original raw, new raw]] }]
+function tuneChanges() {
+  if (!xdf || !work || !workSrc) return [];
+  const ranges = changedRanges(workSrc, work), out = [];
+  if (ranges.length) xdf.items.forEach((it, i) => {
+    const z = it.kind === "table" ? kids(it.el, "XDFAXIS").find(a => a.getAttribute("id") === "z") : it.el, emb = z && embOf(z);
+    if (!emb) return;
+    const at = elemSpec(emb, xdf.base, xdf.lsb).addr;    // the first cell; no map is bigger than 4096 cells of 4 bytes
+    if (at === null || !ranges.some(([a, b]) => b >= at && a < at + 16384)) return;
+    const m = buildModel(it, work); if (!m) return;
+    const cells = [];
+    for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) {
+      const now = cellValue(m, r, c), was = cellValue(m, r, c, workSrc);
+      if (m.mask ? now.v !== was.v : now.raw !== was.raw) cells.push([r, c, was.raw, now.raw]);
+    }
+    if (cells.length) out.push({ i, m, cells });
+  });
+  return out;
+}
+function tuneShowChanges() {
+  const list = tuneChanges();
+  $("tuneList").innerHTML = "<p class=\"mapinfo\"><b>Changes so far</b> (the same bytes can appear under more than one name)</p>" + (list.length ? "<ul style=\"margin:4px 0;padding-left:18px\">" + list.map(({ i, m, cells }) => {
+    const d = cells.map(([r, c]) => cellValue(m, r, c).v - cellValue(m, r, c, workSrc).v), lo = Math.min(...d), hi = Math.max(...d), f = x => (x > 0 ? "+" : "") + fmtCell(m, x);
+    const what = m.rows * m.cols === 1 ? `${fmtCell(m, cellValue(m, 0, 0, workSrc).v)} to ${fmtCell(m, cellValue(m, 0, 0).v)}` : `${cells.length} of ${m.rows * m.cols} cells, ${lo === hi ? f(lo) : f(lo) + " to " + f(hi)}`;
+    return `<li><button data-item="${i}">Open</button>${esc(m.title)}: ${esc(what)}${m.units ? " " + esc(m.units) : ""}</li>`;
+  }).join("") + "</ul>" : "<p class=\"note\">None.</p>");
+}
+const TUNE_FORMAT = "bmw-dme-tune/1";
+const tuneSoftware = d => String(detectVersion(d).calVer || boschSw(d) || "");
+const nthOf = i => { let n = 0; for (let k = 0; k < i; k++) if (xdf.items[k].title === xdf.items[i].title) n++; return n; };   // a few names occur twice
+async function tuneExport() {
+  const list = tuneChanges();
+  if (!list.length) { say("No edits to put in a tune file yet."); return; }
+  const doc = { format: TUNE_FORMAT, family: detectVersion(workSrc).family, software: tuneSoftware(workSrc), definition: xdf.fileName, madeFrom: { name: dumpName, sha256: await sha256Bytes(workSrc) },
+    maps: list.map(({ i, m, cells }) => ({ title: m.title, nth: nthOf(i), kind: m.kind, rows: m.rows, cols: m.cols, bits: m.sp.bits, cells })) };
+  saveBin(new TextEncoder().encode(JSON.stringify(doc)), dumpName.replace(/\.[^.]*$/, "") + "_tune.json");
+  say(`Saved a tune file with ${list.length} changed item(s).`);
+}
+// All or nothing: every original value in the tune has to match the loaded file.
+function tuneImport(text, name) {
+  let t; try { t = JSON.parse(text); } catch (e) { t = null; }
+  if (!t || t.format !== TUNE_FORMAT || !Array.isArray(t.maps)) { say(`${name} is not a tune file from this page.`); return false; }
+  if (!xdf || !ensureWork()) { say("Inspect a file and load its definition first, then load the tune."); return false; }
+  if (xdf.warnedFor !== dump) { xdfWarn(xdf.fileName); xdf.warnedFor = dump; }
+  const no = why => { say(`Tune not loaded: ${why} Nothing was changed.`); return false; };
+  const v = detectVersion(dump);
+  if (t.family !== v.family || t.software !== tuneSoftware(dump)) return no(`it is for ${t.family} ${t.software}, and this file is ${v.family} ${tuneSoftware(dump)}.`);
+  if (t.definition !== xdf.fileName) return no(`it was made with the definition ${t.definition}. Load that one first.`);
+  const jobs = [], int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+  for (const e of t.maps) {
+    const it = xdf.items.filter(x => x.title === e.title)[e.nth], m = it && buildModel(it, workSrc);
+    if (!m || !m.editable || m.axesOk === false || m.kind !== e.kind || m.rows !== e.rows || m.cols !== e.cols || m.sp.bits !== e.bits || !Array.isArray(e.cells)) return no(`${e.title} is not the same in this definition.`);
+    const lo = m.sp.signed ? -Math.pow(2, m.sp.bits - 1) : 0, hi = lo + Math.pow(2, m.sp.bits) - 1;
+    for (const c of e.cells) {
+      if (!Array.isArray(c) || !int(c[0], 0, m.rows - 1) || !int(c[1], 0, m.cols - 1) || !int(c[3], lo, hi)) return no(`${e.title} holds a damaged entry.`);
+      if (cellValue(m, c[0], c[1], workSrc).raw !== c[2]) return no(`the original values of ${e.title} differ, so this file has another calibration.`);
+      jobs.push([m, c]);
+    }
+  }
+  const before = work.slice();
+  for (const [m, [r, c, , raw]] of jobs) writeRaw(work, cellAddr(m, r, c), m.sp.bits, m.sp.lsb, raw);
+  t.maps.forEach(e => tuneWarnMon(e.title));
+  say(tuneCommit(`tune file ${name}`, before) ? `Loaded ${name}: ${t.maps.length} item(s) changed. Check the list below before you save.` : `${name} holds nothing that isn't already in your edits.`);
+  tuneShowChanges();
   return true;
 }
 function ensureWork() {
   if (!dump) { say("Inspect a dump first; the map viewer reads from it."); return false; }
-  if (!work || workSrc !== dump) { work = dump.slice(); workSrc = dump; }
+  if (!work || workSrc !== dump) { work = dump.slice(); workSrc = dump; tuneReset(); }
   return true;
 }
 function xdfWarn(fileName) {
@@ -2196,7 +2421,7 @@ function mapSelect(i) {
   const m = buildModel(xdf.items[i], work);
   if (!m && xdf.bms46 && dump.length === BMS46_CAL) { say(`${xdf.items[i].title} is in the program, which a 32 KB read doesn't contain.`); return; }
   if (!m) { say("Can't decode " + xdf.items[i].title + " (unsupported layout)."); return; }
-  cur = m; renderMap();
+  cur = m; curIdx = i; sel = { r: 0, c: 0, r2: 0, c2: 0 }; renderMap();
 }
 function xdfRefresh() {
   if (!xdf) return;
@@ -2205,7 +2430,7 @@ function xdfRefresh() {
   for (let i = 0; i < xdf.items.length && hits.length < 300; i++) {
     const it = xdf.items[i];
     if (cat !== "" && String(it.cat) !== cat) continue;
-    if (q && it.title.toLowerCase().indexOf(q) < 0) continue;
+    if (q && it.title.toLowerCase().indexOf(q) < 0 && (ktext(it.el, "description") || "").toLowerCase().indexOf(q) < 0) continue;
     hits.push(i);
   }
   $("xdfList").innerHTML = hits.map(i => `<option value="${i}">${esc(xdf.items[i].title)}${({ const: " (constant)", flag: " (switch)" })[xdf.items[i].kind] || ""}</option>`).join("");
@@ -2292,7 +2517,7 @@ $("xdfLoad").onclick = async () => {
   xdfActivate(parsed, f.name);
 };
 function xdfActivate(parsed, label) {
-  xdf = parsed; xdfWarned = false; cur = null; $("mapGrid").innerHTML = "";
+  xdf = parsed; xdfWarned = false; cur = null; sel = null; $("mapGrid").innerHTML = ""; $("tuneList").innerHTML = ""; $("tuneBar").hidden = true;
   const counts = {};
   for (const it of xdf.items) counts[it.cat] = (counts[it.cat] || 0) + 1;
   const opts = Object.keys(counts).map(k => [k, xdf.catNames[k] || "Uncategorised"]).sort((p, q) => p[1].localeCompare(q[1]));
@@ -2405,7 +2630,60 @@ $("xdfSearch").oninput = xdfRefresh;
 $("xdfCat").onchange = xdfRefresh;
 $("xdfList").onchange = () => mapSelect(+$("xdfList").value);
 $("mapGrid").onchange = e => { const t = e.target; if (t && t.getAttribute && t.getAttribute("data-r") !== null) mapSetCell(+t.getAttribute("data-r"), +t.getAttribute("data-c"), t.value); };
-$("mapReset").onclick = () => { if (dump) { work = dump.slice(); workSrc = dump; say("Edits discarded."); renderMap(); } };
+$("mapReset").onclick = () => {
+  if (!work || !workSrc) return;
+  const before = work; work = workSrc.slice();
+  say(tuneCommit("discard all edits", before) ? "Edits discarded. Undo brings them back." : "There are no edits to discard.");
+};
+$("tuneSet").onclick = () => tuneNumber("set to", (v, n) => n);
+$("tuneAdd").onclick = () => tuneNumber("add", (v, n) => v + n);
+$("tunePct").onclick = () => tuneNumber("%", (v, n) => v + Math.abs(v) * n / 100);
+$("tuneIpX").onclick = () => tuneInterpolate(true, false);
+$("tuneIpY").onclick = () => tuneInterpolate(false, true);
+$("tuneIpXY").onclick = () => tuneInterpolate(true, true);
+$("tuneSmooth").onclick = tuneSmooth;
+$("tuneStock").onclick = tuneToStock;
+$("tuneUndo").onclick = tuneUndo;
+$("tuneRedo").onclick = tuneRedo;
+$("tuneView").onchange = paintMap;
+$("tuneShow").onclick = tuneShowChanges;
+$("tuneExport").onclick = tuneExport;
+$("tuneFile").onchange = async () => { const f = $("tuneFile").files[0]; if (f) { tuneImport(await f.text(), f.name); $("tuneFile").value = ""; } };
+$("tuneList").onclick = e => { const i = e.target.dataset ? e.target.dataset.item : undefined; if (i !== undefined) { mapSelect(+i); $("tuneBar").scrollIntoView({ block: "nearest" }); } };
+const cellOf = t => { const el = t.closest ? t.closest("td") : null, n = el && el.querySelector("input"); return n ? [+n.dataset.r, +n.dataset.c] : null; };
+$("mapGrid").onmousedown = e => {
+  const th = e.target.closest("th"), at = cellOf(e.target);
+  if (!cur || e.button !== 0) return;
+  if (th) { const r = th.dataset.r, c = th.dataset.c; setSel(r === undefined ? 0 : +r, c === undefined ? 0 : +c, r === undefined ? cur.rows - 1 : +r, c === undefined ? cur.cols - 1 : +c); }
+  else if (at && e.shiftKey && sel) { e.preventDefault(); setSel(sel.r, sel.c, at[0], at[1]); }
+  else if (at) setSel(at[0], at[1], at[0], at[1]);
+};
+$("mapGrid").onmouseover = e => {
+  const at = cellOf(e.target);
+  if (cur && sel && at && (e.buttons & 1) && (at[0] !== sel.r2 || at[1] !== sel.c2)) { e.preventDefault(); setSel(sel.r, sel.c, at[0], at[1]); }
+};
+$("mapGrid").addEventListener("focusin", e => { const at = cellOf(e.target); if (at && !inSel(at[0], at[1])) setSel(at[0], at[1], at[0], at[1]); });
+$("mapGrid").onkeydown = e => {
+  const at = cellOf(e.target), key = e.key.toLowerCase(), move = { arrowup: [-1, 0], arrowdown: [1, 0], arrowleft: [0, -1], arrowright: [0, 1], enter: [1, 0] }[key]; if (!cur || !at || !sel) return;
+  const typing = e.target.value !== e.target.defaultValue, keep = (x, n) => Math.min(n - 1, Math.max(0, x));
+  if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y") && !typing) { e.preventDefault(); if (key === "y" || e.shiftKey) tuneRedo(); else tuneUndo(); }
+  else if (move && e.shiftKey && key !== "enter") { e.preventDefault(); setSel(sel.r, sel.c, keep(sel.r2 + move[0], cur.rows), keep(sel.c2 + move[1], cur.cols)); }
+  else if (move && move[0]) {
+    e.preventDefault();
+    const r = keep(at[0] + move[0], cur.rows), next = $("mapGrid").querySelector(`input[data-r="${r}"][data-c="${at[1]}"]`);
+    if (next === e.target) next.blur();                  // last row: still store what was typed
+    setSel(r, at[1], r, at[1]); next.focus(); next.select();
+  }
+};
+$("mapGrid").addEventListener("copy", e => {
+  const b = selBox(); if (!cur || !b || (b.r0 === b.r1 && b.c0 === b.c1)) return;
+  const rows = []; for (let r = b.r0; r <= b.r1; r++) { const l = []; for (let c = b.c0; c <= b.c1; c++) l.push(+cellValue(cur, r, c).v.toPrecision(10)); rows.push(l.join("\t")); }
+  e.preventDefault(); e.clipboardData.setData("text/plain", rows.join("\n")); say(`Copied ${rows.length} x ${b.c1 - b.c0 + 1} cells.`);
+});
+$("mapGrid").addEventListener("paste", e => {
+  const t = e.clipboardData.getData("text/plain"); if (!cur || !cur.editable || !/[\t\n]./.test(t)) return;   // a single value goes into the cell as usual
+  e.preventDefault(); tunePaste(t);
+});
 $("mapSave").onclick = async () => {
   if (!work || !workSrc) { say("Nothing to save yet."); return; }
   const ranges = changedRanges(workSrc, work);

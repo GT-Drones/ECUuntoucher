@@ -17,7 +17,10 @@ const GUIDES = {
     ["#xdfFind", "Find best match: ranks the built-in definitions for the file you inspected and selects the best one."],
     ["#xdfBuiltinLoad", "Load: opens the selected definition. Check the “Definition fit” line in the log before you trust a value."],
     ["#xdfSearch", "Search by name, then click a map in the list to open its table."],
+    ["#tuneSet", "Tuning tools: drag across cells, then set, add, change by %, blend or smooth the block."],
+    ["#tuneView", "Show your values, the original ones or the difference. Undo covers every step."],
     ["#mapReset", "Discard edits: goes back to the file as loaded."],
+    ["#tuneShow", "List all changes: everything that differs from the file as loaded."],
     ["#mapSave", "Save edited file: corrects the three MS43 CRC16 and saves a new file. The two _mon sums are kept as they are."]]],
   flash: ["Flash — the writer is locked", [
     ["#flEcu", "The driver follows your ECU. MS43 and MS45 are set up for OBD; MS42, MS41 and M5.2 are only prepared here."],
