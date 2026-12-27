@@ -170,7 +170,7 @@ The tools change numbers; they don't know what is safe for an engine. Make small
 
 ### Screenshots
 
-All five are also in the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf), after the instructions. `docs/ui/make_guides.js` retakes them and copies the Help tab's text into the PDF when the page changes.
+All six are also in the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf), after the instructions. `docs/ui/make_guides.js` retakes them (including the Patches/EWS-delete one) and copies the Help tab's text into the PDF when the page changes.
 
 **Inspect**, with a real MS43 read whose three CRC16 are OK:
 
