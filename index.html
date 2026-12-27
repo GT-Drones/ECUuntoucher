@@ -52,15 +52,15 @@
   .tn-top { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
   #tuneFileInfo { font-weight:bold; margin-left:6px; }
   #tuneMsg { background:#fff; border:1px solid #aca899; padding:3px 8px; margin:6px 0; min-height:1.45em; }
-  .tn-main { display:grid; grid-template-columns:290px minmax(0,1fr); gap:10px; align-items:start; }
+  .tn-main { display:grid; grid-template-columns:320px minmax(0,1fr); gap:10px; align-items:start; }
   @media (max-width:900px) { .tn-main { grid-template-columns:minmax(0,1fr); } }
   #tuneTree { background:#fff; border:1px solid #7f9db9; height:640px; overflow:auto; margin-top:4px; padding:3px; }
   @media (max-width:900px) { #tuneTree { height:240px; } }
   #tuneTree summary { cursor:pointer; padding:2px; }
-  #tuneTree button { display:block; width:100%; text-align:left; background:none; border:0; border-radius:0; margin:0; padding:2px 4px 2px 20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #tuneTree button:hover:not(:disabled) { box-shadow:none; background:#eef3fb; }
+  #tuneTree button { display:block; width:100%; text-align:left; background:none; border:0; border-radius:0; margin:0; padding:3px 4px 3px 34px; text-indent:-14px; overflow-wrap:anywhere; }
+  #tuneTree button:hover:not(:disabled):not(.on) { box-shadow:none; background:#eef3fb; }
   #tuneTree button.on { background:#316ac5; color:#fff; }
-  #tuneTree i { font-style:normal; color:#555; font-size:11px; }
+  #tuneTree i { display:block; text-indent:0; font-style:normal; color:#555; font-size:11px; }
   #tuneTree button.on i { color:#fff; }
   #tuneGraph { position:relative; background:#fff; border:1px solid #7f9db9; margin-top:4px; }
   #tuneCanvas { display:block; width:100%; height:340px; touch-action:none; cursor:grab; }
@@ -2732,7 +2732,7 @@ const catRank = n => { const a = TREE_FIRST.findIndex(x => x.test(n)), b = TREE_
 const itemDesc = it => it.desc !== undefined ? it.desc : (it.desc = (ktext(it.el, "description") || "").replace(/\s+/g, " ").trim());
 function itemButton(i) {
   const it = xdf.items[i], d = itemDesc(it);
-  return `<button data-item="${i}" class="${i === curIdx && cur ? "on" : ""}" title="${esc(it.title + (d ? "\n" + d : ""))}">${({ const: "#", flag: "⇄" })[it.kind] || "▦"} ${esc(it.title)}${d ? ` <i>${esc(d.slice(0, 90))}</i>` : ""}</button>`;
+  return `<button data-item="${i}" class="${i === curIdx && cur ? "on" : ""}" title="${esc(it.title + (d ? "\n" + d : ""))}">${({ const: "#", flag: "⇄" })[it.kind] || "▦"} ${esc(it.title)}${d ? ` <i>${esc(d)}</i>` : ""}</button>`;
 }
 function xdfRefresh() {
   if (!xdf) { $("tuneTree").innerHTML = '<p class="note">The maps appear here.</p>'; return; }
