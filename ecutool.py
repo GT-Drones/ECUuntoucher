@@ -1542,7 +1542,7 @@ LIVE_MS43 = [
     ('LL_STELLER_TV', 18, 2, 0.00152588, 0.0, '%'),
     ('VANOS_NW_LAGE_EINLASS', 20, 1, 0.375, 60.0, '°CRK'),
     ('VANOS_NW_LAGE_AUSLASS', 21, 1, -0.375, -60.0, '°CRK'),
-    ('UBATT', 22, 1, 0.10196078, 0.0, 'V'),
+    ('KL15', 22, 1, 0.10196078, 0.0, 'V'),
     ('LAMBDA_INTEGRATOR_1', 23, 2, 1.52588e-05, 0.5, ''),
     ('LAMBDA_INTEGRATOR_2', 25, 2, 1.52588e-05, 0.5, ''),
     ('LS_VKAT_HEIZUNG_TV_1', 27, 1, 0.390625, 0.0, '%'),
@@ -1554,10 +1554,11 @@ LIVE_MS43 = [
     ('K_MW_5', 35, 2, 7.7821e-05, 0.0, 'V'),
     ('DREHZAHL_E_LUEFTER_VON_AC', 37, 1, 0.390625, 0.0, '%'),
     ('LUFTDRUCK', 38, 2, 0.08292149, 0.0, 'hPa'),
-    ('KL15', 40, 1, 0.10196078, 0.0, 'V'),
+    ('UBATT', 40, 1, 0.10196078, 0.0, 'V'),
 ]
 # Each family's 12 0B 03 reply has a fixed payload length, set by its firmware, so the reply itself says
-# which layout it uses.
+# which layout it uses. bat is the byte ms4x.net documents as battery voltage; on the MS43 that is the
+# ignition-switched supply (KL15), and the battery voltage behind the main relay (UBATT) is byte 40.
 LIVE_LAYOUTS = [{"name": "MS42", "len": 34, "bat": 20, "values": LIVE_MS42},
                 {"name": "MS43", "len": 41, "bat": 22, "values": LIVE_MS43}]
 
@@ -1622,8 +1623,8 @@ def cmd_live(a):
     if lay is None:
         print(f"Can't place the values for this ECU ({ecu}): {why}. Raw payload, nothing guessed:", pl.hex(" "))
         return
-    how = f"as documented for {ecu}" if known else f"matched by reply length only, {ecu} is not a known part number"
-    print(f"Values per the {lay['name']} layout ({lay['len']} data bytes, battery at byte {lay['bat']}, {how}) "
+    how = f"which fits {ecu}" if known else f"matched by reply length only, {ecu} is not a known part number"
+    print(f"Values per the {lay['name']} layout ({lay['len']} data bytes, {how}) "
           "(EXPERIMENTAL; confirm with a value you know, e.g. cold coolant):")
     for name, o, raw, value, unit in live_decode(lay, pl):
         print(f"  {name:34} {value:10.2f} {unit}   (raw {raw}, byte {o})")

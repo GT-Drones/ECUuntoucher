@@ -41,25 +41,29 @@ The same reading of the MS42 program gives the `MS420DS0` layout back, which con
 | 18-19 | LL_STELLER_TV | 0.0015259 % | 16-17 | `c_isapwm_*` |
 | 20 | VANOS_NW_LAGE_EINLASS | 0.375x + 60 °CRK | not decoded | starts at `c_cam_ini_in` |
 | 21 | VANOS_NW_LAGE_AUSLASS | -0.375x - 60 °CRK | not decoded | starts at `c_cam_ini_ex` |
-| 22 | UBATT | 0.10196 V | 20 | `c_vb_*`; ms4x.net Logger.S |
+| 22 | KL15 | 0.10196 V | 20 (UBATT) | main relay check, see below; Logger.S calls it battery |
 | 23-24 | LAMBDA_INTEGRATOR_1 | 0.5 + x/65536 | 21-22 | OBD PID 06 |
 | 25-26 | LAMBDA_INTEGRATOR_2 | 0.5 + x/65536 | 23-24 | OBD PID 08 |
-| 27, 28 | LS_VKAT_HEIZUNG_TV_1, _2 | 0.390625 % | 25, 26 | position and order as on MS42 |
-| 29, 30 | LS_NKAT_HEIZUNG_TV_1, _2 | 0.390625 % | 27, 28 | position and order as on MS42 |
+| 27, 28 | LS_VKAT_HEIZUNG_TV_1, _2 | 0.390625 % | 25, 26 | `c_abc_inc_lsh_up`, bank flags |
+| 29, 30 | LS_NKAT_HEIZUNG_TV_1, _2 | 0.390625 % | 27, 28 | `c_abc_inc_lsh_down`, bank flags |
 | 31-32 | LAST | 0.021195 mg/stroke | 29-30 | OBD PID 04, computed from air mass and rpm |
 | 33-34 | K_MW_2 | 0.0000778 V | - | clamped to `c_nl_max`; index 4 = cylinder 2 |
 | 35-36 | K_MW_5 | 0.0000778 V | - | clamped to `c_nl_max`; index 1 = cylinder 5 |
 | 37 | DREHZAHL_E_LUEFTER_VON_AC | 0.390625 % | 33 | clamped to `c_ecfpwm_min/max` |
 | 38-39 | LUFTDRUCK | 0.082921 hPa | - | `c_amp_*` |
-| 40 | KL15 | 0.10196 V | - | second supply voltage, `c_vb_*` |
+| 40 | UBATT | 0.10196 V | - | `c_vb_*`, main relay check, see below |
 
 - `c_...` names and scalings are from the 430056 v1.16 XDF: the program compares or clamps the RAM value with that
   constant, so they share a unit. "OBD PID" means the program's own OBD-II handler converts the same RAM value.
 - The knock values are stored in firing order (1-5-3-6-2-4), as the misfire codes per index show
   (`c_dtc_mis_1_2` = P0305, `c_dtc_mis_4_2` = P0302).
 - `ms430ds0` lists exactly 28 `..._MWB` values. These 28 use all 41 bytes with none left over.
-- Least certain: the heater order (27-30), and which of the two supply voltages (22, 40) is called UBATT and which
-  KL15. Those follow the MS42 order and Logger.S.
+- Heaters: the fault check on 27 and 28 uses `c_abc_inc_lsh_up` (before the cat), on 29 and 30 `c_abc_inc_lsh_down`
+  (after it). 27 and 29 clear flags in the bank 1 lambda status word, 28 and 30 in bank 2's.
+- Supplies: the main relay check waits until byte 22's value exceeds `c_v_igk_rly_main_diag` (ignition key voltage),
+  then faults the relay if byte 40's value stays too far from it (`c_v_dif_igk_rly_main_max`). So 22 is the
+  ignition-switched supply and 40 the battery voltage behind the relay. This follows the firmware; which name
+  `ms430ds0` gives each byte could not be checked.
 
 ## How the toolbox picks a layout
 
@@ -67,10 +71,18 @@ By the reply's own length: 34 data bytes is MS42, 41 is MS43. For a part number 
 documented, that must agree too. If the length is unknown or the two disagree, only the raw bytes are shown. A
 part number not in the list is decoded by length and the output says so.
 
-## Status
+## Checked on a real reply
 
-Checked against the firmware, not against a car. First check on a real read: coolant and intake air close to
-ambient on a cold engine, LUFTDRUCK near 1000 hPa, and UBATT close to KL15 with the ignition on.
+One read from a `7519308` (ignition on, engine off):
+
+`00 00 00 00 00 c0 cc 00 00 00 00 00 00 b0 00 00 00 00 19 9a b0 78 76 80 00 80 00 00 00 00 00 00 00 07 00 07 00 00 2f 61 75`
+
+- 41 data bytes; rpm, speed, air mass, injection time and load all 0.
+- Bytes 20 and 21 (`b0`, `78`) equal `c_cam_ini_in` and `c_cam_ini_ex` in the full read of the same DME. The stock
+  file has `a0` for the first, so this is that DME's own setting showing up at the predicted byte.
+- Air pressure 1006 hPa, supplies 12.03 and 11.93 V, both lambda factors exactly 1.00.
+- All four temperatures are raw 0 (-48 °C) and throttle is 90°, which looks like sensors that are not connected.
+  Those bytes, the heaters (0) and everything that needs a running engine are therefore not confirmed by this read.
 
 `python findings/23_MS43_live_layout_scripts/verify_live_layout.py` repeats the check on the reads in `dumps/`
 and compares the page with `ecutool.py`.

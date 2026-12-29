@@ -65,7 +65,7 @@ def main():
     used = [o + i for _, o, n, *_ in ecutool.LIVE_MS43 for i in range(abs(n))]
     assert used == list(range(41))
     for lay in ecutool.LIVE_LAYOUTS:
-        assert [v for v in lay["values"] if v[0] == "UBATT"][0][1] == lay["bat"]
+        assert [v for v in lay["values"] if v[1] == lay["bat"]][0][0] == ("KL15" if lay["name"] == "MS43" else "UBATT")
 
     page = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
     src = page[page.index("const LIVE_BAT_OFFSET"):page.index("const BAT_MUL")]
@@ -74,7 +74,10 @@ def main():
     pl43 = bytes.fromhex("0403 00 0400 0500 0060 60 A0 8C 90 80 0300 FFFE 4000 50 60 7B 8000 8100 "
                          "40 41 42 43 1000 2000 2100 20 3000 7A".replace(" ", ""))
     pl42 = bytes(range(1, 35))
-    cases = [("7519308", pl43), ("9999999", pl43), ("7500255", pl42), ("7519308", pl42), ("7500255", pl43),
+    # a real reply: 7519308, ignition on, engine off, sensors reading nothing
+    real = bytes.fromhex("00 00 00 00 00 c0 cc 00 00 00 00 00 00 b0 00 00 00 00 19 9a b0 78 76 80 00 80 00 "
+                         "00 00 00 00 00 00 07 00 07 00 00 2f 61 75")
+    cases = [("7519308", real), ("7519308", pl43), ("9999999", pl43), ("7500255", pl42), ("7519308", pl42), ("7500255", pl43),
              ("7519308", pl43[:-1])]
     js = src + """
 const cases = %s;
@@ -95,7 +98,13 @@ console.log(JSON.stringify(cases.map(([e, p]) => { const r = liveLayoutFor(e, p.
         print(f"decoded {ecu}, {len(p)} bytes as {lay['name']}: page and ecutool.py agree on {len(g)} values")
     v = {n: x for n, _, _, x, _ in ecutool.live_decode(ecutool.LIVE_LAYOUTS[1], pl43)}
     assert v["MOTORDREHZAHL"] == 1027 and v["MOTORTEMPERATUR"] == 72 and v["LL_INTEGRATOR"] < 0
-    assert abs(v["UBATT"] - 12.54) < 0.01
+    assert abs(v["KL15"] - 12.54) < 0.01
+    v = {n: x for n, _, _, x, _ in ecutool.live_decode(ecutool.LIVE_LAYOUTS[1], real)}
+    assert v["K_MW_2"] == v["K_MW_5"] and v["K_MW_2"] > 0.1
+    assert v["MOTORDREHZAHL"] == v["GESCHWINDIGKEIT"] == v["LMM_MASSE"] == 0
+    assert 950 < v["LUFTDRUCK"] < 1050 and 11.5 < v["KL15"] < 12.5 and 11.5 < v["UBATT"] < 12.5
+    assert (v["VANOS_NW_LAGE_EINLASS"], v["VANOS_NW_LAGE_AUSLASS"]) == (126, -105)
+    assert abs(v["LAMBDA_INTEGRATOR_1"] - 1) < 1e-4 and abs(v["LAMBDA_INTEGRATOR_2"] - 1) < 1e-4
     print("OK")
 
 
