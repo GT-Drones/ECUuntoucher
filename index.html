@@ -1703,7 +1703,7 @@ $("jmpIdent").onclick = () => { if (!dump) { say("Inspect a file first."); retur
 $("jmpBoot").onclick = () => {
   if (!dump) { say("Inspect a file first."); return; }
   viewAddr = 0x3C20; renderHex();
-  say("Showing 0x3C20: the boot checksum table and nearby data. The ISN/VIN location isn't documented anywhere I could verify, so these bytes are shown raw and not decoded.");
+  say("Showing 0x3C20: the boot checksum table and nearby data. On MS43 the ISN (the immobiliser pairing secret) sits just above, at 0x3ED4-0x3ED9: a paired DME shows real (non-FF) bytes there, while a virginised DME or a stripped library/library-grade dump reads 0xFF. That is a read-only way to tell whether a full read captured a genuine pairing. The exact VIN encoding still isn't documented, so these bytes are shown raw and not decoded, and the boot area is never written here.");
 };
 
 // ---------- Live data (documented DS2 commands) ----------
