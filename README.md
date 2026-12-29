@@ -152,9 +152,9 @@ The Tuning tab works like other map editors: a tree of maps on the left, and a g
     - **Fuel:** the air mass meter (MAF) table.
     - **VANOS:** the part-load cam targets.
     - **Cooling:** the coolant targets.
-    - **Idle and speed limits:** idle speed, top speed, and the rev limit used when the speed signal fails. The normal rev limiter is under Advanced.
+    - **Idle, rev and speed limits:** idle speed, the soft and hard rev limits for each gear, top speed, and the rev limit used when the speed signal fails.
     - **Monitors and knock learning:** O2 sensor configuration, misfire cylinder shut-off, anti-jerk start temperature and octane learning. These add no power and most protect the engine or catalyst, so read the Help tab first.
-  - **Advanced:** everything else, in the definition's own categories: rev limits, the rest of VANOS, knock control and idle, torque, DISA, corrections, sensors and so on. A map whose role is unclear is here too.
+  - **Advanced:** everything else, in the definition's own categories: the rest of VANOS, knock control and idle, torque, DISA, corrections, sensors and so on. A map whose role is unclear is here too.
   - The split goes by map names and descriptions (the `BASIC` list in `index.html`), checked against all 151 built-in definitions but not on an engine. The Help tab explains both parts and a sensible order.
 - **3D surface,** for maps with two axes: drag to turn it. Click a point to select it and Shift+click for a block, then drag a selected point up or down to change the whole selection.
 - **2D lines:** drag any point of the blue line. Click a grey line to work on that one. "Swap axes" changes which axis runs along the bottom.
