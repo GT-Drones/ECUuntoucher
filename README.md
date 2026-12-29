@@ -147,8 +147,12 @@ Special files:
 The Tuning tab works like other map editors: a tree of maps on the left, and a graph, the tools and a colour-shaded table on the right. If no built-in definition clearly matches your file, none is loaded, and you can choose one yourself under "Map definition".
 
 - **Find a map** in the tree or search names and descriptions. "Changed" at the top holds every map you have edited. Below it, the tree has two parts:
-  - **Basic:** the maps that set air, fuel, spark or boost directly, for power or response: pedal to throttle and load limits, main fuel maps and injector values, main ignition maps, and boost target and wastegate duty (MS43X001 only).
-  - **Advanced:** everything else, in the definition's own categories: rev and speed limits, VANOS, knock, torque, DISA, corrections, idle, sensors and so on. A map whose role is unclear is here too.
+  - **Basic:** the maps that set air, fuel, spark or boost directly, for power or response: pedal to throttle and load limits, main fuel maps and injector values, main ignition maps, and boost target and wastegate duty (MS43X001 only). On the MS42 and MS43 it also has the other maps a street tune changes:
+    - **Air and pedal:** the full-load pedal thresholds for VANOS and DISA.
+    - **Fuel:** the air mass meter (MAF) table.
+    - **Cooling:** the coolant targets.
+    - **Monitors and knock learning:** O2 sensor configuration, misfire cylinder shut-off, anti-jerk start temperature and octane learning. These add no power and most protect the engine or catalyst, so read the Help tab first.
+  - **Advanced:** everything else, in the definition's own categories: rev and speed limits, VANOS, the rest of knock control, torque, DISA, corrections, idle, sensors and so on. A map whose role is unclear is here too.
   - The split goes by map names and descriptions (the `BASIC` list in `index.html`), checked against all 151 built-in definitions but not on an engine. The Help tab explains both parts and a sensible order.
 - **3D surface,** for maps with two axes: drag to turn it. Click a point to select it and Shift+click for a block, then drag a selected point up or down to change the whole selection.
 - **2D lines:** drag any point of the blue line. Click a grey line to work on that one. "Swap axes" changes which axis runs along the bottom.
@@ -362,7 +366,7 @@ The wider search for the ❌ rows turned up only closed file services, except th
 
 ## Python tool
 
-`ecutool.py` (command line) and `ecutool_gui.py` (window) use the same checksum and patch rules as the page. They have no map viewer. Neither can flash a DME.
+`ecutool.py` (command line) and `ecutool_gui.py` (window) use the same checksum and patch rules as the page. For MS42 and MS43 files, `maps` lists the page's Basic maps and compares them with a second file; to see or edit whole maps, use the page. Neither can flash a DME.
 
 ```
 python ecutool.py profiles                                   list the supported ECUs
@@ -371,6 +375,7 @@ python ecutool.py checksum FILE.bin --out FIXED.bin          correct the calibra
 python ecutool.py checksum FILE.bin --out FIXED.bin --fix-all --yes      also program and boot; read the warning first
 python ecutool.py swap FILE.bin --out SWAPPED.bin            swap every pair of bytes
 python ecutool.py diff a.bin b.bin                           list the differences
+python ecutool.py maps FILE.bin [--compare STOCK.bin]        Basic maps of an MS42 or MS43, and which ones differ
 
 python ecutool.py patch-list FILE.bin --patches patches/ms43_patches.json
 python ecutool.py patch-apply FILE.bin --patches MY_PATCHES.json --select ID,ID --out patched.bin
@@ -391,13 +396,13 @@ python ecutool.py fault-text --prg MS420DS0.prg 1 2 7 [--english]        look up
 python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570              hardware number to BMW family
 ```
 
-- **Needs:** `pip install pyserial` for the cable and EEPROM commands, `flashrom` for `dump`, and Tk for the window. Keep both files in one folder.
+- **Needs:** `pip install pyserial` for the cable and EEPROM commands, `flashrom` for `dump`, and Tk for the window. Keep both files in one folder, with the `xdf` folder beside them for `maps`.
 - **Your own BMW files:** fault texts and hardware numbers come from a `.prg` or `HWNR.DA2` file that you supply. Fault texts also need `decoderPrg.py` from the BimmerDaten project (GPL-3.0) next to `ecutool.py`. `--english` is a rough word-by-word translation.
 - **`eeprom write` makes no backup.** It asks for `--yes` and checks the result, so run `eeprom read` first.
 - **First run:** you accept the terms once. For scripts, set `ECUTOOL_ACCEPT_TERMS=1`.
-- **The window** has buttons for reading a chip three times, ident, comparing, inspecting, live values, faults and patches.
+- **The window** has buttons for reading a chip three times, ident, comparing, inspecting, listing the Basic maps, live values, faults and patches.
 
-**Tested:** `inspect` and `checksum` match the page. The patch engine was tested on a made-up MS43 image, and the page, command line and window gave identical results. `fault-text` and `hw-lookup` were tested on real BMW files. **Not tested on a car:** `live --all`, `faults`, `faults-clear` and `readmem`. The rest of the window has only had a syntax check.
+**Tested:** `inspect` and `checksum` match the page, and `maps` lists the same Basic maps as the page for all eight MS42 and MS43 definitions (`tools/check_basic_maps.js`). The patch engine was tested on a made-up MS43 image, and the page, command line and window gave identical results. `fault-text` and `hw-lookup` were tested on real BMW files. **Not tested on a car:** `live --all`, `faults`, `faults-clear` and `readmem`. The rest of the window has only had a syntax check.
 
 ## EEPROM programmer
 
@@ -475,7 +480,7 @@ This is a last resort for a DME that no longer answers on the K-line, not a norm
 | `patches/ms43_patches.json`, `patches/ms42_patches.json` | EWS-bypass and checksum-bypass patch templates (blank, version-locked) |
 | [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) | the bench test to run on a spare before trusting cable writing (now unlocked but untested) |
 | `findings/` | how everything was worked out, with scripts to repeat the checks |
-| `tools/` | scripts and data that build the map definitions. The page doesn't use them |
+| `tools/` | scripts and data that build the map definitions, and `check_basic_maps.js`, which checks that the page and the Python tool agree on the Basic maps. The page doesn't use them |
 | `firmware/`, `docs/` | EEPROM programmer firmware, wiring, printable parts and screenshots |
 
 To run the page on your own computer, serve the folder over HTTP, for example with `python -m http.server`. Opened as a plain file, it can't load the built-in definitions and sample dumps.

@@ -62,7 +62,8 @@ class App(tk.Tk):
             tk.Button(b, text=text, width=14, command=cmd).pack(side="left", padx=3)
         b2 = tk.Frame(self, bg=bg)
         b2.grid(row=3, column=0, columnspan=2, pady=2)
-        for text, cmd in [("Inspect File...", self.inspect), ("Live Values", self.live),
+        for text, cmd in [("Inspect File...", self.inspect), ("Basic Maps...", self.maps),
+                          ("Live Values", self.live),
                           ("Read Faults", self.faults), ("Patch File...", self.patch)]:
             tk.Button(b2, text=text, width=14, command=cmd).pack(side="left", padx=3)
 
@@ -158,6 +159,13 @@ class App(tk.Tk):
         f = filedialog.askopenfilename(title="Dump to inspect", filetypes=[("Binary", "*.bin"), ("All", "*.*")])
         if f:
             self._capture(ecutool.cmd_inspect, types.SimpleNamespace(file=f))
+
+    def maps(self):
+        f = filedialog.askopenfilename(title="MS42 or MS43 file", filetypes=[("Binary", "*.bin"), ("All", "*.*")])
+        if f:
+            c = filedialog.askopenfilename(title="Stock file to compare with (Cancel to only list the maps)",
+                                           filetypes=[("Binary", "*.bin"), ("All", "*.*")])
+            self._capture(ecutool.cmd_maps, types.SimpleNamespace(file=f, compare=c or None))
 
     def live(self):
         a = types.SimpleNamespace(port=self.port.get().strip(), all=True)

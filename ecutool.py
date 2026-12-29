@@ -7,6 +7,7 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py checksum FILE.bin --out FIXED.bin [--fix-all --yes]
   python ecutool.py swap FILE.bin --out SWAPPED.bin   swap every pair of bytes (some BMS46 reads)
   python ecutool.py diff a.bin b.bin
+  python ecutool.py maps FILE.bin [--compare STOCK.bin]   the Basic maps of an MS42 or MS43, and which ones differ
   python ecutool.py dump MS42 --chip <flashrom chip> --out ms42_car1
   python ecutool.py ident  --port COM3           (or /dev/ttyUSB0)
   python ecutool.py live   --port COM3 [--all]
@@ -29,7 +30,8 @@ have NOT been tested on a car. This tool never writes to an ECU over its diagnos
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
 matching the page's EEPROM programmer.
 """
-import argparse, hashlib, json, os, re, stat, struct, subprocess, sys
+import argparse, gzip, hashlib, json, os, re, stat, struct, subprocess, sys
+import xml.etree.ElementTree as ET
 
 PROFILES = {
     "MS43": {"cars": "E46/E39 M54, Z3/Z4", "proto": "ds2", "addr": 0x12,
@@ -1341,6 +1343,105 @@ def cmd_diff(a):
             start = None
 
 
+# ---------------------------------------------------------------- Basic maps (MS42 and MS43)
+# The same maps as the page's Basic group (BASIC in index.html). tools/check_basic_maps.js compares the two.
+BASIC_MS4X = [
+    ("Air and pedal", r"ip_tps_sp_pvs(_tco_\d)?__pvs__n|id_(pvs|maf)_fl__n|id_pvs_fl_(ivvt__n|vim__n_vim)|ip_fac_tq_req_driv"),
+    ("Fuel", r"ip_ti_tco_\d_pl_ivvt(_\d)?__n__maf|ip_ti_fl__n|ip_af_target_\w+__maf__n|ip_lamb_(bas_\d|fl__n)|ip_mff_cor_\d"
+             r"|c_fac_mff_ti_stnd_\d|c_ti_as|(c_)?t_ti_as_\d|c_inj_flow|ip_ti_add_dly(__vb)?|id_maf_tab__v_maf_1__v_maf_2"),
+    ("Spark", r"ip_iga_(ron_?9[18]|tco_\d|e85)_pl(_ivvt)?__n__maf|ip_iga_bas_ron_\d+__n__maf"),
+    ("Boost", r"ip_bc_(fixed_pwm__n|pwm_pilot__map_req__n|map_req_(ron98|e85)__gear__n|map_req_fac__pvs_av)"),
+    ("Cooling", r"id_tco_sp_ect(_acin)?__n__maf_sub|c_tco_sp_toil_min"),
+    ("Monitors and knock learning", r"c_conf_cat|c_mis_max_nr_off_iv|c_mis_nr_off_iv_igcfb|c_tco_min_aj|ip_fac_ron_(dec|inc)__n"
+                                    r"|c_fac_ron_ad_(cold|hot)|id_maf_min_knk_ad_2__n"),
+]
+
+
+def ms4x_definition(cal_ver):
+    """The built-in map definition for an MS42 or MS43 software number: (index entry, XML root)."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xdf")
+    try:
+        with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
+            entry = next((e for e in json.load(f) if e.get("ms4x") == cal_ver), None)
+        if entry is None:
+            sys.exit(f"No built-in map definition for software {cal_ver or 'unknown'}.")
+        with gzip.open(os.path.join(folder, entry["file"])) as f:
+            return entry, ET.fromstring(f.read())
+    except OSError as e:
+        sys.exit(f"Can't read the map definitions: {e}. Keep the xdf folder beside ecutool.py.")
+
+
+def basic_maps(root):
+    """Yields (group, title, description, address, bytes per cell, cells, signed, MSB first, equation) in the page's groups."""
+    items = sorted((e for e in root if e.tag in ("XDFTABLE", "XDFCONSTANT")),
+                   key=lambda e: (e.tag == "XDFCONSTANT", (e.findtext("title") or "").lower()))
+    for group, names in BASIC_MS4X:
+        for e in items:
+            title = (e.findtext("title") or "").strip()
+            if not re.fullmatch(names, re.sub(r" \(Lambda\)$", "", title)):
+                continue
+            z = e if e.tag == "XDFCONSTANT" else next(a for a in e.findall("XDFAXIS") if a.get("id") == "z")
+            emb, flags = z.find("EMBEDDEDDATA"), int(z.find("EMBEDDEDDATA").get("mmedtypeflags") or "0", 0)
+            cells = 1
+            if e.tag == "XDFTABLE":
+                for count, axis in (("mmedrowcount", "y"), ("mmedcolcount", "x")):
+                    n = int(emb.get(count) or "0", 0)
+                    if not n:
+                        n = next((int(a.findtext("indexcount") or "1", 0) for a in e.findall("XDFAXIS") if a.get("id") == axis), 1)
+                    cells *= n
+            math = z.find("MATH")
+            yield (group, title, " ".join((e.findtext("description") or "").split()), int(emb.get("mmedaddress"), 0),
+                   int(emb.get("mmedelementsizebits") or "8", 0) // 8, cells, bool(flags & 1), not flags & 2,
+                   math.get("equation") if math is not None else "X")
+
+
+def map_value(d, at, size, signed, msb, equation):
+    """One cell in real units, or its raw number if the equation is more than plain arithmetic."""
+    raw = int.from_bytes(d[at:at + size], "big" if msb else "little", signed=signed)
+    if re.fullmatch(r"(?:\d+\.?\d*|\.\d+|[-+*/()\sXx])+", equation or ""):
+        try:
+            return f"{eval(equation.upper().replace('X', f'({raw})'), {'__builtins__': {}}):g}"
+        except (SyntaxError, TypeError, ZeroDivisionError):
+            pass
+    return f"raw {raw}"
+
+
+def cmd_maps(a):
+    files = []
+    for path in [a.file] + ([a.compare] if a.compare else []):
+        with open(path, "rb") as f:
+            d = f.read()
+        v = detect_version(d)
+        if v["family"] not in ("MS42", "MS43"):
+            sys.exit(f"{path}: `maps` needs a 512 KB MS42 or MS43 read. For other files use the web page.")
+        files.append((d, v["cal_ver"]))
+    d, ver = files[0]
+    other = files[1][0] if a.compare else None
+    if a.compare and files[1][1] != ver:
+        sys.exit(f"The files have different software ({ver} and {files[1][1]}), so their maps are at different addresses.")
+    entry, root = ms4x_definition(ver)
+    print(f"{a.file}: software {ver}, definition {entry['name']}" + (f", compared with {a.compare}" if a.compare else ""))
+    group, total, changed = None, 0, 0
+    for g, title, desc, at, size, cells, signed, msb, eq in basic_maps(root):
+        if g != group:
+            group = g
+            print(f"\n{g}")
+        at += entry["base512"]
+        total += 1
+        note = f"{cells} cells" if cells > 1 else map_value(d, at, size, signed, msb, eq)
+        if other is not None:
+            n = sum(d[i:i + size] != other[i:i + size] for i in range(at, at + cells * size, size))
+            changed += n > 0
+            if not n:
+                note += ", same"
+            elif cells > 1:
+                note = f"CHANGED {n} of {cells} cells"
+            else:
+                note = f"CHANGED {map_value(other, at, size, signed, msb, eq)} -> {note}"
+        print(f"  0x{at:05X}  {title:32} {note}" + (f"  | {desc[:90]}" if desc else ""))
+    print(f"\n{total} Basic maps" + (f", {changed} differ. Maps outside this list can differ too: use `diff` or the page." if other is not None else "."))
+
+
 # ---------------------------------------------------------------- K-line / DS2
 def ds2_frame(addr, data=b"\x00"):
     body = bytes([addr, len(data) + 3]) + bytes(data)
@@ -1763,6 +1864,8 @@ x = sub.add_parser("virginize", help="(bootmode-only) clear EWS/immobiliser data
 x.set_defaults(f=cmd_virginize)
 x = sub.add_parser("dump"); x.add_argument("profile", choices=PROFILES); x.add_argument("--chip"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_dump)
 x = sub.add_parser("diff"); x.add_argument("a"); x.add_argument("b"); x.set_defaults(f=cmd_diff)
+x = sub.add_parser("maps", help="list the Basic maps of an MS42 or MS43 file"); x.add_argument("file")
+x.add_argument("--compare", metavar="STOCK.bin"); x.set_defaults(f=cmd_maps)
 x = sub.add_parser("ident"); x.add_argument("--port", required=True); x.set_defaults(f=cmd_ident)
 x = sub.add_parser("live"); x.add_argument("--port", required=True); x.add_argument("--all", action="store_true"); x.set_defaults(f=cmd_live)
 x = sub.add_parser("faults"); x.add_argument("--port", required=True); x.add_argument("--prg"); x.add_argument("--english", action="store_true"); x.set_defaults(f=cmd_faults)
