@@ -1491,7 +1491,7 @@ LIVE_BAT_OFFSET = {"1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20,
                    "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22}
 BAT_MUL = 0.1015625   # ms4x.net Logger.S; the Arduino DS2 library uses 0.1
 # [name, payload byte, bytes (2 = big-endian 16-bit), factor, offset, unit]
-# from the MS420DS0 diagnostic job layout; valid only where the battery byte is at position 20.
+# from the MS420DS0 diagnostic job layout (MS42: 34 data bytes, battery at 20).
 LIVE_MS42 = [
     ('MOTORDREHZAHL', 0, 2, 1.0, 0.0, '1/min'),
     ('MOTORTEMPERATUR_MWB', 8, 1, 0.75, -48.0, '°C'),
@@ -1523,6 +1523,64 @@ LIVE_MS42 = [
     ('LMM', 5, 2, 0.25, 0.0, ''),
     ('LL_LUFTBEDARF', 5, 2, 0.25, 0.0, ''),
 ]
+# The MS43 reply is laid out differently and carries other values. Order and RAM sources are read from the
+# DME's own reply builder (program 430056 = 7519308, identical in 430069 = 7551615); value names are the
+# ms430ds0 results. A byte count of -2 is a signed 16-bit value. See findings/23.
+LIVE_MS43 = [
+    ('MOTORDREHZAHL', 0, 2, 1.0, 0.0, '1/min'),
+    ('GESCHWINDIGKEIT', 2, 1, 1.0, 0.0, 'km/h'),
+    ('PWG_WINKEL', 3, 2, 0.00183105, 0.0, '°'),
+    ('DKP_WINKEL', 5, 2, 0.00183105, 0.0, '°'),
+    ('LMM_MASSE', 7, 2, 0.25, 0.0, 'kg/h'),
+    ('AN_LUFTTEMPERATUR', 9, 1, 0.75, -48.0, '°C'),
+    ('MOTORTEMPERATUR', 10, 1, 0.75, -48.0, '°C'),
+    ('OEL_TEMPERATUR', 11, 1, 0.79607843, -48.0, '°C'),
+    ('KUEHLW_AUSL_TEMPERATUR', 12, 1, 0.75, -48.0, '°C'),
+    ('ZUENDWINKEL', 13, 1, -0.375, 72.0, '°'),
+    ('EINSPRITZZEIT', 14, 2, 0.00533333, 0.0, 'ms'),
+    ('LL_INTEGRATOR', 16, -2, 0.00152588, 0.0, '%'),
+    ('LL_STELLER_TV', 18, 2, 0.00152588, 0.0, '%'),
+    ('VANOS_NW_LAGE_EINLASS', 20, 1, 0.375, 60.0, '°CRK'),
+    ('VANOS_NW_LAGE_AUSLASS', 21, 1, -0.375, -60.0, '°CRK'),
+    ('UBATT', 22, 1, 0.10196078, 0.0, 'V'),
+    ('LAMBDA_INTEGRATOR_1', 23, 2, 1.52588e-05, 0.5, ''),
+    ('LAMBDA_INTEGRATOR_2', 25, 2, 1.52588e-05, 0.5, ''),
+    ('LS_VKAT_HEIZUNG_TV_1', 27, 1, 0.390625, 0.0, '%'),
+    ('LS_VKAT_HEIZUNG_TV_2', 28, 1, 0.390625, 0.0, '%'),
+    ('LS_NKAT_HEIZUNG_TV_1', 29, 1, 0.390625, 0.0, '%'),
+    ('LS_NKAT_HEIZUNG_TV_2', 30, 1, 0.390625, 0.0, '%'),
+    ('LAST', 31, 2, 0.02119478, 0.0, 'mg/stroke'),
+    ('K_MW_2', 33, 2, 7.7821e-05, 0.0, 'V'),
+    ('K_MW_5', 35, 2, 7.7821e-05, 0.0, 'V'),
+    ('DREHZAHL_E_LUEFTER_VON_AC', 37, 1, 0.390625, 0.0, '%'),
+    ('LUFTDRUCK', 38, 2, 0.08292149, 0.0, 'hPa'),
+    ('KL15', 40, 1, 0.10196078, 0.0, 'V'),
+]
+# Each family's 12 0B 03 reply has a fixed payload length, set by its firmware, so the reply itself says
+# which layout it uses.
+LIVE_LAYOUTS = [{"name": "MS42", "len": 34, "bat": 20, "values": LIVE_MS42},
+                {"name": "MS43", "len": 41, "bat": 22, "values": LIVE_MS43}]
+
+
+def live_layout_for(ecu, length):
+    """(layout, "") for this reply, or (None, reason) when it can't be placed without guessing."""
+    lay = next((x for x in LIVE_LAYOUTS if x["len"] == length), None)
+    if lay is None:
+        known = " or ".join(f"{x['len']} ({x['name']})" for x in LIVE_LAYOUTS)
+        return None, f"the reply holds {length} data bytes; the known layouts have {known}"
+    if LIVE_BAT_OFFSET.get(ecu, lay["bat"]) != lay["bat"]:
+        return None, (f"the reply length says {lay['name']}, but ECU {ecu} is documented with its battery byte "
+                      f"at position {LIVE_BAT_OFFSET[ecu]}, not {lay['bat']}")
+    return lay, ""
+
+
+def live_decode(lay, pl):
+    """[(name, payload byte, raw, value, unit)] for a reply payload."""
+    out = []
+    for name, o, n, f, ofs, unit in lay["values"]:
+        raw = int.from_bytes(pl[o:o + abs(n)], "big", signed=n < 0)
+        out.append((name, o, raw, raw * f + ofs, unit))
+    return out
 
 
 def need_ds2(a):
@@ -1553,22 +1611,22 @@ def cmd_live(a):
     if not ok:
         sys.exit(f"General values: no valid positive reply ({why}).")
     known = ecu in LIVE_BAT_OFFSET
-    off = LIVE_BAT_OFFSET.get(ecu, 16)
+    by_len = next((x["bat"] for x in LIVE_LAYOUTS if x["len"] == len(pl)), 16)
+    off = LIVE_BAT_OFFSET.get(ecu, by_len)
     if off < len(pl):
         print(f"Battery voltage: {pl[off] * BAT_MUL:.2f} V (payload byte {off}"
               f"{'' if known else ', a default position that is not confirmed for this ECU'})")
     if not a.all:
         return
-    if LIVE_BAT_OFFSET.get(ecu) != 20:
-        print("This ECU's reply layout differs from (or could not be matched to) the one in the MS420DS0 file; "
-              "raw payload shown, nothing guessed:", pl.hex(" "))
+    lay, why = live_layout_for(ecu, len(pl))
+    if lay is None:
+        print(f"Can't place the values for this ECU ({ecu}): {why}. Raw payload, nothing guessed:", pl.hex(" "))
         return
-    print("Values per the MS420DS0 job layout (EXPERIMENTAL; confirm with a value you know, e.g. cold coolant):")
-    for name, o, n, f, ofs, unit in LIVE_MS42:
-        if o + n > len(pl):
-            continue
-        raw = pl[o] * 256 + pl[o + 1] if n == 2 else pl[o]
-        print(f"  {name:34} {raw * f + ofs:10.2f} {unit}   (raw {raw}, byte {o})")
+    how = f"as documented for {ecu}" if known else f"matched by reply length only, {ecu} is not a known part number"
+    print(f"Values per the {lay['name']} layout ({lay['len']} data bytes, battery at byte {lay['bat']}, {how}) "
+          "(EXPERIMENTAL; confirm with a value you know, e.g. cold coolant):")
+    for name, o, raw, value, unit in live_decode(lay, pl):
+        print(f"  {name:34} {value:10.2f} {unit}   (raw {raw}, byte {o})")
 
 
 def load_fault_texts(prg):
