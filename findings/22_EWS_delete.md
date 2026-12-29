@@ -20,6 +20,18 @@ not be confused:
    region**, the one-time-programmable area the toolbox never writes over OBD.
    Changing it is "virginising", a boot-mode job this toolbox does not do. An EWS
    *delete* does **not** touch this area.
+
+   On the MS43 this secret sits at file **`0x3ED4–0x3ED9`** (inside the boot
+   region, below the `0x4000–0x7FFF` adaptation block). A **full OBD read does
+   capture it** — it is readable flash, not behind the live-memory window — so
+   you can check pairing read-only without boot mode: a **paired** DME shows
+   real, non-`FF` bytes there; a **virginised** one (or a stripped library-grade
+   dump) reads `0xFF`. The `0x4000–0x7FFF` adaptation block reads `0xFF` on every
+   stock library read we hold, so `FF` there is normal, **not** a missed read —
+   the ISN is not stored in that block. Rewriting `0x3ED4–0x3ED9` still needs
+   boot mode (RomRaider [t=14219](https://www.romraider.com/forum/viewtopic.php?t=14219),
+   [p=131569](https://mailserver.romraider.com/forum/viewtopic.php?p=131569));
+   the toolbox never writes it.
 2. **The program-side check.** Code in the DME **program** region reads the EWS
    result and branches: paired → run, not paired → block. An EWS *delete* is a
    small edit to **this code** so it always takes the "run" branch. On the MS42
