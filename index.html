@@ -3218,10 +3218,13 @@ const FLASH_DRIVERS = {
     // file offset -> ECU flash address (findings/19, from the real MS4x Flasher
     // read/write map, cross-checked with nfsx/ms42-wiki).
     flashMap: [
-      { file: [0x00000, 0x0FFFF], flash: 0x00000 },  // boot/EWS/low : 1:1, read-only
+      { file: [0x00000, 0x0DFFF], flash: 0x00000 },  // boot/EWS/low : 1:1, read-only
       { file: [0x10000, 0x6FFFF], flash: 0x90000 },  // program      : file +0x80000
       { file: [0x70000, 0x7FFFF], flash: 0x70000 }   // calibration  : 1:1
     ],
+    // Not flash over the cable: here the ECU answers with its live RAM and registers,
+    // which change between passes (findings/19). Never read; stays 0xFF as in stock files.
+    liveMemory: [0x0E000, 0x0FFFF],
     protect:    ["boot", "ews", "low"],              // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
     // Last file offset actually written in each region. The top 16 bytes of each
@@ -3718,6 +3721,18 @@ async function obdReadImage(drv, scope) {
     say(`  reading file ${hx(f0)}-${hx(f1)} from flash ${hx(seg.flash)}...`);
     out.set(await obdReadRange(drv, seg.flash, len), f0);
   }
+  if (drv.liveMemory) say(`  file ${hx(drv.liveMemory[0])}-${hx(drv.liveMemory[1])} not read: the ECU shows its live memory there, not flash. Left as FF, as in a stock file.`);
+  return out;
+}
+// Where two equally long reads differ: [first, last, differing bytes], merging
+// differences less than 16 bytes apart so one bad stretch is one line.
+function readDiffRanges(a, b) {
+  const out = [];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    const last = out[out.length - 1];
+    if (last && i - last[1] < 16) { last[1] = i; last[2]++; } else out.push([i, i, 1]);
+  }
   return out;
 }
 async function flReadBackup() {
@@ -3747,6 +3762,10 @@ async function flReadBackup() {
       status("Read OK");
     } else {
       say("WARNING: the two passes DIFFER — this dump is NOT reliable (link noise, an unsupported read job, or a paged region). It is not marked good.");
+      const base = scope === "cal" ? (drv.calReadAddr || drv.regions.cal)[0] : 0, diffs = readDiffRanges(r1, r2);
+      say(`${diffs.reduce((n, d) => n + d[2], 0)} bytes differ, in ${diffs.length} place(s) (${scope === "cal" ? "ECU addresses" : "file offsets"}):`);
+      for (const [a, b, n] of diffs.slice(0, 40)) say(`  ${hx(base + a)}-${hx(base + b)} (${n} bytes)`);
+      if (diffs.length > 40) say(`  ...and ${diffs.length - 40} more`);
       if (ask("Download the first (UNVERIFIED) read anyway, for inspection only?")) dl(`${$("flEcu").value}_read_UNVERIFIED_${Date.now()}.bin`, r1);
       status("Read unverified");
     }

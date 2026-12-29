@@ -291,9 +291,11 @@ The [bench test](BENCH_TEST_MS43.md) goes in steps: ident, a verified full backu
 
 ### Reading a backup
 
-"Read ECU → backup" reads the full image or the calibration for MS41, MS42, MS43 and MS45. Connect the cable in the K-line tab first. Reading doesn't change the ECU. The page reads twice and offers the file as good only if both passes match.
+"Read ECU → backup" reads the full image or the calibration for MS41, MS42, MS43 and MS45. Connect the cable in the K-line tab first. Reading doesn't change the ECU. The page reads twice and offers the file as good only if both passes match. If they differ, the log lists where.
 
-This works against a simulated MS43 but has not been proven on a real ECU:
+On the MS43, file `0xE000-0xFFFF` is not read and stays `FF`, as in a stock file. The ECU shows its live memory there, so two passes would not match ([findings/19](findings/19_MS43_flash_fieldencoding.md)).
+
+This works against a simulated MS43. One full read of a real MS43 came back with all three checksums correct, but a matching pair of passes is still to come:
 - **Time:** a full MS43 read should take about half an hour per pass, so an hour in all. The calibration alone takes about four minutes per pass. These are estimates.
 - **MS45:** the K-line tab is hidden for it, and the cable opens with the DS2 settings of the older ECUs. That this works for an MS45 is unconfirmed.
 
