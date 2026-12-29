@@ -3750,11 +3750,17 @@ async function ds2Unlock(drv) {
 }
 async function ds2Erase(drv, flashAddr) {
   const addr = drv.ds2Flash.addr;
+  let reUnlocked = false;
   for (let poll = 0; poll < 600; poll++) {
     const r = await ds2Transact(ds2Frame(addr, [...drv.ds2Flash.erase, (flashAddr >> 16) & 0xFF, (flashAddr >> 8) & 0xFF, flashAddr & 0xFF, 0x00]));
     if (!r.length) throw new Error("no erase reply at " + hx(flashAddr));
     if (r[2] === 0xA1) { await sleep(300); continue; }         // busy, poll
-    if (r[2] === 0xA2) throw new Error("erase refused: security access required (0xA2)");
+    if (r[2] === 0xA2) {                                       // security dropped — re-assert once
+      if (reUnlocked) throw new Error("erase refused: security access required (re-unlock did not hold) at " + hx(flashAddr));
+      reUnlocked = true;
+      if (drv.security) { say("Re-asserting security access before erase..."); await ds2Unlock(drv); }
+      continue;
+    }
     if (r[2] === 0xA0) break;                                  // accepted — but confirm it finished below
     throw new Error("erase status " + h16(r[2]) + " at " + hx(flashAddr));
   }
@@ -3778,11 +3784,21 @@ async function ds2Routine(drv, bytes, what, flashAddr) {   // prepare/write: req
   // Tolerate a transient "busy / not ready" negative (0xA1, or 0xB8 as seen on a
   // real MS43 cal prepare): the ECU is still settling from the erase. Retry a few
   // times before giving up, instead of aborting the whole flash on one busy reply.
-  let r;
+  // Security access can drop between steps (the erase + blank-confirm reads can
+  // outlast the DS2 auth window, and a memory read can reset the session), so a
+  // prepare/write that follows comes back 0xA2. Re-assert security once and retry
+  // rather than aborting the flash — this keeps the session alive across erase,
+  // prepare and every write chunk. (Real MS43, 2026-12: cal prepare got 0xA2.)
+  let r, reUnlocked = false;
   for (let attempt = 0; attempt < 12; attempt++) {
     r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes));
     if (!r.length) throw new Error("no " + what + " reply at " + hx(flashAddr));
-    if (r[2] === 0xA2) throw new Error(what + " refused: security access required");
+    if (r[2] === 0xA2) {                                                  // security dropped — re-assert once
+      if (reUnlocked) throw new Error(what + " refused: security access required (re-unlock did not hold) at " + hx(flashAddr));
+      reUnlocked = true;
+      if (drv.security) { say("Re-asserting security access before " + what + "..."); await ds2Unlock(drv); }
+      continue;
+    }
     if (r[2] === 0xA1 || r[2] === 0xB8) { await sleep(300); continue; }   // busy/not ready, retry
     break;
   }
