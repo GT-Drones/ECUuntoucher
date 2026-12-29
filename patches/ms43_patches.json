@@ -15,7 +15,15 @@
     "EWS delete is for an engine swap or track car you own. It is also how a stolen",
     "DME is made to run - see DISCLAIMER.md.",
     "Offsets are file offsets into the 512 KB (0x80000) image. Bytes are hex.",
-    "The 'cs_bypass' calibration-checksum patch at the end is still a blank template."
+    "The 'cs_bypass' calibration-checksum patch at the end is still a blank template.",
+    "430056 now has TWO EWS-delete options, both confirmed against a genuine stock",
+    "430056 (5WK90015) reference read now held in this project (not the tuned file",
+    "the earlier note warned about): Method A (ews_bypass_430056) is the standard",
+    "public-patcher trampoline; Method B (ews_entry_patch_430056) writes the same",
+    "stub in place at the immobiliser routine entry. Both start values + originals",
+    "match the stock reference and both recompute to valid boot/program/cal CRC16.",
+    "Method B was additionally confirmed present, byte-for-byte, in a captured",
+    "running 430056 tune. They achieve the same result; use Method A by default."
   ],
   "patches": [
     {
@@ -65,15 +73,30 @@
     },
     {
       "id": "ews_bypass_430056",
-      "name": "Immobilizer (EWS) Bypass (430056)",
-      "description": "EWS delete for MS43 software 430056 (hardware 5WK90015 and 5WK90017; identical bytes). Program-side, same method as 430069. See findings/22_EWS_delete.md.",
+      "name": "Immobilizer (EWS) Bypass - Method A, standard public EWS delete (430056)",
+      "description": "EWS delete for MS43 software 430056 (hardware 5WK90015 and 5WK90017; identical bytes). Method A: the standard public-patcher trampoline - redirect the EWS-check call to a stub written in free space. Recommended. Program-side, same method as 430069. Recomputes boot/program/cal CRC16. See findings/22_EWS_delete.md.",
       "applies_to": { "family": "MS43", "cal_ver": "430056" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS43EWSPATCHER. The Jump/Code/DTC offsets hold their stock original bytes in the 430056 read checked (ews_region_diff.py --verify), all three CRC16 OK. NOTE: that read is a TUNED 5WK90015 file (altered calibration maps and a ROM-checksum defeat), NOT a stock 430056 reference; the project holds no stock 430056 read. The delete offsets themselves are unpatched in it, so the original-byte check holds, but do not treat this file as stock. Still NOT bench-tested on a DME, so verified stays false.",
+      "comment_status": "From ayyo42069/MS43EWSPATCHER. Both offsets hold their stock original bytes in the genuine stock 430056 (5WK90015) reference read now held in the project (ews_region_diff.py --verify), and applying it recomputes to valid boot/program/cal CRC16. Earlier only a TUNED 5WK90015 read was available; a true stock reference now confirms these originals. Still NOT bench-tested on a running DME here, so verified stays false - apply with --force-unverified and test on your own car.",
       "edits": [
-        { "section": "program", "offset": "0x57D76", "original": "DA 0B 40 20", "patched": "DA 0D B2 3B", "note": "Jump" },
-        { "section": "program", "offset": "0x53BB2", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B B8 3F 9E 19 DB 00", "note": "Code stub" }
+        { "section": "program", "offset": "0x57D76", "original": "DA 0B 40 20", "patched": "DA 0D B2 3B", "note": "Jump: redirect the EWS-check call to the stub below" },
+        { "section": "program", "offset": "0x53BB2", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B B8 3F 9E 19 DB 00", "note": "Code stub in free space: calls past the immobiliser gate and returns authorised" }
+      ],
+      "fix_checksums": ["boot", "program"],
+      "bypass_checksums": []
+    },
+    {
+      "id": "ews_entry_patch_430056",
+      "name": "Immobilizer (EWS) Bypass - Method B, entry patch (430056)",
+      "description": "EWS delete for MS43 software 430056, done in place. Method B: overwrite the immobiliser routine's 8-byte entry (file 0x32040) with the same authorise-and-return stub Method A writes to free space, so the routine calls its helper (file 0x33FB8, left stock) and returns authorised. No trampoline, no free-space write. Same result as Method A; both recompute checksums. This is the variant found in a captured running 430056 tune. See findings/22_EWS_delete.md.",
+      "applies_to": { "family": "MS43", "cal_ver": "430056" },
+      "verified": false,
+      "touches_mon": false,
+      "comment_touches_mon": "The 8 bytes are in the program CODE, not in the pointer-referenced _mon parameter set (findings/10); the program CRC16 covers them and is recomputed.",
+      "comment_status": "Only the 8 bytes at 0x32040-0x32047 change; the routine body from 0x32048 on and the helper it calls at 0x33FB8 stay stock (verified unchanged). Expected-original 88 70 88 60 8A 19 02 90 is the genuine stock 430056 entry (confirmed against the stock reference read), so the guard rejects a wrong version or an already-patched file. Applying it to the stock reference reproduces, byte for byte, the entry seen in a captured running 430056 tune, and recomputes to valid boot/program/cal CRC16. NOT independently bench-tested by this project (no car started on our own application of it), so verified stays false - apply with --force-unverified.",
+      "edits": [
+        { "section": "program", "offset": "0x32040", "original": "88 70 88 60 8A 19 02 90", "patched": "DA 0B B8 3F 9E 19 DB 00", "note": "Immobiliser routine entry patched in place: CALLS the helper at 0x33FB8, then RETS authorised. Only these 8 bytes change; 0x32048 onward and the 0x33FB8 helper stay stock." }
       ],
       "fix_checksums": ["boot", "program"],
       "bypass_checksums": []

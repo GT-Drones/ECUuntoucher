@@ -56,21 +56,24 @@ every one of our reference reads (`scripts/ews_region_diff.py --verify`):
 | ECU / software | Offset(s) | `original` matches our reads? |
 |---|---|---|
 | **MS43 430069** | `0x600D8` (Jump), `0x53BF8` (Code), `0x70A6E` (DTC) | **yes — all 13 stock `430069` reads** |
-| **MS43 430056** | `0x57D76` (Jump), `0x53BB2` (Code), `0x70A14` (DTC) | **yes — the three delete offsets hold their stock `original` bytes.** But see the note below: the only `430056` read checked is a **tuned** `5WK90015` file, not a stock reference |
+| **MS43 430056** | Method A `0x57D76` (Jump), `0x53BB2` (Code); Method B `0x32040` (entry); `0x70A14` (DTC) | **yes — confirmed against a genuine stock `430056` (`5WK90015`) reference read now held in the project.** Both methods' `original` bytes match the stock reference and both recompute to valid boot/program/cal CRC16 |
 | **MS42 0110C6** | `0x283BA` (EWS) | **yes — all 16 stock `0110C6` reads** |
 | MS43 430037 / 430066 | see patchset | no stock read here — unconfirmed by us |
 | MS42 0110AD / 0110C7 / 0110CA | `0x26A0C` / `0x283BA` | no stock read here — unconfirmed by us |
 
-> ⚠️ **The `430056` row's reference is not a stock dump.** The only `5WK90015`
-> read checked is a **tuned** file: it has altered calibration maps and a
-> ROM-checksum defeat in the program (the conditional branch that reacts to a
-> checksum mismatch is NOP'd in both the boot and program CRC routines). Its
-> EWS-delete offsets happen to sit at their stock `original` bytes, so the
-> offset check is valid; but this file **must not be treated as a stock
-> `430056` reference**. The project holds **no** stock `430056` read. (Its
-> immobiliser routine also has an edited entry whose effect is unresolved — it
-> may be part of the checksum defeat or a pairing bypass; EWS status there is
-> **unsettled**, not confirmed deleted.)
+> ✅ **The `430056` offsets are now confirmed against a genuine stock read.**
+> The project now holds a genuine **stock `430056` (`5WK90015`) reference** (all
+> three CRC16 valid, delete offsets unpatched). Both EWS-delete methods below
+> hold their stock `original` bytes at the stated offsets in it, and applying
+> either one to the stock reference recomputes to valid boot/program/cal CRC16.
+>
+> This also **resolves** the earlier open question. A **tuned** `5WK90015` read
+> we also hold had an edited immobiliser-routine **entry** at `0x32040` whose
+> effect was unsettled. Diffing that read against the stock reference now shows
+> the entry's stock bytes `88 70 88 60 8A 19 02 90` overwritten with
+> `DA 0B B8 3F 9E 19 DB 00` — i.e. the same authorise-and-return stub Method A
+> writes to free space, but written **in place** at the routine entry. It is an
+> **entry-patch EWS delete** (**Method B** below), not a checksum artefact.
 
 The expected-original guard means an unconfirmed entry is still **safe**: applied
 to the wrong file it is rejected, not written.
@@ -93,6 +96,32 @@ parameter set (findings/10), and the field patcher recomputes no `_mon` sum — 
 `touches_mon` is `false`. The MS42 edit is the same idea done **in place** at
 `0x283BA`.
 
+### Two ways to do it on 430056: Method A (trampoline) and Method B (entry patch)
+
+For `430056` the toolbox offers **two** EWS-delete options. They land the DME in
+exactly the same "always authorised" state; they differ only in *where* the stub
+goes. Both recompute the boot/program/cal CRC16 — neither disables a checksum
+check — and both leave the ISN and bootloader untouched.
+
+- **Method A — standard public EWS delete (`ews_bypass_430056`, recommended).**
+  The trampoline above, adapted to `430056`: **Jump** at `0x57D76`
+  (`DA 0B 40 20` → `DA 0D B2 3B`) redirects the EWS-check call to a **stub written
+  in free space** at `0x53BB2` (`00 00 FF…` → `DA 0B B8 3F 9E 19 DB 00`). This is
+  the method from `ayyo42069/MS43EWSPATCHER`.
+- **Method B — entry-patch EWS delete (`ews_entry_patch_430056`).** Instead of a
+  trampoline, the **immobiliser routine's own 8-byte entry** at `0x32040` is
+  overwritten in place with the *same* stub bytes `DA 0B B8 3F 9E 19 DB 00`
+  (stock there is `88 70 88 60 8A 19 02 90`). `DA 0B B8 3F` = `CALLS 0x0B, 0x3FB8`
+  calls the helper at CPU `0xB3FB8` = file `0x33FB8` (left **stock**), and
+  `DB 00` = `RETS` returns authorised. **Only those 8 bytes change** — the routine
+  body from `0x32048` on, and the `0x33FB8` helper, stay stock. This is the exact
+  variant observed in a captured running `430056` tune (see the resolved note
+  above). It is the same idea as the MS42 in-place edit at `0x283BA`.
+
+Method B's `touches_mon` is `false` (the 8 bytes are program code, covered by the
+program CRC16). Use **Method A** by default; Method B exists to match the captured
+tune and for anyone who prefers an in-place edit with no free-space write.
+
 ### Verified end to end (in the tool, not on a car)
 
 Applying `ews_bypass` to a real `430069` read (`--force-unverified`) writes the 12
@@ -101,6 +130,17 @@ reports all three CRC16 OK on the result. The page's patch engine and `ecutool.p
 produce a **byte-identical** output. The MS42 `0110C6` path is the same (program
 CRC16 `0xF347 → 0x483E`, result valid). So the file the toolbox makes is
 well-formed and checksum-correct — what remains is a real start-and-run test.
+
+For `430056` both methods were checked against the genuine stock reference read.
+**Method A** (`ews_bypass_430056`) writes its 12 bytes and recomputes the program
+CRC16 `0x2165 → 0x4C17`, all three CRC16 OK. **Method B** (`ews_entry_patch_430056`)
+writes its 8 bytes at `0x32040` and recomputes the program CRC16 `0x2165 → 0x1F9D`,
+all three CRC16 OK; the only bytes that change are the 8 entry bytes plus the
+recomputed program CRC16 word (the `0x33FB8` helper is left untouched). Applying
+Method B to the stock reference reproduces, byte for byte, the `0x32040` entry seen
+in the captured running `430056` tune — strong field evidence that the method is
+real and works, though this project has still not itself started a car on its own
+application of it.
 
 ## Why these stay `verified: false`
 
@@ -115,7 +155,7 @@ patch to `verified: true` only after it starts and runs cleanly on **your** ECU.
 
 | ECU | Flash path here | EWS delete | What's left |
 |---|---|---|---|
-| **MS43** (M54) | **OBD** (program + cal) | **Filled.** `430069` offsets+originals confirmed on 13 stock reads; `430056` (`5WK90015`) offsets confirmed against a **tuned** `5WK90015` read (not a stock reference — see note above); `430037`/`430066` filled from source, unconfirmed here. | Bench/car test, then `verified: true`. |
+| **MS43** (M54) | **OBD** (program + cal) | **Filled.** `430069` offsets+originals confirmed on 13 stock reads; `430056` (`5WK90015`) confirmed against a **genuine stock `430056` reference** read, with **two** options — Method A (trampoline, recommended) and Method B (entry patch, as seen in a captured tune); `430037`/`430066` filled from source, unconfirmed here. | Bench/car test, then `verified: true`. |
 | **MS42** (M52TU) | bench now, OBD later | **Filled.** `0110C6` confirmed on 16 reads; `0110AD`/`0110C7`/`0110CA` filled from source, unconfirmed here. | Bench/car test; and the MS42 OBD write path. |
 | **MS41** (M52) | bench (boot mode) | **Method known, not shipped.** The community delete is a coding bit, not a code patch: set bit 7 (`+0x80`) of the EWS coding byte ("byte 8") — e.g. stock `0x07` → `0x87`, `0x14` → `0x94`. The byte's other bits are per-car (auto/manual, SAP, O2), so the stock value differs between ROMs; it is not a fixed original→patched patch. | A real MS41 read to pin the byte's file offset and confirm its stock value, then bench. |
 | **MS45** (N42/N46) | OBD **cal only** | **Not filled.** Paid services exist; no public offsets found. The delete sits in the PowerPC **program**, which this toolbox does **not** flash. | Program-side derivation **and** a bench/BDM flash path. |
