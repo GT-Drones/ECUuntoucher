@@ -502,6 +502,7 @@ To run the page on your own computer, serve the folder over HTTP, for example wi
 | [`15`](findings/15_BMS46.md), [`16`](findings/16_BMS43.md) | BMS46; BMS43 |
 | [`21`](findings/21_more_definitions.md) | MS42, MS43, MS45, MSS52 and further MS41 definitions |
 | [`22`](findings/22_EWS_delete.md) | EWS (immobiliser) delete: per-ECU status, evidence, what each still needs |
+| [`23`](findings/23_MS43_live_layout.md) | MS43 live-data reply (`12 0B 03`): which byte is which value, and how the layout is detected |
 
 ## Diagnostic trace attempt
 

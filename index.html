@@ -281,7 +281,7 @@
       <button id="lvCsv">Save CSV</button>
       <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory (experimental)</button>
         <button id="fsClear" disabled>Clear fault memory</button></div>
-      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" decodes the rest only on ECUs whose layout matches the MS420DS0 diagnostic file, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Writing to the ECU is on the Flash tab, enabled but untested on a real ECU.</p>
+      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" picks the MS42 or MS43 layout from the length of the reply and shows only the raw bytes if neither fits, and fault memory uses the requests from the MS42/MS43 diagnostic files. Both are experimental: they have not been tested on a car. Writing to the ECU is on the Flash tab, enabled but untested on a real ECU.</p>
     </fieldset>
       <fieldset>
       <legend>DS2 command sender</legend>
@@ -1731,7 +1731,8 @@ async function liveReadId() {
 }
 function batteryFrom(payload) {
   const known = Object.prototype.hasOwnProperty.call(LIVE_BAT_OFFSET, liveEcu);
-  const off = known ? LIVE_BAT_OFFSET[liveEcu] : 16;
+  const byLen = LIVE_LAYOUTS.find((l) => l.len === payload.length);
+  const off = known ? LIVE_BAT_OFFSET[liveEcu] : byLen ? byLen.bat : 16;
   if (off >= payload.length) return null;
   return { v: payload[off] * BAT_MUL, off, known };
 }
@@ -1743,21 +1744,36 @@ async function liveReadGeneral() {
 }
 $("lvId").onclick = async () => { try { await liveReadId(); } catch (e) { say("ERROR: " + e.message); } };
 const LIVE_MS42 = [["MOTORDREHZAHL", 0, 2, 1.0, 0.0, "1/min"], ["MOTORTEMPERATUR_MWB", 8, 1, 0.75, -48.0, "°C"], ["OEL_TEMPERATUR_MWB", 9, 1, 0.7961, -48.0, "°C"], ["AN_LUFTTEMPERATUR_MWB", 7, 1, 0.75, -48.0, "°C"], ["KUEHLW_AUSL_TEMPERATUR_MWB", 10, 1, 0.75, -48.0, "°C"], ["UBATT", 20, 1, 0.10196, 0.0, "V"], ["GESCHWINDIGKEIT", 2, 1, 1.0, 0.0, "km/h"], ["DKP_WINKEL", 4, 1, 0.46862, 0.0, ""], ["PWG_WINKEL_OLD", 3, 1, 0.46862, 0.0, ""], ["ZUENDWINKEL", 11, 1, -0.375, 72.0, "°"], ["LAMBDA_INTEGRATOR_1", 21, 2, 1.5259e-05, 0.5, ""], ["LAMBDA_INTEGRATOR_2", 23, 2, 1.5259e-05, 0.5, ""], ["DREHZAHL_E_LUEFTER_VON_AC", 33, 1, 1.0, 0.0, ""], ["EINSPRITZZEIT", 12, 2, 0.004, 0.0, ""], ["LMM_MASSE", 5, 2, 0.25, 0.0, ""], ["LL_INTEGRATOR", 14, 2, 0.001526, 0.0, ""], ["LL_STELLER_TV", 16, 2, 0.001526, 0.0, ""], ["DK_ADAPTION", 32, 1, 0.3922, 0.0, ""], ["LS_VKAT_HEIZUNG_TV_1", 25, 1, 0.3906, 0.0, ""], ["LS_VKAT_HEIZUNG_TV_2", 26, 1, 0.3906, 0.0, ""], ["LS_NKAT_HEIZUNG_TV_1", 27, 1, 0.3906, 0.0, ""], ["LS_NKAT_HEIZUNG_TV_2", 28, 1, 0.3906, 0.0, ""], ["LAST", 29, 2, 0.02119, 0.0, ""], ["K_MW_1", 31, 1, 0.02, 0.0, ""], ["K_MW_4", 32, 1, 0.02, 0.0, ""], ["INT", 21, 2, 0.0015259, -50.0, ""], ["INT_2", 23, 2, 0.0015259, -50.0, ""], ["LMM", 5, 2, 0.25, 0.0, ""], ["LL_LUFTBEDARF", 5, 2, 0.25, 0.0, ""]];   // [name, payload byte, bytes (2 = big-endian 16-bit), factor, offset, unit]; from the MS420DS0 diagnostic job layout
+// The MS43 reply is laid out differently and carries other values. Order and RAM sources are read from the DME's own
+// reply builder (program 430056 = 7519308, identical in 430069 = 7551615); value names are the ms430ds0 results. findings/23.
+const LIVE_MS43 = [["MOTORDREHZAHL", 0, 2, 1.0, 0.0, "1/min"], ["GESCHWINDIGKEIT", 2, 1, 1.0, 0.0, "km/h"], ["PWG_WINKEL", 3, 2, 0.00183105, 0.0, "°"], ["DKP_WINKEL", 5, 2, 0.00183105, 0.0, "°"], ["LMM_MASSE", 7, 2, 0.25, 0.0, "kg/h"], ["AN_LUFTTEMPERATUR", 9, 1, 0.75, -48.0, "°C"], ["MOTORTEMPERATUR", 10, 1, 0.75, -48.0, "°C"], ["OEL_TEMPERATUR", 11, 1, 0.79607843, -48.0, "°C"], ["KUEHLW_AUSL_TEMPERATUR", 12, 1, 0.75, -48.0, "°C"], ["ZUENDWINKEL", 13, 1, -0.375, 72.0, "°"], ["EINSPRITZZEIT", 14, 2, 0.00533333, 0.0, "ms"], ["LL_INTEGRATOR", 16, -2, 0.00152588, 0.0, "%"], ["LL_STELLER_TV", 18, 2, 0.00152588, 0.0, "%"], ["VANOS_NW_LAGE_EINLASS", 20, 1, 0.375, 60.0, "°CRK"], ["VANOS_NW_LAGE_AUSLASS", 21, 1, -0.375, -60.0, "°CRK"], ["KL15", 22, 1, 0.10196078, 0.0, "V"], ["LAMBDA_INTEGRATOR_1", 23, 2, 1.52588e-05, 0.5, ""], ["LAMBDA_INTEGRATOR_2", 25, 2, 1.52588e-05, 0.5, ""], ["LS_VKAT_HEIZUNG_TV_1", 27, 1, 0.390625, 0.0, "%"], ["LS_VKAT_HEIZUNG_TV_2", 28, 1, 0.390625, 0.0, "%"], ["LS_NKAT_HEIZUNG_TV_1", 29, 1, 0.390625, 0.0, "%"], ["LS_NKAT_HEIZUNG_TV_2", 30, 1, 0.390625, 0.0, "%"], ["LAST", 31, 2, 0.02119478, 0.0, "mg/stroke"], ["K_MW_2", 33, 2, 7.7821e-05, 0.0, "V"], ["K_MW_5", 35, 2, 7.7821e-05, 0.0, "V"], ["DREHZAHL_E_LUEFTER_VON_AC", 37, 1, 0.390625, 0.0, "%"], ["LUFTDRUCK", 38, 2, 0.08292149, 0.0, "hPa"], ["UBATT", 40, 1, 0.10196078, 0.0, "V"]];   // a byte count of -2 is a signed 16-bit value
+// Each family's 12 0B 03 reply has a fixed payload length, set by its firmware, so the reply itself says which layout it uses.
+// bat is the byte ms4x.net documents as battery voltage. On the MS43 that is the ignition-switched supply (KL15); the battery
+// voltage behind the main relay (UBATT) is byte 40. The two agree closely with the ignition on.
+const LIVE_LAYOUTS = [{ name: "MS42", len: 34, bat: 20, values: LIVE_MS42 }, { name: "MS43", len: 41, bat: 22, values: LIVE_MS43 }];
+function liveLayoutFor(ecu, len) {
+  const lay = LIVE_LAYOUTS.find((l) => l.len === len);
+  if (!lay) return { why: `the reply holds ${len} data bytes; the known layouts have ${LIVE_LAYOUTS.map((l) => l.len + " (" + l.name + ")").join(" or ")}` };
+  const known = Object.prototype.hasOwnProperty.call(LIVE_BAT_OFFSET, ecu);
+  if (known && LIVE_BAT_OFFSET[ecu] !== lay.bat) return { why: `the reply length says ${lay.name}, but ECU ${ecu} is documented with its battery byte at position ${LIVE_BAT_OFFSET[ecu]}, not ${lay.bat}` };
+  return { lay, known };
+}
+function liveDecode(lay, payload) {
+  return lay.values.map(([name, off, n, f, o, unit]) => {
+    let raw = n === 1 ? payload[off] : payload[off] * 256 + payload[off + 1];
+    if (n === -2 && raw > 32767) raw -= 65536;
+    return { name, off, raw, value: raw * f + o, unit };
+  });
+}
 $("lvAll").onclick = async () => {
   try {
     if (liveEcu === null && !(await liveReadId())) return;
     const p = await liveReadGeneral(); if (!p) return;
     say("General values payload: " + hex(p.payload));
-    if (LIVE_BAT_OFFSET[liveEcu] !== 20) {
-      say(`This ECU (${liveEcu}) ${Object.prototype.hasOwnProperty.call(LIVE_BAT_OFFSET, liveEcu) ? "has its battery byte at position " + LIVE_BAT_OFFSET[liveEcu] + ", not 20, so its reply layout differs from the one in the MS420DS0 diagnostic file" : "is not one whose reply layout I could confirm"}. The raw payload is shown above; I won't guess where each value sits.`);
-      return;
-    }
-    say("Values, using the MS420DS0 diagnostic job layout (confirmed only by the battery byte matching its documented position; check one value you know, such as coolant temperature on a cold engine):");
-    for (const [name, off, n, f, o, u] of LIVE_MS42) {
-      if (off + n > p.payload.length) continue;
-      const raw = n === 2 ? p.payload[off] * 256 + p.payload[off + 1] : p.payload[off];
-      say(`  ${name.padEnd(34)} ${(raw * f + o).toFixed(2).padStart(10)} ${u}   (raw ${raw}, byte ${off})`);
-    }
+    const { lay, known, why } = liveLayoutFor(liveEcu, p.payload.length);
+    if (!lay) { say(`I can't place the values for this ECU (${liveEcu}): ${why}. The raw payload is shown above; nothing was guessed.`); return; }
+    say(`Values, using the ${lay.name} layout (${lay.len} data bytes${known ? ", which fits " + liveEcu : "; matched by reply length only, " + liveEcu + " is not a part number I know"}). Experimental: check one value you know, such as coolant temperature on a cold engine:`);
+    for (const v of liveDecode(lay, p.payload)) say(`  ${v.name.padEnd(34)} ${v.value.toFixed(2).padStart(10)} ${v.unit}   (raw ${v.raw}, byte ${v.off})`);
   } catch (e) { say("ERROR: " + e.message); }
 };
 // Fault memory: requests as found in the MS420DS0/MS430DS0 diagnostic jobs (FS_LESEN 12 05 04 00 then 12 05 04 NN; FS_LOESCHEN 12 04 05).
