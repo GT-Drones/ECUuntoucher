@@ -3755,15 +3755,38 @@ async function ds2Erase(drv, flashAddr) {
     if (!r.length) throw new Error("no erase reply at " + hx(flashAddr));
     if (r[2] === 0xA1) { await sleep(300); continue; }         // busy, poll
     if (r[2] === 0xA2) throw new Error("erase refused: security access required (0xA2)");
-    if (r[2] === 0xA0) return;
+    if (r[2] === 0xA0) break;                                  // accepted — but confirm it finished below
     throw new Error("erase status " + h16(r[2]) + " at " + hx(flashAddr));
   }
-  throw new Error("erase did not finish at " + hx(flashAddr));
+  // The ECU ACKs the erase (0xA0) as soon as it accepts the command, which can be
+  // BEFORE the flash device has physically finished erasing the sector. A prepare
+  // sent in that window comes back negative (observed 0xB8 "not ready" on a real
+  // MS43, 2026-12). Confirm the sector actually reads back blank (all 0xFF) before
+  // returning, so the caller never prepares/writes into a still-erasing sector.
+  // The ECU may refuse reads while the device is busy — that just means keep waiting.
+  for (let poll = 0; poll < 60; poll++) {                      // up to ~30 s
+    await sleep(500);
+    if (flAbort) throw new Error("aborted");
+    try {
+      const probe = await ds2MemRead(addr, flashAddr, 16);
+      if (probe.every(v => v === 0xFF)) return;
+    } catch (e) { /* read refused mid-erase; keep waiting */ }
+  }
+  throw new Error("erase at " + hx(flashAddr) + " did not confirm blank — sector not erased, nothing written");
 }
 async function ds2Routine(drv, bytes, what, flashAddr) {   // prepare/write: require resp[8]==1
-  const r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes));
-  if (!r.length) throw new Error("no " + what + " reply at " + hx(flashAddr));
-  if (r[2] === 0xA2) throw new Error(what + " refused: security access required");
+  // Tolerate a transient "busy / not ready" negative (0xA1, or 0xB8 as seen on a
+  // real MS43 cal prepare): the ECU is still settling from the erase. Retry a few
+  // times before giving up, instead of aborting the whole flash on one busy reply.
+  let r;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes));
+    if (!r.length) throw new Error("no " + what + " reply at " + hx(flashAddr));
+    if (r[2] === 0xA2) throw new Error(what + " refused: security access required");
+    if (r[2] === 0xA1 || r[2] === 0xB8) { await sleep(300); continue; }   // busy/not ready, retry
+    break;
+  }
+  if (r[2] === 0xA1 || r[2] === 0xB8) throw new Error(what + " still busy (" + h16(r[2]) + ") after retries at " + hx(flashAddr));
   if (r[2] !== 0xA0) throw new Error(what + " status " + h16(r[2]) + " at " + hx(flashAddr));
   if (r[8] !== 1) throw new Error(what + " routine sub-status " + h16(r[8]) + " at " + hx(flashAddr));
 }
