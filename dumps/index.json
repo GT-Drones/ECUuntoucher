@@ -138,5 +138,12 @@
   "size": 524288,
   "ecu": "Siemens MS42 / 0110C6",
   "note": "stock factory full read"
+ },
+ {
+  "file": "Siemens_MS43_430056_stock.bin",
+  "name": "MS43 430056 \u2014 stock full read (ISN blanked)",
+  "size": 524288,
+  "ecu": "Siemens MS43 / 5WK90015",
+  "note": "stock factory full read; immobiliser ISN (0x3ED4-0x3ED9) blanked for publication, all three CRC16 valid"
  }
 ]

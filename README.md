@@ -475,7 +475,7 @@ This is a last resort for a DME that no longer answers on the K-line, not a norm
 |---|---|
 | `index.html` | the page |
 | `xdf/` | 151 map definitions and their `index.json`. Keep it beside `index.html` |
-| `dumps/` | sample reads for the Inspect tab: 16 stock MS42 `0110C6` files and four M5.2 reads. A fifth M5.2 file is corrupted, kept for reference and not listed in the page |
+| `dumps/` | sample reads for the Inspect tab: 16 stock MS42 `0110C6` files, one stock MS43 `430056` file (ISN blanked) and four M5.2 reads. A fifth M5.2 file is corrupted, kept for reference and not listed in the page |
 | `ecutool.py`, `ecutool_gui.py` | the Python tool |
 | `patches/ms43_patches.json`, `patches/ms42_patches.json` | EWS-bypass and checksum-bypass patch templates (blank, version-locked) |
 | [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) | the bench test to run on a spare before trusting cable writing (now unlocked but untested) |
