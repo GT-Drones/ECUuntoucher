@@ -410,7 +410,7 @@
         </ol>
 
         <h2>Basic tuning: the maps a tune usually changes</h2>
-        <p>Basic holds the maps that set air, fuel, spark or boost directly, for power or response. On the MS42 and MS43 it also holds the VANOS, coolant, idle, speed-limit and monitor settings that street tunes change. Your ECU may not have all of them.</p>
+        <p>Basic holds the maps that set air, fuel, spark or boost directly, for power or response. On the MS42 and MS43 it also holds the VANOS, coolant, idle, rev-limit, speed-limit and monitor settings that street tunes change. Your ECU may not have all of them.</p>
         <table>
           <tr><th>Folder</th><th>What is in it</th><th>What to watch</th></tr>
           <tr><td><b>Air and pedal</b></td><td>How far the throttle opens for each pedal position, the pedal position where full load starts (on the MS42 and MS43 also the versions for VANOS and DISA), and the load limit, where the ECU has them.</td><td>A steeper pedal map feels quicker but adds no power. Raise a load limit only if the engine really reaches it.</td></tr>
@@ -419,7 +419,7 @@
           <tr><td><b>Boost</b></td><td>Boost target and wastegate duty. Among the built-in definitions, only MS43X001 has these.</td><td>For turbo engines only. Set fuel and spark for the higher load first.</td></tr>
           <tr><td><b>VANOS</b></td><td>MS42 and MS43: the part-load targets for the intake and exhaust cams, with a cold and a warm engine.</td><td>Cam timing changes how much air the engine takes in, so check fuel and spark again afterwards. The full-load and idle targets are under Advanced.</td></tr>
           <tr><td><b>Cooling</b></td><td>MS42 and MS43: the coolant temperature the electric thermostat aims for, with air conditioning on and off, and the target until the oil is warm.</td><td>A little cooler gives more margin against knock. Too cool wears the engine and uses more fuel.</td></tr>
-          <tr><td><b>Idle and speed limits</b></td><td>MS41 to MS43, as far as the ECU has them: the normal idle speed, the top speed for manual and automatic, and the rev limit used when the speed signal fails.</td><td>A top speed above the tyres' rating is dangerous. The normal rev limiter is under Advanced, in Engine Speed.</td></tr>
+          <tr><td><b>Idle, rev and speed limits</b></td><td>MS41 to MS43, as far as the ECU has them: the normal idle speed, the soft and hard rev limits for each gear, the top speed for manual and automatic, and the rev limit used when the speed signal fails.</td><td>A higher rev limit is only as safe as the valve springs, rods and oil supply. Keep the hard limit above the soft one, and change the pair for your gearbox. A top speed above the tyres' rating is dangerous.</td></tr>
           <tr><td><b>Monitors and knock learning</b></td><td>MS42 and MS43, and only the anti-jerk one on the MS41: which O2 sensors are fitted, how many cylinders a misfire may shut off, the coolant temperature where anti-jerk starts, and how the ECU learns the fuel's octane.</td><td>These add no power, and most of them protect something. Without the misfire cut, unburnt fuel can melt the catalyst. Turning off the rear O2 sensors ends the catalyst check and is not legal on the road in many places. Don't slow the octane learning to hide knock.</td></tr>
         </table>
         <p>A good order is: correct the injector values if you changed the injectors, then the fuel, then the spark, and the pedal map last. Many ECUs hold several copies or sets of a map, for example for cold and warm engine, for 91 and 98 RON fuel, or for VANOS on and off. Read the descriptions, and change every set your engine uses.</p>
@@ -2777,7 +2777,7 @@ function mapSelect(i) {
   cur = m; curIdx = i; sel = { r: 0, c: 0, r2: 0, c2: 0 }; renderMap();
   $("tuneTree").querySelectorAll("button[data-item]").forEach(b => b.classList.toggle("on", +b.dataset.item === i));
 }
-// Basic is what sets air, fuel, spark or boost directly, for power or response, plus the part-load VANOS, coolant, idle, speed-limit and monitor settings that tunes change.
+// Basic is what sets air, fuel, spark or boost directly, for power or response, plus the part-load VANOS, coolant, idle, rev-limit, speed-limit and monitor settings that tunes change.
 // Only maps named here count as Basic. ecutool.py has the MS42 and MS43 names too (BASIC_MS4X); tools/check_basic_maps.js compares the two.
 // Everything else is Advanced: limits, corrections, idle, start, protection, models of the engine, sensor curves, and any map whose role is unclear.
 // "label" is matched against the ECU maker's own name (ip_..., KF_...), "title" against the plain English names.
@@ -2794,7 +2794,7 @@ const BASIC = [
   { name: "VANOS", label: [/^ip_cam_sp_tco_[12]_(in|ex)_pl__n__maf_iv(vt)?$/], title: [] },
   // The last three don't make power. They are here because street tunes for the MS42 and MS43 change them (checked on a tuned 430056 against a stock one).
   { name: "Cooling", label: [/^(id_tco_sp_ect(_acin)?__n__maf_sub|c_tco_sp_toil_min)$/], title: [] },
-  { name: "Idle and speed limits", label: [/^(ip_n_sp_is__tco|c_vs_max_[am]t_1|c_n_max_vs_diag)$/], title: [] },
+  { name: "Idle, rev and speed limits", label: [/^(ip_n_sp_is__tco|id_n_max(_max)?_[am]t__gear|c_vs_max_[am]t_1|c_n_max_vs_diag)$/], title: [] },
   { name: "Monitors and knock learning", label: [/^(c_conf_cat|c_mis_max_nr_off_iv|c_mis_nr_off_iv_igcfb|c_tco_min_aj|ip_fac_ron_(dec|inc)__n|c_fac_ron_ad_(cold|hot)|id_maf_min_knk_ad_2__n)$/], title: [] },
 ];
 // The MS41 has no complete maps for VANOS on: it adds a difference map to the base map, so there the base maps are the main ones. MS42 and MS43 use theirs only with a VANOS fault.

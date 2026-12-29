@@ -1353,7 +1353,7 @@ BASIC_MS4X = [
     ("Boost", r"ip_bc_(fixed_pwm__n|pwm_pilot__map_req__n|map_req_(ron98|e85)__gear__n|map_req_fac__pvs_av)"),
     ("VANOS", r"ip_cam_sp_tco_[12]_(in|ex)_pl__n__maf_iv(vt)?"),
     ("Cooling", r"id_tco_sp_ect(_acin)?__n__maf_sub|c_tco_sp_toil_min"),
-    ("Idle and speed limits", r"ip_n_sp_is__tco|c_vs_max_[am]t_1|c_n_max_vs_diag"),
+    ("Idle, rev and speed limits", r"ip_n_sp_is__tco|id_n_max(_max)?_[am]t__gear|c_vs_max_[am]t_1|c_n_max_vs_diag"),
     ("Monitors and knock learning", r"c_conf_cat|c_mis_max_nr_off_iv|c_mis_nr_off_iv_igcfb|c_tco_min_aj|ip_fac_ron_(dec|inc)__n"
                                     r"|c_fac_ron_ad_(cold|hot)|id_maf_min_knk_ad_2__n"),
 ]
