@@ -3797,6 +3797,25 @@ async function flRun() {
   const rtxt = ranges.map(([a, b]) => hx(a) + "-" + hx(b)).join(", ");
   say(`Write scope (file offsets): ${rtxt}. Protected regions (${drv.protect.join(", ")}) are never written.`);
 
+  // ---- ident + checksum gate (image side) --------------------------------
+  // The read-back verify only proves "flash == file"; it cannot catch a wrong
+  // file or a bad checksum. Writing a mismatched or bad-checksum image can brick
+  // the ECU, so check the image here and make the user explicitly override.
+  const imgV = detectVersion(flFw);
+  if (drv.identMustBe && imgV.family !== drv.identMustBe) {
+    if (!ask(`This image reads as ${imgV.family || "unknown"}, not ${drv.identMustBe}.\n\nThe ${drv.name} driver writes ${drv.identMustBe} flash addresses. Writing a mismatched image can permanently brick the ECU.\n\nOverride and continue anyway?`)) {
+      say(`Write cancelled: image is not a ${drv.identMustBe} image.`); return;
+    }
+    say(`WARNING: image ident mismatch (${imgV.family || "unknown"} vs ${drv.identMustBe}) overridden by the user.`);
+  }
+  const imgBadCs = csStatus(flFw).filter(x => x.blk && x.layoutOk && !x.ok).map(x => x.blk.name);
+  if (imgBadCs.length) {
+    if (!ask(`These checksums in the image are WRONG: ${imgBadCs.join(", ")}.\n\nThe ECU may reject or mis-run a bad-checksum image. Fix them in the Inspect tab first.\n\nOverride and write anyway?`)) {
+      say(`Write cancelled: image has bad checksums (${imgBadCs.join(", ")}). Fix them in the Inspect tab, then retry.`); return;
+    }
+    say(`WARNING: bad image checksums (${imgBadCs.join(", ")}) overridden by the user.`);
+  }
+
   say(WRITE_CHECKLIST);
   if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis is experimental and unproven on your hardware. Proceed?`)) { say("Cancelled."); return; }
 
@@ -3810,6 +3829,19 @@ async function flRun() {
     const an = document.createElement("a"); an.href = url; an.download = `${$("flEcu").value}_backup_${Date.now()}.bin`; an.click();
     URL.revokeObjectURL(url);
     say("Backup saved to downloads. SHA-256 " + bhash);
+
+    // ---- ident gate (connected ECU) --------------------------------------
+    // Confirm the ECU we just backed up really is the family this driver writes,
+    // so a wrong driver/ECU pairing can't erase the wrong flash. Uses the backup
+    // we already read; override is explicit.
+    const ecuV = detectVersion(backup);
+    if (drv.identMustBe && ecuV.family !== drv.identMustBe) {
+      if (!ask(`The connected ECU reads as ${ecuV.family || "unknown"}, not ${drv.identMustBe}.\n\nThe ${drv.name} driver erases and writes ${drv.identMustBe} flash addresses. Continuing could brick a different ECU.\n\nOverride and continue anyway?`)) {
+        say(`Stopped after backup: connected ECU is not a ${drv.identMustBe}. Nothing written.`); return;
+      }
+      say(`WARNING: connected-ECU ident mismatch (${ecuV.family || "unknown"} vs ${drv.identMustBe}) overridden by the user.`);
+    }
+
     if (!ask("A backup was just downloaded. Confirm it saved and keep it safe.\n\nContinue to erase and write?")) { say("Stopped after backup. Nothing written."); return; }
 
     // 2. unlock / programming session
