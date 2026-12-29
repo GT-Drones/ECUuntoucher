@@ -56,10 +56,21 @@ every one of our reference reads (`scripts/ews_region_diff.py --verify`):
 | ECU / software | Offset(s) | `original` matches our reads? |
 |---|---|---|
 | **MS43 430069** | `0x600D8` (Jump), `0x53BF8` (Code), `0x70A6E` (DTC) | **yes — all 13 stock `430069` reads** |
-| **MS43 430056** | `0x57D76` (Jump), `0x53BB2` (Code), `0x70A14` (DTC) | **yes — first stock `430056` (`5WK90015`) read, all three CRC16 OK** |
+| **MS43 430056** | `0x57D76` (Jump), `0x53BB2` (Code), `0x70A14` (DTC) | **yes — the three delete offsets hold their stock `original` bytes.** But see the note below: the only `430056` read checked is a **tuned** `5WK90015` file, not a stock reference |
 | **MS42 0110C6** | `0x283BA` (EWS) | **yes — all 16 stock `0110C6` reads** |
 | MS43 430037 / 430066 | see patchset | no stock read here — unconfirmed by us |
 | MS42 0110AD / 0110C7 / 0110CA | `0x26A0C` / `0x283BA` | no stock read here — unconfirmed by us |
+
+> ⚠️ **The `430056` row's reference is not a stock dump.** The only `5WK90015`
+> read checked is a **tuned** file: it has altered calibration maps and a
+> ROM-checksum defeat in the program (the conditional branch that reacts to a
+> checksum mismatch is NOP'd in both the boot and program CRC routines). Its
+> EWS-delete offsets happen to sit at their stock `original` bytes, so the
+> offset check is valid; but this file **must not be treated as a stock
+> `430056` reference**. The project holds **no** stock `430056` read. (Its
+> immobiliser routine also has an edited entry whose effect is unresolved — it
+> may be part of the checksum defeat or a pairing bypass; EWS status there is
+> **unsettled**, not confirmed deleted.)
 
 The expected-original guard means an unconfirmed entry is still **safe**: applied
 to the wrong file it is rejected, not written.
@@ -104,7 +115,7 @@ patch to `verified: true` only after it starts and runs cleanly on **your** ECU.
 
 | ECU | Flash path here | EWS delete | What's left |
 |---|---|---|---|
-| **MS43** (M54) | **OBD** (program + cal) | **Filled.** `430069` offsets+originals confirmed on 13 reads; `430056` (`5WK90015`) now confirmed on its first stock read here; `430037`/`430066` filled from source, unconfirmed here. | Bench/car test, then `verified: true`. |
+| **MS43** (M54) | **OBD** (program + cal) | **Filled.** `430069` offsets+originals confirmed on 13 stock reads; `430056` (`5WK90015`) offsets confirmed against a **tuned** `5WK90015` read (not a stock reference — see note above); `430037`/`430066` filled from source, unconfirmed here. | Bench/car test, then `verified: true`. |
 | **MS42** (M52TU) | bench now, OBD later | **Filled.** `0110C6` confirmed on 16 reads; `0110AD`/`0110C7`/`0110CA` filled from source, unconfirmed here. | Bench/car test; and the MS42 OBD write path. |
 | **MS41** (M52) | bench (boot mode) | **Method known, not shipped.** The community delete is a coding bit, not a code patch: set bit 7 (`+0x80`) of the EWS coding byte ("byte 8") — e.g. stock `0x07` → `0x87`, `0x14` → `0x94`. The byte's other bits are per-car (auto/manual, SAP, O2), so the stock value differs between ROMs; it is not a fixed original→patched patch. | A real MS41 read to pin the byte's file offset and confirm its stock value, then bench. |
 | **MS45** (N42/N46) | OBD **cal only** | **Not filled.** Paid services exist; no public offsets found. The delete sits in the PowerPC **program**, which this toolbox does **not** flash. | Program-side derivation **and** a bench/BDM flash path. |
