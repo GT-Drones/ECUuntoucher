@@ -70,7 +70,7 @@
       "applies_to": { "family": "MS43", "cal_ver": "430056" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS43EWSPATCHER. No stock 430056 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "comment_status": "From ayyo42069/MS43EWSPATCHER. Originals now CONFIRMED present on a real stock 430056 read (5WK90015) — the first 430056 reference read in the project, all three CRC16 OK; the Jump/Code/DTC offsets check out via ews_region_diff.py --verify. Still NOT bench-tested on a DME, so verified stays false.",
       "edits": [
         { "section": "program", "offset": "0x57D76", "original": "DA 0B 40 20", "patched": "DA 0D B2 3B", "note": "Jump" },
         { "section": "program", "offset": "0x53BB2", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B B8 3F 9E 19 DB 00", "note": "Code stub" }
