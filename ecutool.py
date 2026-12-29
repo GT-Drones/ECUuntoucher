@@ -11,7 +11,7 @@ ecutool.py - one toolchain for decoding, checking and talking to older BMW DMEs.
   python ecutool.py dump MS42 --chip <flashrom chip> --out ms42_car1
   python ecutool.py ident  --port COM3           (or /dev/ttyUSB0)
   python ecutool.py live   --port COM3 [--all]
-  python ecutool.py faults --port COM3 [--prg MS420DS0.prg]   (experimental)
+  python ecutool.py faults --port COM3 [--prg MS420DS0.prg]
   python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570  DME hardware number -> BMW family (from your own file)
   python ecutool.py fault-text --prg MS420DS0.prg 1 2 7        look up fault location numbers offline
   python ecutool.py faults-clear --port COM3 --yes
@@ -24,9 +24,9 @@ Requires: pip install pyserial (K-line and eeprom commands); flashrom (dump only
 The `eeprom` command talks to the companion firmware in firmware/eeprom_programmer/.
 
 What is verified and what is not is listed in README.md. In short: MS42 0110C6 and
-MS43 430069 detection/checksums, and M5.2, MS40, MS41, BMS43, BMS46, M1.x and M3.x checksums, were checked against real files; the K-line fault,
-all-values and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
-have NOT been tested on a car. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
+MS43 430069 detection/checksums, and M5.2, MS40, MS41, BMS43, BMS46, M1.x and M3.x checksums, were checked against real files; the K-line
+all-values, fault-clear and memory-read commands come from BMW's MS42/MS43 diagnostic job files and
+have NOT been tested on a car. Fault reading was checked against a real MS43 (7519308) reply. This tool never writes to an ECU over its diagnostic port. The separate `eeprom` command
 can write an external EEPROM chip through a bench programmer (backup + --yes + verify),
 matching the page's EEPROM programmer.
 """
@@ -1730,29 +1730,250 @@ def cmd_fault_text(a):
         print(f"{c}: {'(not in this file)' if t is None else (gloss_en(t) + '   [' + t + ']' if a.english else t)}")
 
 
-def cmd_faults(a):
-    texts = load_fault_texts(a.prg) if a.prg else {}
-    link = need_ds2(a)
-    req, rep = link.transact(0x12, b"\x04\x00")
-    print("TX", req.hex(" "), " RX", rep.hex(" "))
-    ok, pl, why = ds2_parse(rep)
-    if not ok:
-        sys.exit(f"No valid positive reply ({why}). Nothing more was sent.")
-    pages = min(pl[0] if pl else 0, 16)
-    print(f"First reply payload {pl.hex(' ')}. Its first byte ({pages}) is read as the number of pages: unconfirmed.")
-    for pg in range(1, pages + 1):
-        req, rep = link.transact(0x12, bytes([0x04, pg]))
-        print(f"Page {pg} TX", req.hex(" "), " RX", rep.hex(" "))
-        ok, pl, why = ds2_parse(rep)
+# Fault location number -> (name, OBD-II codes for fault type bits 0-3), read from the fault table in the MS43 program
+# itself (154 entries at file 0x6CF9A in 430056). 430069 uses the same numbers for the same faults, but
+# other P-codes, so those are shown for 430056 (7519308) only. Names are my wording. findings/24.
+MS43_FAULTS = {
+    1: ("Ignition coil, cylinder 2", "0352 1302 0352 0352"),
+    2: ("Ignition coil, cylinder 4", "0354 1304 0354 0354"),
+    3: ("Ignition coil, cylinder 6", "0356 1306 0356 0356"),
+    5: ("Injector, cylinder 2", "0265 0264 0202 0202"),
+    6: ("Injector, cylinder 1", "0262 0261 0201 0201"),
+    8: ("Air mass meter (MAF)", "0103 0102 0102 0102"),
+    10: ("Coolant temperature sensor", "0118 0117 0117 0117"),
+    11: ("Radiator outlet temperature sensor", "1112 1111 1111 1111"),
+    12: ("Coolant temperature sensor, plausibility", "0116 0116 0116 0116"),
+    14: ("Intake air temperature sensor", "0113 0112 0112 0112"),
+    18: ("Exhaust camshaft sensor", "0369 0369 0369 0365"),
+    19: ("Exhaust VANOS solenoid valve", "1530 1529 1531 1531"),
+    21: ("Intake VANOS solenoid valve", "1524 1523 1525 1525"),
+    22: ("Injector, cylinder 3", "0268 0267 0203 0203"),
+    23: ("Injector, cylinder 6", "0277 0276 0206 0206"),
+    24: ("Injector, cylinder 4", "0271 0270 0204 0204"),
+    25: ("O2 sensor heater before the cat, bank 1", "0032 0031 0030 0030"),
+    27: ("Idle control valve, closing coil", "1502 1503 1504 1504"),
+    29: ("Ignition coil, cylinder 1", "0351 1301 0351 0351"),
+    30: ("Ignition coil, cylinder 3", "0353 1303 0353 0353"),
+    31: ("Ignition coil, cylinder 5", "0355 1305 0355 0355"),
+    33: ("Injector, cylinder 5", "0274 0273 0205 0205"),
+    35: ("Secondary air pump relay", "1414 1413 1413 1413"),
+    36: ("Main relay", "1695 1695 1695 1695"),
+    37: ("Main relay, switching delay", "0000 0000 0000 0000"),
+    38: ("Clutch switch", "0000 0000 0000 0000"),
+    39: ("Brake light switch, plausibility", "0571 0571 0571 0571"),
+    42: ("Multifunction steering wheel, message 2", "1565 1565 1565 1565"),
+    43: ("Multifunction steering wheel, message 3", "1565 1565 1565 1565"),
+    45: ("Multifunction steering wheel, toggle bit", "1567 1567 1567 1567"),
+    47: ("Torque limitation", "1605 1605 1605 1605"),
+    48: ("Internal monitoring, plausibility", "1602 1602 1602 1602"),
+    49: ("Internal monitoring, engine torque", "1603 1603 1603 1603"),
+    50: ("Internal monitoring, engine speed limit", "1604 1604 1604 1604"),
+    51: ("Internal monitoring, engine speed limit (stored)", "1604 1604 1604 1604"),
+    52: ("Exhaust flap", "0478 0477 0477 0477"),
+    53: ("Idle control valve, opening coil", "1506 1507 1508 1508"),
+    55: ("O2 sensor heater before the cat, bank 2", "0052 0051 0050 0050"),
+    56: ("Ignition feedback resistor", "0350 0350 0350 0350"),
+    57: ("Knock sensor 1", "0327 0327 0327 0327"),
+    59: ("Knock sensor 2", "0332 0332 0332 0332"),
+    61: ("O2 sensor heater after the cat, bank 2", "0058 0057 0056 0056"),
+    62: ("Secondary air valve", "0413 0414 0414 0414"),
+    65: ("Intake camshaft sensor", "0344 0344 0344 0340"),
+    68: ("Tank venting (purge) valve", "0443 0445 0444 0444"),
+    69: ("Fuel pump relay", "0232 0231 0231 0231"),
+    74: ("A/C compressor relay", "0533 0532 0532 0532"),
+    79: ("O2 sensor heater after the cat, bank 1", "0038 0037 0036 0036"),
+    83: ("Crankshaft sensor", "0339 0339 0339 0335"),
+    90: ("Exhaust gas temperature sensor before the cat, bank 1", "0000 0000 0000 0000"),
+    91: ("Exhaust gas temperature sensor before the cat, bank 2", "0000 0000 0000 0000"),
+    93: ("Exhaust gas temperature sensor after the cat, bank 2", "0000 0000 0000 0000"),
+    94: ("Secondary air flow meter", "1419 1419 1419 1419"),
+    95: ("Secondary air valve (by air flow)", "0411 0411 0411 0411"),
+    96: ("Secondary air pump (by air flow)", "0411 0411 0411 0411"),
+    97: ("Secondary air flow too low", "0491 0491 0491 0491"),
+    98: ("Secondary air system, configuration", "0411 0411 0411 0411"),
+    99: ("Secondary air valve (by air flow), second check", "0411 0411 0411 0411"),
+    100: ("ECU internal fault", "0604 0604 0604 0604"),
+    103: ("Intake VANOS, reference position", "0011 0011 0011 0011"),
+    104: ("Exhaust VANOS, reference position", "0014 0014 0014 0014"),
+    105: ("Intake VANOS, mechanical", "0012 0012 0012 0012"),
+    106: ("Exhaust VANOS, mechanical", "0015 0015 0015 0015"),
+    109: ("Throttle motor drive", "1636 1636 1636 1636"),
+    110: ("Pedal position sensor 1", "1123 1122 1122 1122"),
+    111: ("Pedal position sensor 2", "1223 1222 1222 1222"),
+    112: ("Throttle position sensor 1", "0123 0122 0122 0122"),
+    113: ("Throttle position sensor 2", "0223 0222 0222 0222"),
+    114: ("Pedal position sensors disagree", "1120 1120 1120 1120"),
+    115: ("Throttle adaptation", "1632 1633 1634 1635"),
+    117: ("Pedal position sensors, ratio", "1121 1121 1121 1121"),
+    118: ("Throttle position sensor 1 against air mass", "0121 0121 0121 0121"),
+    119: ("Throttle position sensor 2 against air mass", "0221 0221 0221 0221"),
+    120: ("Pedal against brake switch, plausibility", "0000 0000 0000 0000"),
+    122: ("Oil temperature sensor", "0198 0197 0197 0197"),
+    123: ("Map-controlled thermostat heater", "1620 1619 1619 1619"),
+    124: ("DISA intake manifold valve", "1513 1512 1512 1512"),
+    125: ("Electric cooling fan", "0480 0480 0480 0480"),
+    126: ("Tank leak module (DMTL), supply", "1452 1451 1451 1451"),
+    128: ("No signal from the immobiliser (EWS)", "1661 1661 1661 1662"),
+    129: ("CAN message from SMG gearbox missing", "1611 1611 1611 1611"),
+    130: ("CAN message 1 from ASC/DSC missing", "1613 1613 1613 1613"),
+    131: ("CAN message 2 from instrument cluster missing", "1612 1612 1612 1612"),
+    132: ("CAN message 3 from instrument cluster missing", "1612 1612 1612 1612"),
+    133: ("CAN message 3 from ASC/DSC missing", "1613 1613 1613 1613"),
+    134: ("Torque request from SMG gearbox", "1670 1653 1654 1654"),
+    135: ("Throttle start check, sensor 1", "1675 1675 1675 1675"),
+    136: ("Throttle start check, sensor 2", "1694 1694 1694 1694"),
+    137: ("CAN message from power steering missing", "0000 0000 0000 0000"),
+    140: ("Tank leak module (DMTL)", "1446 1445 1445 1444"),
+    142: ("Tank leak module (DMTL), pump", "1449 1448 1447 1447"),
+    143: ("Tank leak found", "0455 0456 0456 0456"),
+    146: ("Sensor supply voltage 1", "1624 1624 1624 1624"),
+    147: ("Sensor supply voltage 2", "1625 1625 1625 1625"),
+    149: ("Air mass meter, plausibility", "0101 0101 0101 0101"),
+    150: ("O2 sensor before the cat, bank 1", "0132 0131 0134 0134"),
+    151: ("O2 sensor before the cat, bank 2", "0152 0151 0154 0154"),
+    152: ("O2 sensor after the cat, bank 1", "0138 0137 0140 0140"),
+    153: ("O2 sensor after the cat, bank 2", "0158 0157 0160 0160"),
+    160: ("Throttle position control, check 1", "1638 1638 1638 1638"),
+    161: ("Throttle position control, check 2", "1639 1639 1639 1639"),
+    162: ("Throttle position control, check 3", "1637 1637 1637 1637"),
+    168: ("Thermostat, mechanical", "0128 0128 0128 0128"),
+    186: ("O2 sensor before the cat stuck, bank 1", "0136 0136 0136 0136"),
+    187: ("O2 sensor before the cat stuck, bank 2", "0156 0156 0156 0156"),
+    188: ("O2 sensor heater before the cat, performance, bank 1", "0135 0135 0135 0135"),
+    189: ("O2 sensor heater before the cat, performance, bank 2", "0155 0155 0155 0155"),
+    190: ("O2 sensor heater after the cat, performance, bank 1", "0141 0141 0141 0141"),
+    191: ("O2 sensor heater after the cat, performance, bank 2", "0161 0161 0161 0161"),
+    196: ("Ambient pressure, plausibility", "1171 1172 1173 1173"),
+    197: ("Ambient pressure sensor", "0108 0107 0107 0107"),
+    198: ("Catalyst efficiency, bank 1", "0421 0421 0421 0421"),
+    199: ("Catalyst efficiency, bank 2", "0431 0431 0431 0431"),
+    202: ("Fuel mixture control at its limit, bank 1", "1083 1084 1084 1314"),
+    203: ("Fuel mixture control at its limit, bank 2", "1085 1086 1086 1314"),
+    204: ("Idle speed control", "0505 0505 0505 0505"),
+    209: ("Immobiliser (EWS)", "1666 1666 1660 1660"),
+    210: ("Ignition feedback, timing", "0350 0350 0350 0350"),
+    211: ("Idle control valve, mechanical", "1500 1501 1501 1501"),
+    214: ("Vehicle speed signal", "0500 0500 0500 0500"),
+    215: ("O2 sensor after the cat, activity check, bank 1", "1143 1144 1144 1144"),
+    216: ("O2 sensor after the cat, activity check, bank 2", "1149 1150 1150 1150"),
+    217: ("CAN message from automatic gearbox missing", "0600 0600 0600 0600"),
+    219: ("CAN bus off", "1610 1610 1610 1610"),
+    220: ("O2 sensor after the cat slow, bank 1", "0139 0139 0139 0139"),
+    221: ("O2 sensor after the cat slow, bank 2", "0159 0159 0159 0159"),
+    222: ("Time until mixture control starts", "0125 0125 0125 0125"),
+    223: ("O2 sensor after the cat, lean check, bank 1", "0139 0139 0139 0139"),
+    224: ("O2 sensor after the cat, lean check, bank 2", "0159 0159 0159 0159"),
+    225: ("Mixture trim after the cat, bank 1", "2097 2096 2096 2096"),
+    226: ("Mixture trim after the cat, bank 2", "2099 2098 2098 2098"),
+    227: ("Mixture adaptation at its limit, bank 1", "0171 0172 0172 1314"),
+    228: ("Mixture adaptation at its limit, bank 2", "0174 0175 0175 1314"),
+    229: ("O2 sensor before the cat, switching frequency, bank 1", "1087 1088 0133 0133"),
+    230: ("O2 sensor before the cat, switching frequency, bank 2", "1089 1094 0153 0153"),
+    231: ("O2 sensor before the cat, switching time, bank 1", "1088 1088 1178 1119"),
+    232: ("O2 sensor before the cat, switching time, bank 2", "1096 1096 1095 1114"),
+    233: ("Catalyst, bank 1", "0420 0420 0420 0420"),
+    234: ("Catalyst, bank 2", "0430 0430 0430 0430"),
+    235: ("Mixture trim before the cat, bank 1", "1090 1092 1092 1092"),
+    236: ("Mixture trim before the cat, bank 2", "1091 1093 1093 1093"),
+    238: ("Misfire, cylinder 1", "1343 1342 0301 0313"),
+    239: ("Misfire, cylinder 2", "1345 1344 0302 0313"),
+    240: ("Misfire, cylinder 3", "1347 1346 0303 0313"),
+    241: ("Misfire, cylinder 4", "1349 1348 0304 0313"),
+    242: ("Misfire, cylinder 5", "1351 1350 0305 0313"),
+    243: ("Misfire, cylinder 6", "1353 1352 0306 0313"),
+    244: ("Crankshaft wheel adaptation (misfire detection)", "0000 0000 0000 0000"),
+    245: ("Secondary air system, bank 1", "0491 0491 0491 0491"),
+    246: ("Secondary air system, bank 2", "0492 0492 0492 0492"),
+    247: ("Secondary air valve, mechanical", "0411 0411 0411 0411"),
+    248: ("O2 sensor after the cat, fuel cut-off check, bank 1", "1097 1097 1097 1097"),
+    249: ("O2 sensor after the cat, fuel cut-off check, bank 2", "1098 1098 1098 1098"),
+    250: ("Tank venting system, function", "0441 0441 0441 0441"),
+}
+MS43_PARTS = {"7511570", "7519308", "7545150", "7551615"}
+# Faults of a wired sensor or actuator, where the type bits mean the same thing each time.
+MS43_WIRED = {5, 6, 8, 10, 11, 14, 19, 21, 22, 23, 24, 25, 27, 33, 35, 52, 53, 55, 61, 68, 69, 74, 79, 110, 111, 112, 113, 122, 123, 124, 126, 197}
+WIRED_TYPES = ["signal too high", "signal too low", "open circuit", "implausible"]
+THROTTLE_ADAPT_TYPES = ["conditions for adapting not met", "limp-home position not learned", "return spring test failed", "mechanical stop not learned"]
+FAULT_BLANKED = ("A fault whose number was blanked in this ECU's program; EWS-delete tunes do this to 128, "
+                 "'No signal from the immobiliser (EWS)'")
+
+
+def decode_fault(ecu, r):
+    """One 10-byte fault record -> dict. ecu is the BMW part number, or None/unknown for the raw fields only."""
+    kind = next((b for b in range(4) if r[1] >> b & 1), None)
+    name, what, pcode = "", "", ""
+    if ecu in MS43_PARTS:
+        if r[0] == 0:
+            name = FAULT_BLANKED
+        elif r[0] in MS43_FAULTS:
+            name, codes = MS43_FAULTS[r[0]]
+            if kind is not None:
+                types = WIRED_TYPES if r[0] in MS43_WIRED else THROTTLE_ADAPT_TYPES if r[0] == 115 else None
+                what = types[kind] if types else ""
+                if ecu == "7519308" and codes.split()[kind] != "0000":
+                    pcode = "P" + codes.split()[kind]
+    return {"number": r[0], "name": name, "what": what, "pcode": pcode, "present": bool(r[1] & 0x40),
+            "came_and_went": bool(r[1] & 0x80), "seen": r[2]}
+
+
+def fault_line(ecu, r):
+    f = decode_fault(ecu, r)
+    text = f["name"] or "fault location number (no name known for this ECU)"
+    if f["what"]:
+        text += ": " + f["what"]
+    if f["pcode"]:
+        text += f" ({f['pcode']})"
+    state = "Present now" if f["present"] else "Stored, not present now"
+    if f["came_and_went"]:
+        state += ", has come and gone"
+    return f"{f['number']:3}  {text}. {state}; seen {f['seen']} time{'' if f['seen'] == 1 else 's'}. Raw {bytes(r).hex(' ')}"
+
+
+def read_fault_list(ask):
+    """(records, count, problem). ask(n) sends 12 05 04 n and returns (ok, payload, why).
+
+    n = 0 returns the number of stored faults. n >= 1 returns that number again, then the records from number n
+    onwards, as many as fit (12 of 10 bytes). So n is a start position, not a page."""
+    ok, pl, why = ask(0)
+    if not ok or not pl:
+        return [], None, why if not ok else "empty reply"
+    count, recs = pl[0], []
+    while len(recs) < count:
+        ok, pl, why = ask(len(recs) + 1)
         if not ok:
-            print(f"  no valid reply ({why}); stopping.")
-            break
-        recs = pl[1:]
-        for i in range(0, len(recs) - 9, 10):
-            r = recs[i:i + 10]
-            print(f"  record {r.hex(' ')}  fault location number {r[0]}"
-                  f"{' = ' + (gloss_en(texts[r[0]]) if getattr(a, 'english', False) and r[0] in texts else texts.get(r[0], '(not in this file)')) if texts else ''}; bytes 2 and 3 are frequency and counter per the job")
-    print("Nothing was cleared." + ("" if texts else " Add --prg PATH_TO_MS420DS0.prg to show the fault text."))
+            return recs, count, why
+        if not pl or pl[0] != count:
+            return recs, count, "the number of faults changed while reading; read again"
+        body = pl[1:]
+        if not body or len(body) % 10 or len(recs) + len(body) // 10 > count:
+            return recs, count, f"unexpected reply size ({len(body)} bytes of records)"
+        recs += [body[i:i + 10] for i in range(0, len(body), 10)]
+    return recs, count, ""
+
+
+def cmd_faults(a):
+    prg = getattr(a, "prg", None)
+    texts = load_fault_texts(prg) if prg else {}
+    link = need_ds2(a)
+    ecu = read_id(link)
+
+    def ask(n):
+        req, rep = link.transact(0x12, bytes([0x04, n]))
+        print("TX", req.hex(" "), " RX", rep.hex(" "))
+        return ds2_parse(rep)
+
+    recs, count, problem = read_fault_list(ask)
+    if count is None:
+        sys.exit(f"No valid positive reply ({problem}). Nothing more was sent.")
+    print(f"{count} fault{'' if count == 1 else 's'} stored.")
+    for r in recs:
+        print(" ", fault_line(ecu, r))
+        if texts:
+            t = texts.get(r[0], "(not in this file)")
+            print("       .prg text:", gloss_en(t) if getattr(a, "english", False) else t)
+    if problem:
+        print(f"INCOMPLETE: only {len(recs)} of {count} read ({problem}).")
+    print("Nothing was cleared." + ("" if texts or ecu in MS43_PARTS else " Add --prg PATH_TO_MS420DS0.prg to show the fault text."))
 
 
 def cmd_faults_clear(a):

@@ -172,7 +172,7 @@ class App(tk.Tk):
         self.run_bg(lambda: self._capture(ecutool.cmd_live, a))
 
     def faults(self):
-        if not messagebox.askyesno("Read faults", "Fault reading is experimental and has not been tested on a car.\nIt reads only; nothing is cleared.\n\nContinue?"):
+        if not messagebox.askyesno("Read faults", "Reads the stored faults. MS43 faults are shown by name.\nIt reads only; nothing is cleared.\n\nContinue?"):
             return
         a = types.SimpleNamespace(port=self.port.get().strip())
         self.run_bg(lambda: self._capture(ecutool.cmd_faults, a))
