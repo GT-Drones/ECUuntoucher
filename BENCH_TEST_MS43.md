@@ -51,6 +51,10 @@ Still non-destructive. This proves the **read addressing and the file↔flash ma
      the page if a read stops at the first address.
 2. The page reads the whole image **twice** and compares SHA-256. It only offers
    the file if both passes match. Save it. Keep it safe.
+   - File `0xE000-0xFFFF` is not read and stays `FF`: the ECU shows its live
+     memory there, which never holds still (`findings/19`). Versions before
+     29 December 2026 did read it, so a good read came out `UNVERIFIED`.
+   - If the passes differ, the log lists the places. Read again.
 3. **Sanity-check the backup** before trusting it:
    - Load it on the **Inspect** tab: it must detect **MS43 / 430069** and show
      **all three CRC16 OK**. A backup that does not inspect clean is not a valid

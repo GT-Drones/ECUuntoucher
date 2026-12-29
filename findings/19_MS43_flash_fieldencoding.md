@@ -92,7 +92,7 @@ not). From the real `Ms43Flasher` read/write map:
 
 | section | file offset | ECU flash address | length (read / write) | over OBD |
 |---|---|---|---|---|
-| boot + EWS + low | `0x00000–0x0FFFF` | `0x00000` (1:1) | — | never written |
+| boot + EWS + low | `0x00000–0x0FFFF` | `0x00000` (1:1; `0xE000–0xFFFF` not readable, see below) | — | never written |
 | **program** | `0x10000–0x6FFFF` | **`0x90000`** (file `+0x80000`) | 393216 / 393200 | written |
 | **calibration** | `0x70000–0x7FFFF` | `0x70000` (1:1) | 65536 / 65519 | written |
 
@@ -102,6 +102,26 @@ ECU address, which would have erased/written — and read-backed — the wrong f
 for the whole program section. The firmware/software-version strings the ECU
 reports are read at `file 0x6FFBA/0x6FFCC + 0x80000`, confirming the `+0x80000`
 program offset.
+
+## `0xE000-0xFFFF` is live memory over the cable, not flash
+
+The first full read of a real MS43 (software `430056`, December 2026) came back
+with all three CRC16 correct, but its two passes did not match. In that read,
+file `0xE000-0xFFFF` holds the ECU's running RAM and registers instead of flash:
+
+- It contains the toolbox's own read request, `12 09 06 00 00 F2 A3 7B 37` at
+  `0xF2CD` and `12 09 06 00 00 F6 7B 7B EB` at `0xF6CD`. That is the ECU's K-line
+  receive buffer, caught while it answered.
+- All 13 stock `430069` files are `FF` through that whole range.
+
+It changes while the ECU runs, so two passes can't be expected to match there. The
+page no longer reads it on MS43 and leaves it `FF` in the file. Everything else is
+still read twice and compared, which matters most for `0x308E-0xDFFF`: no checksum
+covers it. If two passes still differ, the log lists where.
+
+Not settled: the second pass was not kept, so nothing shows whether it also
+differed elsewhere. What the flash chip holds behind this window can't be seen
+over the cable; `FF` is taken from the stock files. The writer never touches it.
 
 ## The block-valid markers at the top of each region (do not write them)
 
