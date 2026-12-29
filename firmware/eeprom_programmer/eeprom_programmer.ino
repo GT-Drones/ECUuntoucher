@@ -24,6 +24,13 @@
 //                 Tie /HOLD and /WP high (to Vcc) on the chip.
 //  I2C (24Cxx):   SDA, SCL = hardware I2C pins; add 4.7k pull-ups if the board
 //                 doesn't. A0..A2 per the chip (usually GND).
+//  Microwire (93C86): NOT pin-compatible with the 95-series. READ ONLY here.
+//                 chip 1 S  -> CS pin (active HIGH)   chip 5 VSS -> GND
+//                 chip 2 C  -> SCK pin                chip 6 ORG -> as the board has it
+//                 chip 3 D  -> MOSI pin               chip 7 DU  -> leave alone
+//                 chip 4 Q  -> MISO pin               chip 8 VCC -> 5 V (plain 93C86
+//                 is a 4.5-5.5 V part; only -W/-R versions run lower).
+//                 Put 1k in series with S, C, D and Q for in-circuit reads.
 //
 //  ---------------------------------------------------------------------------
 //  PROTOCOL (both directions)
@@ -34,8 +41,10 @@
 //    0x02 CONFIG  bus,p1,p2,p3,pgLo,pgHi
 //         SPI: [0, mode, addrBitsLo, addrBitsHi, pageLo, pageHi]
 //         I2C: [1, i2cAddr, addrBits, 0,          pageLo, pageHi]
+//         Microwire: [2, 0, 0, 0, 0, 0]  (x8/x16 is detected on every read)
 //    0x03 READ    addrLo,addrMid,addrHi, lenLo,lenHi   -> bytes
 //    0x04 WRITE   addrLo,addrMid,addrHi, data...       -> ack (page+WIP handled)
+//                                                      refused on Microwire
 // ============================================================================
 
 #include <SPI.h>
@@ -45,11 +54,14 @@ static const uint8_t  CS_PIN   = 10;      // SPI chip-select (change to taste)
 static const uint32_t SPI_HZ   = 1000000; // 1 MHz — gentle for pogo contacts
 
 // error codes
-enum { E_SUM = 1, E_CMD = 2, E_TIMEOUT = 3, E_PARAM = 4 };
+enum { E_SUM = 1, E_CMD = 2, E_TIMEOUT = 3, E_PARAM = 4,
+       E_QLOW = 5,      // Microwire: Q is held low before the chip should drive it
+       E_NOCHIP = 6,    // Microwire: no dummy 0 bit, so no chip is answering
+       E_READONLY = 7 };
 
 // current chip config
 struct Cfg {
-  uint8_t  bus      = 0;    // 0 = SPI, 1 = I2C
+  uint8_t  bus      = 0;    // 0 = SPI, 1 = I2C, 2 = Microwire
   uint8_t  mode     = 0;    // SPI mode
   uint16_t addrBits = 16;
   uint16_t page     = 32;
@@ -104,7 +116,8 @@ void replyOk(uint8_t cmd)                { reply(cmd, nullptr, 0, true); }
 #define SPI_READ 0x03
 #define SPI_WRITE 0x02
 
-void spiBegin() { pinMode(CS_PIN, OUTPUT); digitalWrite(CS_PIN, HIGH); SPI.begin(); }
+bool spiOn = false;
+void spiBegin() { pinMode(CS_PIN, OUTPUT); digitalWrite(CS_PIN, HIGH); SPI.begin(); spiOn = true; }
 inline void csLow()  { digitalWrite(CS_PIN, LOW); }
 inline void csHigh() { digitalWrite(CS_PIN, HIGH); }
 void spiCfg() { SPI.beginTransaction(SPISettings(SPI_HZ, MSBFIRST, cfg.mode)); }
@@ -178,6 +191,64 @@ bool i2cWritePage(uint32_t addr, const uint8_t *data, uint16_t n) {
   return i2cWaitAck(addr, 50);
 }
 
+// ---- Microwire 93C86 (read only) -------------------------------------------
+// Bit-banged on the same pins as SPI. The only instruction ever sent is READ
+// (start 1, opcode 10): there is deliberately no EWEN/WRITE/ERASE code here, and
+// the chip powers up write-disabled. The chip drives a dummy 0 on Q with the last
+// address bit; that shows both that it is alive and whether ORG selects x16
+// (10 address bits) or x8 (11). Until then Q floats, held high by our pull-up.
+static const uint8_t MW_CLK = SCK, MW_D = MOSI, MW_Q = MISO;
+static const uint32_t MW_BYTES = 2048;
+
+void mwBegin() {
+  if (spiOn) { SPI.end(); spiOn = false; }
+  digitalWrite(CS_PIN, LOW); pinMode(CS_PIN, OUTPUT);     // S is active HIGH: idle low
+  pinMode(MW_CLK, OUTPUT); digitalWrite(MW_CLK, LOW);
+  pinMode(MW_D, OUTPUT);   digitalWrite(MW_D, LOW);
+  pinMode(MW_Q, INPUT_PULLUP);
+}
+uint8_t mwClock(uint8_t d) {               // one clock; returns Q after the rising edge
+  digitalWrite(MW_D, d ? HIGH : LOW); delayMicroseconds(3);
+  digitalWrite(MW_CLK, HIGH);         delayMicroseconds(3);
+  uint8_t q = digitalRead(MW_Q) ? 1 : 0;
+  digitalWrite(MW_CLK, LOW);
+  return q;
+}
+void mwEnd() { digitalWrite(CS_PIN, LOW); digitalWrite(MW_D, LOW); delayMicroseconds(3); }
+
+// Start a READ at a word address with `bits` address bits. 0 = chip answered.
+uint8_t mwStart(uint16_t a, uint8_t bits) {
+  digitalWrite(CS_PIN, HIGH); delayMicroseconds(3);
+  uint8_t q = mwClock(1); q &= mwClock(1); q &= mwClock(0);
+  for (int8_t i = bits - 1; i > 0; i--) q &= mwClock((a >> i) & 1);
+  if (!q) { mwEnd(); return E_QLOW; }
+  if (mwClock(a & 1)) { mwEnd(); return E_NOCHIP; }
+  return 0;
+}
+uint8_t mwByte() { uint8_t v = 0; for (uint8_t i = 0; i < 8; i++) v = (v << 1) | mwClock(0); return v; }
+
+// x16 words are stored high byte first, the order the chip clocks them out.
+uint8_t mwRead(uint32_t addr, uint16_t n, uint8_t *out) {
+  if (addr + n > MW_BYTES) return E_PARAM;
+  uint8_t bits = 10, e = mwStart(0, 10);
+  if (e == E_NOCHIP) { bits = 11; e = mwStart(0, 11); }
+  if (e) return e;
+  mwEnd();
+  for (uint16_t i = 0; i < n; ) {
+    uint32_t a = addr + i;
+    e = mwStart(bits == 10 ? a >> 1 : a, bits);
+    if (e) return e;
+    if (bits == 11) out[i++] = mwByte();
+    else {
+      uint8_t hi = mwByte(), lo = mwByte();
+      if (!(a & 1)) out[i++] = hi;
+      if (i < n) out[i++] = lo;
+    }
+    mwEnd();
+  }
+  return 0;
+}
+
 // ---- page-aware write (splits across page boundaries defensively) ----------
 bool writeAll(uint32_t addr, const uint8_t *data, uint16_t n) {
   uint16_t off = 0, pg = cfg.page ? cfg.page : 16;
@@ -197,7 +268,7 @@ bool writeAll(uint32_t addr, const uint8_t *data, uint16_t n) {
 void handle(uint8_t cmd, uint16_t len) {
   switch (cmd) {
     case 0x01: {                                   // PING
-      const char *id = "BMW-EE-PROG v1 (SPI95/I2C24)";
+      const char *id = "BMW-EE-PROG v2 (SPI95/I2C24/MW93-RO)";
       reply(cmd, (const uint8_t *)id, strlen(id), true);
       break;
     }
@@ -205,7 +276,9 @@ void handle(uint8_t cmd, uint16_t len) {
       if (len < 6) { replyErr(cmd, E_PARAM); break; }
       cfg.bus  = rx[0];
       cfg.page = (uint16_t)rx[4] | ((uint16_t)rx[5] << 8);
-      if (cfg.bus == 0) { cfg.mode = rx[1]; cfg.addrBits = (uint16_t)rx[2] | ((uint16_t)rx[3] << 8); spiBegin(); }
+      if (cfg.bus > 2)  { cfg.bus = 0; replyErr(cmd, E_PARAM); break; }
+      if (cfg.bus == 2) mwBegin();
+      else if (cfg.bus == 0) { cfg.mode = rx[1]; cfg.addrBits = (uint16_t)rx[2] | ((uint16_t)rx[3] << 8); spiBegin(); }
       else              { cfg.i2cAddr = rx[1]; cfg.addrBits = rx[2] ? rx[2] : 8; Wire.begin(); }
       replyOk(cmd);
       break;
@@ -215,12 +288,18 @@ void handle(uint8_t cmd, uint16_t len) {
       uint32_t a = (uint32_t)rx[0] | ((uint32_t)rx[1] << 8) | ((uint32_t)rx[2] << 16);
       uint16_t n = (uint16_t)rx[3] | ((uint16_t)rx[4] << 8);
       if (n > TXBUF) n = TXBUF;
+      if (cfg.bus == 2) {
+        uint8_t e = mwRead(a, n, tx);
+        if (e) replyErr(cmd, e); else reply(cmd, tx, n, true);
+        break;
+      }
       bool ok = true;
       if (cfg.bus == 0) spiRead(a, n, tx); else ok = i2cRead(a, n, tx);
       if (ok) reply(cmd, tx, n, true); else replyErr(cmd, E_TIMEOUT);
       break;
     }
     case 0x04: {                                   // WRITE
+      if (cfg.bus == 2) { replyErr(cmd, E_READONLY); break; }
       if (len < 4) { replyErr(cmd, E_PARAM); break; }
       uint32_t a = (uint32_t)rx[0] | ((uint32_t)rx[1] << 8) | ((uint32_t)rx[2] << 16);
       bool ok = writeAll(a, rx + 3, len - 3);
@@ -233,7 +312,7 @@ void handle(uint8_t cmd, uint16_t len) {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(CS_PIN, OUTPUT); digitalWrite(CS_PIN, HIGH);
+  pinMode(CS_PIN, INPUT);              // idle level depends on the chip: set by CONFIG
 }
 
 void loop() {

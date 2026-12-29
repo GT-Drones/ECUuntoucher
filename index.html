@@ -362,6 +362,7 @@
       <option value="95P08">95P08 (1 KB)</option>
       <option value="24C02">24C02 (256 B)</option>
       <option value="24C04">24C04 (512 B)</option>
+      <option value="93C86">93C86 (2 KB, read only) — seen on an MS43</option>
     </select>
     <button id="eeConnect">Connect programmer</button>
   </div>
@@ -3978,8 +3979,12 @@ const EE_CHIPS = {
   "95320":  { bus: "spi", bytes: 0x1000, page: 32, addrBits: 16, note: "M95320, 4 KB" },
   "95P08":  { bus: "spi", bytes: 0x400,  page: 32, addrBits: 16, note: "automotive 95-series, 1 KB" },
   "24C02":  { bus: "i2c", bytes: 0x100,  page: 8,  i2c: 0x50,    note: "24C02, 256 B" },
-  "24C04":  { bus: "i2c", bytes: 0x200,  page: 16, i2c: 0x50,    note: "24C04, 512 B" }
+  "24C04":  { bus: "i2c", bytes: 0x200,  page: 16, i2c: 0x50,    note: "24C04, 512 B" },
+  "93C86":  { bus: "mw",  bytes: 0x800,  page: 0,  readOnly: true, note: "Microwire, 2 KB, read only. Different pinout from the 95-series; needs programmer firmware v2" }
 };
+const EE_ERRORS = { 1: "checksum", 2: "unknown command", 3: "timeout", 4: "bad parameter",
+  5: "Q line held low: check the clip, power and that nothing else drives the chip",
+  6: "no answer from the chip: check the clip, pin 1 and power", 7: "this chip is read only here" };
 
 let eePort = null, eeBuf = null, eeBusy = false, eeAbort = false;
 
@@ -3998,17 +4003,21 @@ async function eeSend(cmd, payload = [], timeout = 3000) {
   const w = eePort.writable.getWriter(), r = eePort.readable.getReader();
   try {
     await w.write(eeFrame(cmd, payload));
-    let buf = [];
+    let buf = [], pending = null;                     // keep a slow read pending, or its bytes are lost
     const end = Date.now() + timeout;
     while (Date.now() < end) {
-      const res = await Promise.race([r.read(), sleep(200).then(() => "t")]);
-      if (res === "t") { if (buf.length >= 5) break; continue; }
+      if (buf.length >= 5 && buf.length >= 5 + (buf[2] | (buf[3] << 8))) break;   // whole frame is in
+      pending = pending || r.read();
+      const res = await Promise.race([pending, sleep(200).then(() => "t")]);
+      if (res === "t") continue;
+      pending = null;
       if (res.done) break;
       buf.push(...res.value);
     }
     if (buf[0] !== 0x02 || buf.length < 5) throw new Error("no/!bad reply from programmer");
-    const rc = buf[1], len = buf[2] | (buf[3] << 8), data = buf.slice(4, 4 + len);
-    if (rc === (cmd | 0xC0)) throw new Error("programmer error 0x" + (data[0] || 0).toString(16));
+    if (buf.length < 5 + (buf[2] | (buf[3] << 8))) throw new Error("incomplete reply from programmer");
+    const rc = buf[1], len = buf[2] | (buf[3] << 8), data = Uint8Array.from(buf.slice(4, 4 + len));
+    if (rc === (cmd | 0xC0)) throw new Error("programmer error 0x" + (data[0] || 0).toString(16) + (EE_ERRORS[data[0]] ? " (" + EE_ERRORS[data[0]] + ")" : ""));
     if (rc !== (cmd | 0x80)) throw new Error("unexpected reply 0x" + rc.toString(16));
     return data;
   } finally { w.releaseLock(); r.releaseLock(); }
@@ -4021,12 +4030,13 @@ $id("eeConnect") && ($id("eeConnect").onclick = async () => {
     await eePort.open({ baudRate: 115200 });
     const id = new TextDecoder().decode(await eeSend(0x01));
     say("Programmer connected: " + (id || "(no id)"));
-  } catch (e) { say("Connect failed: " + e.message); eePort = null; }
+  } catch (e) { say("Connect failed: " + e.message); try { await eePort?.close(); } catch {} eePort = null; }
   eeRefresh();
 });
 
 function eeConfigPayload(c) {
   if (c.bus === "spi") return [0, 0 /*mode0*/, c.addrBits & 0xFF, (c.addrBits >> 8) & 0xFF, c.page & 0xFF, (c.page >> 8) & 0xFF];
+  if (c.bus === "mw") return [2, 0, 0, 0, 0, 0];
   return [1, c.i2c, c.addrBits || 8, 0, c.page & 0xFF, (c.page >> 8) & 0xFF];
 }
 
@@ -4049,6 +4059,7 @@ $id("eeRead") && ($id("eeRead").onclick = async () => {
     const a = document.createElement("a"); a.href = url; a.download = `eeprom_${$("eeChip").value}_${Date.now()}.bin`; a.click();
     URL.revokeObjectURL(url);
     say(`EEPROM read: ${c.bytes} bytes, saved to downloads. SHA-256 ${hash}`);
+    if (out.every(b => b === out[0])) say(`WARNING: every byte is 0x${out[0].toString(16)}. This is probably not a real read. Check the clip and power.`);
     say("This is your backup. Keep it. It contains the ISN/adaptation data — restoring it is your recovery path.");
   } catch (e) { say("Read failed: " + e.message); }
   finally { eeBusy = false; status("EEPROM idle"); eeRefresh(); }
@@ -4062,6 +4073,7 @@ $id("eeFile") && ($id("eeFile").onchange = async e => {
 $id("eeWrite") && ($id("eeWrite").onclick = async () => {
   const c = eeChip();
   if (!eePort) { say("Connect the programmer first."); return; }
+  if (c.readOnly) { say("This chip is read only in the toolbox."); return; }
   if (!eeBuf) { say("Load a .bin to write (or read the chip first)."); return; }
   if (eeBuf.length !== c.bytes) { say(`Image is ${eeBuf.length} bytes; ${$("eeChip").value} is ${c.bytes}. Mismatch — refusing.`); return; }
   if (!$("eeArm").checked) { say("Tick the backup/bench confirmation before writing."); return; }
@@ -4104,7 +4116,7 @@ function eeRefresh() {
   bits.push(eeBuf ? `Image/buffer: ${eeBuf.length} B.` : "No image.");
   $("eeStatus").textContent = bits.join(" ");
   $id("eeRead")  && ($id("eeRead").disabled  = !(eePort && !eeBusy));
-  $id("eeWrite") && ($id("eeWrite").disabled = !(eePort && eeBuf && $("eeArm").checked && !eeBusy));
+  $id("eeWrite") && ($id("eeWrite").disabled = !(eePort && eeBuf && $("eeArm").checked && !eeBusy && !c.readOnly));
   $id("eeAbort") && ($id("eeAbort").disabled = !eeBusy);
 }
 if ($id("eeStatus")) eeRefresh();
