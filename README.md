@@ -411,7 +411,7 @@ The EEPROM tab reads and writes the DME's small serial EEPROM through a programm
 2. To write, load a `.bin` of the right size and tick the box that says you have a verified backup.
 3. Press "Write & verify". Every byte is read back and compared.
 
-Supported chips: M95040, M95080, M95160, M95320, 95P08, 24C02 and 24C04.
+Supported chips: M95040, M95080, M95160, M95320, 95P08, 24C02 and 24C04. The 93C86 (Microwire, 2 KB) can be read but not written. It was found on an MS43 (`5WK90015`), and its pins differ from the 95-series: see the wiring notes at the top of the sketch.
 
 ### Building the hardware
 

@@ -1641,6 +1641,7 @@ EE_CHIPS = {
     "95P08": {"bus": "spi", "bytes": 0x400,  "page": 32, "addr_bits": 16},
     "24C02": {"bus": "i2c", "bytes": 0x100,  "page": 8,  "addr_bits": 8, "i2c": 0x50},
     "24C04": {"bus": "i2c", "bytes": 0x200,  "page": 16, "addr_bits": 8, "i2c": 0x50},
+    "93C86": {"bus": "mw",  "bytes": 0x800,  "page": 0,  "read_only": True},  # Microwire, needs firmware v2
 }
 
 EE_WRITE_WARNING = (
@@ -1680,6 +1681,8 @@ class EeProg:
         if c["bus"] == "spi":
             ab = c["addr_bits"]
             p = bytes([0, 0, ab & 0xFF, (ab >> 8) & 0xFF, c["page"] & 0xFF, (c["page"] >> 8) & 0xFF])
+        elif c["bus"] == "mw":
+            p = bytes([2, 0, 0, 0, 0, 0])
         else:
             p = bytes([1, c["i2c"], c.get("addr_bits", 8), 0, c["page"] & 0xFF, (c["page"] >> 8) & 0xFF])
         self.send(0x02, p)
@@ -1705,6 +1708,8 @@ class EeProg:
 
 def cmd_eeprom(a):
     c = EE_CHIPS[a.chip]
+    if a.action == "write" and c.get("read_only"):
+        sys.exit("%s is read only in this tool." % a.chip)
     link = EeProg(a.port)
     print("Programmer:", link.send(0x01).decode("latin1", "replace").strip())
     if a.action == "ping":
@@ -1715,6 +1720,8 @@ def cmd_eeprom(a):
             sys.exit("eeprom read needs --out FILE.bin")
         data = link.read(c["bytes"])
         open(a.out, "wb").write(data)
+        if len(set(data)) == 1:
+            print("WARNING: every byte is 0x%02X - probably not a real read. Check the clip and power." % data[0])
         print("Read %d bytes -> %s" % (len(data), a.out))
         print("sha256", hashlib.sha256(data).hexdigest())
         print("Keep this backup - it is your only undo.")
