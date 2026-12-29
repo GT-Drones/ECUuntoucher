@@ -409,14 +409,18 @@
           <li><b>Save.</b> Press "Save edited file" and read the warnings that come up. If a checksum is known to be wrong, the page refuses to save.</li>
         </ol>
 
-        <h2>Basic tuning: air, fuel, spark and boost</h2>
-        <p>Basic holds the maps that set one of these four directly, for power or response. Your ECU may not have all of them.</p>
+        <h2>Basic tuning: the maps a tune usually changes</h2>
+        <p>Basic holds the maps that set air, fuel, spark or boost directly, for power or response. On the MS42 and MS43 it also holds the VANOS, coolant, idle, speed-limit and monitor settings that street tunes change. Your ECU may not have all of them.</p>
         <table>
           <tr><th>Folder</th><th>What is in it</th><th>What to watch</th></tr>
-          <tr><td><b>Air and pedal</b></td><td>How far the throttle opens for each pedal position, the pedal position where full load starts, and the load limit, where the ECU has them.</td><td>A steeper pedal map feels quicker but adds no power. Raise a load limit only if the engine really reaches it.</td></tr>
-          <tr><td><b>Fuel</b></td><td>The main fuel maps for part load and full load, the target mixture where the ECU has one, and the injector values.</td><td>Measure the mixture with a wideband sensor. Change the injector values only if you fit other injectors.</td></tr>
+          <tr><td><b>Air and pedal</b></td><td>How far the throttle opens for each pedal position, the pedal position where full load starts (on the MS42 and MS43 also the versions for VANOS and DISA), and the load limit, where the ECU has them.</td><td>A steeper pedal map feels quicker but adds no power. Raise a load limit only if the engine really reaches it.</td></tr>
+          <tr><td><b>Fuel</b></td><td>The main fuel maps for part load and full load, the target mixture where the ECU has one, the injector values, and on the MS42 and MS43 the air mass meter (MAF) table.</td><td>Measure the mixture with a wideband sensor. Change the injector values only if you fit other injectors. The MAF table shifts all fuel and spark at once, so change it only for another meter or housing, or with the fuel maps to match.</td></tr>
           <tr><td><b>Spark</b></td><td>The main ignition maps for part load and full load.</td><td>More advance helps only up to a point, and too much causes knock, which breaks engines. Add a little at a time and listen or log for knock.</td></tr>
           <tr><td><b>Boost</b></td><td>Boost target and wastegate duty. Among the built-in definitions, only MS43X001 has these.</td><td>For turbo engines only. Set fuel and spark for the higher load first.</td></tr>
+          <tr><td><b>VANOS</b></td><td>MS42 and MS43: the part-load targets for the intake and exhaust cams, with a cold and a warm engine.</td><td>Cam timing changes how much air the engine takes in, so check fuel and spark again afterwards. The full-load and idle targets are under Advanced.</td></tr>
+          <tr><td><b>Cooling</b></td><td>MS42 and MS43: the coolant temperature the electric thermostat aims for, with air conditioning on and off, and the target until the oil is warm.</td><td>A little cooler gives more margin against knock. Too cool wears the engine and uses more fuel.</td></tr>
+          <tr><td><b>Idle and speed limits</b></td><td>MS41 to MS43, as far as the ECU has them: the normal idle speed, the top speed for manual and automatic, and the rev limit used when the speed signal fails.</td><td>A top speed above the tyres' rating is dangerous. The normal rev limiter is under Advanced, in Engine Speed.</td></tr>
+          <tr><td><b>Monitors and knock learning</b></td><td>MS42 and MS43, and only the anti-jerk one on the MS41: which O2 sensors are fitted, how many cylinders a misfire may shut off, the coolant temperature where anti-jerk starts, and how the ECU learns the fuel's octane.</td><td>These add no power, and most of them protect something. Without the misfire cut, unburnt fuel can melt the catalyst. Turning off the rear O2 sensors ends the catalyst check and is not legal on the road in many places. Don't slow the octane learning to hide knock.</td></tr>
         </table>
         <p>A good order is: correct the injector values if you changed the injectors, then the fuel, then the spark, and the pedal map last. Many ECUs hold several copies or sets of a map, for example for cold and warm engine, for 91 and 98 RON fuel, or for VANOS on and off. Read the descriptions, and change every set your engine uses.</p>
 
@@ -431,7 +435,7 @@
           <tr><td>Acceleration and overrun</td><td>Extra fuel when you open the throttle, and the fuel cut when you close it. These are for smooth driving.</td></tr>
           <tr><td>Temperature, start and idle</td><td>Corrections for a cold or hot engine and hot air, and the maps for starting and idling.</td></tr>
           <tr><td>Catalyst protection, EWS, fault codes</td><td>Not for power. Changing them can damage parts, stop the engine from starting or hide a real fault.</td></tr>
-          <tr><td>Sensor curves and engine models</td><td>These describe the air mass meter and the engine. Change them only if you fit another sensor, because all fuel and spark depends on them.</td></tr>
+          <tr><td>Sensor curves and engine models</td><td>These describe the sensors and the engine. Change them only if you fit another sensor, because all fuel and spark depends on them.</td></tr>
         </table>
         <p>The split goes by the map names and descriptions, and has not been checked on an engine. If a map's role isn't clear, it is under Advanced. "Role not confirmed" beside its name means the definition itself isn't sure.</p>
 
@@ -2773,19 +2777,25 @@ function mapSelect(i) {
   cur = m; curIdx = i; sel = { r: 0, c: 0, r2: 0, c2: 0 }; renderMap();
   $("tuneTree").querySelectorAll("button[data-item]").forEach(b => b.classList.toggle("on", +b.dataset.item === i));
 }
-// Basic is what sets air, fuel, spark or boost directly, for power or response. Only maps named here count as Basic.
+// Basic is what sets air, fuel, spark or boost directly, for power or response, plus the part-load VANOS, coolant, idle, speed-limit and monitor settings that tunes change.
+// Only maps named here count as Basic. ecutool.py has the MS42 and MS43 names too (BASIC_MS4X); tools/check_basic_maps.js compares the two.
 // Everything else is Advanced: limits, corrections, idle, start, protection, models of the engine, sensor curves, and any map whose role is unclear.
 // "label" is matched against the ECU maker's own name (ip_..., KF_...), "title" against the plain English names.
 const BASIC = [
-  { name: "Air and pedal", label: [/^(ip_tps_sp_pvs(_tco_\d)?__pvs__n|id_(pvs|maf)_fl__n|ip_fac_tq_req_driv|KL_PWG_SOLL_(SPORT|KOMFORT))$/],
+  { name: "Air and pedal", label: [/^(ip_tps_sp_pvs(_tco_\d)?__pvs__n|id_(pvs|maf)_fl__n|id_pvs_fl_(ivvt__n|vim__n_vim)|ip_fac_tq_req_driv|KL_PWG_SOLL_(SPORT|KOMFORT))$/],
     title: [/^load limit( - base)?$/, /^fuel - maximum load\b/, /^maximum load value/, /^maf load max rpm$/, /^throttle angle wot$/, /^full load detection$/, /^fuel - full load threshold$/] },
-  { name: "Fuel", label: [/^(ip_ti_tco_\d_pl_ivvt(_\d)?__n__maf|ip_ti_fl__n|ip_af_target_\w+__maf__n|ip_lamb_(bas_\d|fl__n)|ip_mff_cor_\d|c_fac_mff_ti_stnd_\d|c_ti_as|(c_)?t_ti_as_\d|c_inj_flow|ip_ti_add_dly(__vb)?|KF_TI_N_RF(_VL)?|KL_TI_UB)$/],
+  { name: "Fuel", label: [/^(ip_ti_tco_\d_pl_ivvt(_\d)?__n__maf|ip_ti_fl__n|ip_af_target_\w+__maf__n|ip_lamb_(bas_\d|fl__n)|ip_mff_cor_\d|c_fac_mff_ti_stnd_\d|c_ti_as|(c_)?t_ti_as_\d|c_inj_flow|ip_ti_add_dly(__vb)?|KF_TI_N_RF(_VL)?|KL_TI_UB|id_maf_tab__v_maf_1__v_maf_2)$/],
     title: [/^fuel - (base injection time|full load|part load)/, /^fuel scalar - (full load|part throttle - \d)/, /^fuel factor, (part|full) throttle$/, /^injection (normal|wot)$/, /^main lambda fuel map/, /^fuel map$/,
       /^(fuel - )?injector (constants?|dead time|latency|lag)\b/, /^fuel scaling \(injector constant\)/, /^(?=.*fuel)(?!.*(ignition|idle map$)).*(wot|wide open throttle|part ?throttle|\bpt\b|low throttle|(high|low) load|main )/, /^fuel part throttle and idle map/] },
   { name: "Spark", label: [/^(ip_iga_(ron_?9[18]|tco_\d|e85)_pl(_ivvt)?__n__maf|ip_iga_bas_ron_\d+__n__maf|KF_TZ_(GRUND|VL))$/],
     title: [/^ignition - (base map \d|full load|part load)/, /^ignition timing - (full load|part load - variant \d)$/, /^ignition, (part|full) throttle$/, /^ignition (normal|wot)\b/, /^ignition map$/,
       /^(?=.*(ignition|spark))(?!.*fuel).*(wot|part ?throttle|\bpt\b|(high|low) (load|part)|full load table|main )/] },
   { name: "Boost", label: [/^ip_bc_(fixed_pwm__n|pwm_pilot__map_req__n|map_req_(ron98|e85)__gear__n|map_req_fac__pvs_av)$/], title: [] },
+  { name: "VANOS", label: [/^ip_cam_sp_tco_[12]_(in|ex)_pl__n__maf_iv(vt)?$/], title: [] },
+  // The last three don't make power. They are here because street tunes for the MS42 and MS43 change them (checked on a tuned 430056 against a stock one).
+  { name: "Cooling", label: [/^(id_tco_sp_ect(_acin)?__n__maf_sub|c_tco_sp_toil_min)$/], title: [] },
+  { name: "Idle and speed limits", label: [/^(ip_n_sp_is__tco|c_vs_max_[am]t_1|c_n_max_vs_diag)$/], title: [] },
+  { name: "Monitors and knock learning", label: [/^(c_conf_cat|c_mis_max_nr_off_iv|c_mis_nr_off_iv_igcfb|c_tco_min_aj|ip_fac_ron_(dec|inc)__n|c_fac_ron_ad_(cold|hot)|id_maf_min_knk_ad_2__n)$/], title: [] },
 ];
 // The MS41 has no complete maps for VANOS on: it adds a difference map to the base map, so there the base maps are the main ones. MS42 and MS43 use theirs only with a VANOS fault.
 const BASIC_MS41 = { Fuel: /^ip_ti(b|_ivvt)__n__maf$/, Spark: /^ip_ig(a_ivvt|ab|ab_cat_var)__n__maf$/ };
@@ -2829,7 +2839,7 @@ function xdfRefresh() {
   const first = basic.filter(g => g.list.length), count = l => l.reduce((n, g) => n + g.list.length, 0);
   xdf.groups = first.concat(adv);
   $("tuneTree").innerHTML = '<div id="treeChanged"></div>'
-    + `<details class="tn-part" open><summary class="tn-sec basic">BASIC (${count(first)})<i>Air, fuel, spark and boost, for power or response</i></summary>`
+    + `<details class="tn-part" open><summary class="tn-sec basic">BASIC (${count(first)})<i>Air, fuel, spark, boost and the other maps a street tune changes</i></summary>`
     + (first.length ? first.map((g, n) => `<details data-group="${n}" open><summary>${g.name} (${g.list.length})</summary>${g.list.map(itemButton).join("")}</details>`).join("") : '<p class="note">This definition names no map that clearly belongs here.</p>') + "</details>"
     + `<details class="tn-part" open><summary class="tn-sec adv">ADVANCED (${count(adv)})<i>Limits, VANOS, knock, torque, corrections, idle, sensors and everything else</i></summary>`
     + adv.map((g, n) => `<details data-group="${first.length + n}"><summary>${esc(g.name)} (${g.list.length})</summary></details>`).join("") + "</details>";
