@@ -28,9 +28,10 @@ EWS_ORIGINALS = {
     "430066": [("Jump", 0x600D8, "DA 0A 64 DD"),
                ("Code", 0x53BF8, "00 00 FF FF FF FF FF FF"),
                ("DTC",  0x70A77, "02")],
-    "430056": [("Jump", 0x57D76, "DA 0B 40 20"),
-               ("Code", 0x53BB2, "00 00 FF FF FF FF FF FF"),
-               ("DTC",  0x70A14, "02")],
+    "430056": [("Jump",  0x57D76, "DA 0B 40 20"),              # Method A (trampoline)
+               ("Code",  0x53BB2, "00 00 FF FF FF FF FF FF"),  # Method A stub free space
+               ("Entry", 0x32040, "88 70 88 60 8A 19 02 90"),  # Method B entry patch (in place)
+               ("DTC",   0x70A14, "02")],
     "430037": [("Jump", 0x54E8C, "DA 0B 5A 1C"),
                ("Code", 0x5350C, "00 00 FF FF FF FF FF FF"),
                ("DTC",  0x7099B, "02")],

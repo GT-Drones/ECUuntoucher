@@ -437,11 +437,11 @@
 
         <h2>Removing EWS (the immobiliser), for a car you own</h2>
         <p>The EWS delete is already on this page, on the <b>Patches</b> tab in the list on the left. It's called <b>Immobilizer (EWS) Bypass</b>. It makes the DME stop needing the immobiliser handshake, so a swapped or bench-run ECU will give fuel and spark. Use it only on an engine or car you own.</p>
-        <p>The Patches tab appears only when you've loaded an <b>MS43, MS42 or MS41</b> file, and the EWS delete bytes are worked out only for <b>MS43 (430069)</b> and <b>MS42 (0110C6)</b> so far. For other ECUs see the EWS delete column in the <a href="https://github.com/GT-Drones/ECUuntoucher#readme">README table</a>.</p>
+        <p>The Patches tab appears only when you've loaded an <b>MS43, MS42 or MS41</b> file, and the EWS delete bytes are worked out for <b>MS43 (430069 and 430056)</b> and <b>MS42 (0110C6)</b> so far. For <b>430056</b> there are two options, <b>Method A</b> (standard public EWS delete, recommended) and <b>Method B</b> (entry-patch EWS delete, as seen in a captured tune) — both achieve the same thing and both recompute the checksums; pick either. For other ECUs see the EWS delete column in the <a href="https://github.com/GT-Drones/ECUuntoucher#readme">README table</a>.</p>
         <ol>
           <li><b>Open your file.</b> Load the .bin in the Inspect tab (the Patches tab uses that same file), or choose it under "Target bin" on the Patches tab.</li>
           <li><b>Go to the Patches tab</b> and press "Load built-in patch template". The patch list appears.</li>
-          <li><b>Tick "Immobilizer (EWS) Bypass".</b></li>
+          <li><b>Tick the EWS delete.</b> On most files it's "Immobilizer (EWS) Bypass"; on 430056 pick <b>Method A</b> (recommended) or <b>Method B</b> — either one.</li>
           <li><b>Tick "Allow unverified patches".</b> The EWS bytes come from open-source patchers and match every stock read we have, but haven't been proven on a running car, so the page makes you confirm this.</li>
           <li><b>Press "Apply selected & fix checksums"</b>, then download the patched .bin. The page corrects the checksums and makes a new file; it does not touch the bootloader or the ISN.</li>
           <li><b>Flash it</b> from the Flash tab or on the bench, on a spare first.</li>
@@ -3816,6 +3816,38 @@ const PATCH_BUILTIN_MS42 = {
       fix_checksums: ["boot", "program"], bypass_checksums: ["calibration"] }
   ]
 };
+// MS43 software 430056 (5WK90015/5WK90017) has two EWS-delete options. Both were
+// confirmed against a genuine stock 430056 reference read and both recompute to
+// valid boot/program/cal CRC16. Method A is the standard public-patcher trampoline
+// (recommended); Method B writes the same authorise-and-return stub in place at the
+// immobiliser routine entry (as found in a captured running 430056 tune). Same
+// result. verified=false (not bench-tested on a car here) — tick the unverified box.
+const PATCH_BUILTIN_MS43_430056 = {
+  format: PATCH_FORMAT,
+  target: "Siemens MS43 (software 430056, 5WK90015/5WK90017)",
+  patches: [
+    { id: "ews_bypass_430056", name: "EWS delete — Method A: standard public EWS delete (recommended)",
+      description: "Program-side EWS delete for 430056. Method A: redirect the EWS-check call to a stub written in free space (the standard public-patcher trampoline). Recommended. Same result as Method B; both recompute boot/program/cal CRC16. Originals confirmed against a genuine stock 430056 read, NOT bench-tested on a car here — tick the unverified box and test on your own ECU. See findings/22.",
+      applies_to: { family: "MS43", cal_ver: "430056" }, verified: false, touches_mon: false,
+      edits: [
+        { section: "program", offset: 0x57D76, original: "DA 0B 40 20", patched: "DA 0D B2 3B", note: "Jump: redirect the EWS-check call to the stub" },
+        { section: "program", offset: 0x53BB2, original: "00 00 FF FF FF FF FF FF", patched: "DA 0B B8 3F 9E 19 DB 00", note: "Code: stub in free space, returns authorised" }
+      ],
+      fix_checksums: ["boot", "program"], bypass_checksums: [] },
+    { id: "ews_entry_patch_430056", name: "EWS delete — Method B: entry-patch EWS delete (as seen in captured tune)",
+      description: "Program-side EWS delete for 430056, done in place. Method B: overwrite the immobiliser routine's 8-byte entry (0x32040) with the same authorise-and-return stub, so it calls its helper (0x33FB8, left stock) and returns authorised — no trampoline. Same result as Method A; both recompute boot/program/cal CRC16. This is the variant found in a captured running 430056 tune. Only those 8 bytes change; 0x32048 on and the 0x33FB8 helper stay stock. NOT bench-tested on a car here — tick the unverified box. See findings/22.",
+      applies_to: { family: "MS43", cal_ver: "430056" }, verified: false, touches_mon: false,
+      edits: [
+        { section: "program", offset: 0x32040, original: "88 70 88 60 8A 19 02 90", patched: "DA 0B B8 3F 9E 19 DB 00", note: "Immobiliser routine entry patched in place: CALLS the 0x33FB8 helper, then RETS authorised" }
+      ],
+      fix_checksums: ["boot", "program"], bypass_checksums: [] },
+    { id: "cs_bypass", name: "Checksum Bypass",
+      description: "Calibration-side edit that disables the two calibration checksum checks so edited maps don't fault. Boot/program checksums are still corrected; only the calibration check is disabled.",
+      applies_to: { family: "MS43", cal_ver: "430056" }, verified: false, touches_mon: false,
+      edits: [{ section: "calibration", offset: null, original: "", patched: "", note: "cal checksum verify routine -> skip (fill from your dump)" }],
+      fix_checksums: ["boot", "program"], bypass_checksums: ["calibration"] }
+  ]
+};
 let pPatchset = null, patchFw = null, patchFwName = "";
 const pSay = m => { $("pStatus").textContent = m; };
 function pHexBytes(s) {
@@ -3917,10 +3949,16 @@ function renderPatchList() {
 }
 $("pBuiltin").onclick = () => {
   const d = patchSource();
-  const fam = d ? (detectVersion(d).family || "") : "";
-  const src = fam === "MS42" ? PATCH_BUILTIN_MS42 : PATCH_BUILTIN;
+  const v = d ? detectVersion(d) : {};
+  const fam = v.family || "";
+  const src = fam === "MS42" ? PATCH_BUILTIN_MS42
+            : (fam === "MS43" && v.calVer === "430056") ? PATCH_BUILTIN_MS43_430056
+            : PATCH_BUILTIN;
+  const label = src === PATCH_BUILTIN_MS42 ? "MS42 0110C6"
+              : src === PATCH_BUILTIN_MS43_430056 ? "MS43 430056 (Method A + Method B)"
+              : "MS43 430069";
   pPatchset = pPrep(JSON.parse(JSON.stringify(src)));
-  pSay(`Loaded built-in ${fam === "MS42" ? "MS42" : "MS43"} template (patches are blank templates).`);
+  pSay(`Loaded built-in ${label} patch list. Review the tags (applies / originals OK / UNVERIFIED) before applying.`);
   renderPatchList();
 };
 $("pFile").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const ps = JSON.parse(r.result); if (ps.format !== PATCH_FORMAT) throw new Error("not a " + PATCH_FORMAT + " file"); pPatchset = pPrep(ps); pSay(`Loaded ${f.name} (${(ps.patches||[]).length} patches).`); renderPatchList(); } catch (ex) { pSay("Patchset error: " + ex.message); } }; r.readAsText(f); };
