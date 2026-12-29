@@ -43,7 +43,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 | Correct checksums | ✅ | every family in the table below, except where it says otherwise |
 | Save | ✅ | always a new file; the original is never changed |
 | Binary patches | 🟡 | the engine works; MS43/MS42 EWS-delete patches are filled and original-checked on stock reads but not bench-tested (so still gated), checksum patches are blank templates |
-| K-line diagnostics | 🟡 | MS41, MS42, MS43. Ident and battery voltage; other live values and fault memory are untested on a car |
+| K-line diagnostics | 🟡 | MS41, MS42, MS43. Ident, battery voltage and reading faults (by name on the MS43); other live values and clearing faults are untested on a car |
 | Read a backup over the cable | 🟡 | read twice and compared; not yet proven on an ECU |
 | EEPROM programmer | 🟡 | needs a programmer you build yourself |
 | Write to a DME over the cable | ⚠️ | enabled for MS43 (full) + MS45 (cal), **untested on a real ECU** |
@@ -134,7 +134,7 @@ Pick your ECU at the top left. The tabs that don't apply to it disappear: K-line
 4. **Saving.** The page corrects the calibration checksums it knows, runs its checks and shows any warnings. It refuses to save a file whose checksums it can tell are wrong.
 5. **Fix checksums without editing.** "Fix calibration checksum" is the normal one. "Fix all checksums" also covers program and boot and asks first. On the MS45, only the first one applies.
 6. **Compare.** Hash several reads of one ECU to prove they are identical, or list the bytes that differ between two files.
-7. **K-line.** Connect a K-line cable to read the ident, battery voltage and, experimentally, live values and faults. Clearing faults asks first. The command sender sends whatever you type, and asks first for anything but its two known read-only requests.
+7. **K-line.** Connect a K-line cable to read the ident, battery voltage and stored faults (by name on the MS43) and, experimentally, live values. Clearing faults asks first. The command sender sends whatever you type, and asks first for anything but its two known read-only requests.
 8. **Notes and log.** Notes are kept in your browser for each ECU type. The log can be saved.
 
 Special files:
@@ -385,7 +385,7 @@ python ecutool.py virginize                                  explains what it ta
 
 python ecutool.py ident --port COM3
 python ecutool.py live --port COM3 [--all]                   battery voltage; --all is experimental
-python ecutool.py faults --port COM3 [--prg MS420DS0.prg] [--english]    experimental
+python ecutool.py faults --port COM3 [--prg MS420DS0.prg] [--english]    names built in for the MS43
 python ecutool.py faults-clear --port COM3 --yes
 python ecutool.py readmem --port COM3 --addr 0x48000 --len 64            experimental, read-only
 
@@ -404,7 +404,7 @@ python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570              hardwar
 - **First run:** you accept the terms once. For scripts, set `ECUTOOL_ACCEPT_TERMS=1`.
 - **The window** has buttons for reading a chip three times, ident, comparing, inspecting, listing the Basic maps, live values, faults and patches.
 
-**Tested:** `inspect` and `checksum` match the page, and `maps` lists the same Basic maps as the page for all eight MS42 and MS43 definitions (`tools/check_basic_maps.js`). The patch engine was tested on a made-up MS43 image, and the page, command line and window gave identical results. `fault-text` and `hw-lookup` were tested on real BMW files. **Not tested on a car:** `live --all`, `faults`, `faults-clear` and `readmem`. The rest of the window has only had a syntax check.
+**Tested:** `inspect` and `checksum` match the page, and `maps` lists the same Basic maps as the page for all eight MS42 and MS43 definitions (`tools/check_basic_maps.js`). The patch engine was tested on a made-up MS43 image, and the page, command line and window gave identical results. `fault-text` and `hw-lookup` were tested on real BMW files. `faults` was checked against a real MS43 (7519308) capture, not run on it since ([findings/24](findings/24_MS43_fault_memory.md)). **Not tested on a car:** `live --all`, `faults-clear` and `readmem`. The rest of the window has only had a syntax check.
 
 ## EEPROM programmer
 
