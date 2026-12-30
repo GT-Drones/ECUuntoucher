@@ -3475,17 +3475,35 @@ const FLASH_DRIVERS = {
     liveMemory: [0x0E000, 0x0FFFF],
     protect:    ["boot", "ews", "low"],              // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
-    // The top 16 bytes of each region (file 0x6FFF0 / 0x7FFF0) hold a 4-byte
-    // "block-valid" marker (90 48 24 42 program / 42 24 48 90 cal). The earlier
-    // belief (and both reference flashers) was that the boot writes these itself,
-    // so the writer skipped them. PROVEN WRONG on a real MS43 (2026-12-30): a
-    // byte-diff of the ECU before vs after a cal write showed the ONLY change was
-    // 0x7FFF0 going 42 24 48 90 -> FF FF FF FF, and with the marker gone the ECU
-    // booted but the application refused all diagnostics (0xff), across power
-    // cycles. The markers are stored data present in every stock dump and MUST be
-    // written. We therefore write each region in FULL (no writeEnd truncation);
-    // the markers come straight from the loaded image. The real CRC16 sit lower,
-    // inside the range (findings/10). (No writeEnd: drvWriteRanges uses region end.)
+    // The top 16 bytes of each region (file 0x6FFF0 program / 0x7FFF0 cal) hold a
+    // 4-byte "block-valid" marker (90 48 24 42 / 42 24 48 90). They are NOT
+    // written with a 07 02 data write — the ECU REFUSES that with status 0xB0
+    // (seen on a real MS43 2026-12-30: a full write with no truncation got 0xB0
+    // at flash 0x0EFFB0, the last block of the program region). The decompiled
+    // MS4x Flasher never writes them either: WriteFull writes only 393200 program
+    // bytes (file 0x10000 -> 0x6FFEF) and 65519 cal bytes (0x70000 -> 0x7FFEE),
+    // stopping before the marker. The marker is set by the trailing 07 0F FINALIZE
+    // routine (EraseFlash verify=true), which commits the sector. A cal write that
+    // (correctly) stops short but is never finalised leaves the marker FF and the
+    // application refuses all diagnostics (0xff) — that is the 2026-12 byte-diff
+    // (0x7FFF0 42 24 48 90 -> FF). So: truncate the data writes (writeEnd) AND
+    // finalize. The real CRC16 sit lower, inside the written range (findings/10).
+    writeEnd: { program: 0x6FFEF, cal: 0x7FFEE },   // last byte WRITTEN; the 16-byte marker above is set by the finalize
+    // Exact per-step DS2 flash sequence, faithful to the decompiled MS4x Flasher
+    // (Ms43Flasher.WriteFull / WritePartial, EcuFlasherBase). Each step: erase-arm
+    // (07 0F <erase>), prepare the sector (07 06 <prepare>, which can hold its
+    // reply up to 60 s while the physical erase runs), then write the region's
+    // file range (markers excluded via writeEnd). After the last step, finalize
+    // (07 0F <finalize> with verify, resp[8]==1) commits the block and writes its
+    // valid-marker. NOTE the full-flash cal step erases 0x90000 but prepares
+    // 0x70000 — a documented quirk of the reference (EraseAndPrepare "erase
+    // 0x90000 / prepare 0x70000"); replicated verbatim rather than "cleaned up".
+    ds2WriteSeq: {
+      full: [ { erase: 0x90000, prepare: 0x90000, region: "program" },
+              { erase: 0x90000, prepare: 0x70000, region: "cal" } ],
+      cal:  [ { erase: 0x70000, prepare: 0x70000, region: "cal" } ],
+      finalize: 0x70000
+    },
     // Security access IS required to erase/write (correction: the earlier "no
     // seed/key" was true for READ only). The algorithm is weak and fully public
     // — not a secret BMW key — but the handshake is mandatory; erase returns
@@ -3956,33 +3974,52 @@ async function flRun() {
     if (ds2) { say("Unlocking (DS2 security access)..."); await ds2Unlock(drv); }
     else { await kwp([0x10, 0x85]); say("Programming session open."); }
 
-    // 3. erase + write + verify, region by region.
-    for (const [a, b] of ranges) {
-      if (flAbort) throw new Error("aborted");
-      const len = b - a + 1, data = flFw.slice(a, b + 1);
-      if (ds2) {
-        const flash0 = fileToFlash(drv, a);
-        status(`Erase ${hx(flash0)}`); say(`Erasing flash ${hx(flash0)} (file ${hx(a)}-${hx(b)})...`);
-        await ds2Erase(drv, flash0);
-        await ds2Routine(drv, [...drv.ds2Flash.prepare, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x00], "prepare", flash0, 65000);  // long timeout: ECU holds the reply until the erase finishes
-        say(`Writing file ${hx(a)}-${hx(b)} -> flash ${hx(flash0)}...`);
-        await ds2WriteRegion(drv, a, b);
+    // 3. erase + write, following the exact per-ECU sequence.
+    if (ds2) {
+      // MS43 DS2: faithful to the decompiled MS4x Flasher (drv.ds2WriteSeq).
+      // Per step: erase-arm (07 0F) -> prepare the sector (07 06, long timeout)
+      // -> write the region's file range (markers EXCLUDED via writeEnd, because
+      // the ECU refuses a direct write to them with 0xB0). After the last step a
+      // single finalize (07 0F verify, resp[8]==1) commits the block and writes
+      // its valid-marker.
+      const seq = drv.ds2WriteSeq && (drv.ds2WriteSeq[$("flMode").value] || drv.ds2WriteSeq.cal);
+      if (!seq) throw new Error("no DS2 write sequence defined for this ECU/mode");
+      for (const step of seq) {
+        if (flAbort) throw new Error("aborted");
+        const reg = drv.regions[step.region];
+        const fa = reg[0], fb = (drv.writeEnd && drv.writeEnd[step.region] != null) ? drv.writeEnd[step.region] : reg[1];
+        const wlen = fb - fa + 1, flashA = fileToFlash(drv, fa);
+        status(`Erase ${hx(step.erase)}`); say(`Erasing/arming flash ${hx(step.erase)}...`);
+        await ds2Erase(drv, step.erase, false);
+        say(`Preparing sector ${hx(step.prepare)} (the erase can hold the reply up to 60 s)...`);
+        await ds2Routine(drv, [...drv.ds2Flash.prepare, (step.prepare >> 16) & 0xFF, (step.prepare >> 8) & 0xFF, step.prepare & 0xFF, 0x00], "prepare", step.prepare, 65000);
+        say(`Writing ${step.region} file ${hx(fa)}-${hx(fb)} -> flash ${hx(flashA)} (${wlen} bytes; the top block-valid marker is not written here — the finalize sets it)...`);
+        await ds2WriteRegion(drv, fa, fb);
         if (fastVerify) {
-          say(`  fast verify: trusting the per-block write acks (resp[8]==1); full read-back skipped for file ${hx(a)}-${hx(b)}.`);
+          say(`  fast verify: trusting the per-block write acks (resp[8]==1); read-back skipped for file ${hx(fa)}-${hx(fb)}.`);
         } else {
-          say(`Verifying ${hx(a)}-${hx(b)}...`);
-          const back = await ds2MemRead(drv.ds2Flash.addr, flash0, len);
+          say(`Verifying ${hx(fa)}-${hx(fb)}...`);
+          const back = await ds2MemRead(drv.ds2Flash.addr, flashA, wlen);
           let ok = true;
-          for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at flash ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
-          if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
-          say(`  file ${hx(a)}-${hx(b)} verified OK.`);
+          for (let i = 0; i < wlen; i++) if (back[i] !== flFw[fa + i]) { ok = false; say(`  MISMATCH at flash ${hx(flashA + i)}: wrote ${h16(flFw[fa + i])}, read ${h16(back[i])}`); break; }
+          if (!ok) throw new Error("verify failed at " + hx(flashA) + " — NOT resetting; power stays on, re-flash");
+          say(`  file ${hx(fa)}-${hx(fb)} verified OK.`);
         }
-      } else {
-        // MS45 KWP2000 cal flash, wired to the telegrams decoded from ms450ds0.prg
-        // (drv.kwpFlash), NOT generic UDS. Sequence: erase (11 01) -> set address
-        // (31 02 <flash3> 06 00 00 00) -> stream TransferData (0x34) -> signature
-        // check (31 09 02). MS45 addresses flash 1:1 with the file (no flashMap).
-        // LOWER CONFIDENCE than MS43: this sequence is decoded, not simulator-proven.
+      }
+      // finalize: commits the last block and writes its valid-marker (resp[8]==1).
+      // Without it the ECU stays in boot mode after reset — IDENTIFY answers but
+      // the application services (fault memory, live values) refuse with 0xff.
+      status("Finalize"); say(`Finalizing (commit + block-valid marker) at flash ${hx(drv.ds2WriteSeq.finalize)}...`);
+      await ds2Erase(drv, drv.ds2WriteSeq.finalize, true);
+      say("  block finalized.");
+    } else {
+      // MS45 KWP2000 cal flash, telegrams decoded from ms450ds0.prg (drv.kwpFlash),
+      // NOT generic UDS: erase (11 01) -> set address (31 02 <flash3> 06 00 00 00)
+      // -> stream TransferData (0x34) -> signature check (31 09 02). MS45 addresses
+      // flash 1:1 with the file. LOWER CONFIDENCE: decoded, not simulator-proven.
+      for (const [a, b] of ranges) {
+        if (flAbort) throw new Error("aborted");
+        const len = b - a + 1, data = flFw.slice(a, b + 1);
         const kf = drv.kwpFlash, flash0 = fileToFlash(drv, a);
         status(`Erase ${hx(flash0)}`); say(`Erasing cal ${hx(a)}-${hx(b)} (MS45 KWP)...`);
         await kwp([...kf.erase], 20000);                                                   // FLASH_LOESCHEN 11 01
@@ -3994,7 +4031,7 @@ async function flRun() {
         }
         await kwp([...kf.signature, 0x02]);                                                // FLASH_SIGNATUR_PRUEFEN 31 09 02
         if (fastVerify) {
-          say(`  fast verify: trusting the TransferData acks + signature check; full read-back skipped for ${hx(a)}-${hx(b)}.`);
+          say(`  fast verify: trusting the TransferData acks + signature check; read-back skipped for ${hx(a)}-${hx(b)}.`);
         } else {
           say(`Verifying ${hx(a)}-${hx(b)}...`);
           const back = await flReadMem(flash0, len);
@@ -4004,19 +4041,6 @@ async function flRun() {
           say(`  ${hx(a)}-${hx(b)} verified OK.`);
         }
       }
-    }
-
-    // 3b. finalize (DS2). The real MS4x Flasher ends every cal/full write with
-    // EraseFlash(cal, true) — a 0x07 0F routine that COMMITS the programmed block
-    // (not a re-erase; the boot marks it valid), requiring resp[8]==1. Without it
-    // the ECU keeps the block unfinalized and stays in boot mode after reset:
-    // IDENTIFY answers but the application services (fault memory, live values)
-    // refuse with 0xff. Observed on a real MS43, 2026-12-30.
-    if (ds2 && drv.regions && drv.regions.cal) {
-      const calFlash = fileToFlash(drv, drv.regions.cal[0]);
-      status("Finalize"); say(`Finalizing the programmed block at flash ${hx(calFlash)}...`);
-      await ds2Erase(drv, calFlash, true);
-      say("  block finalized.");
     }
 
     // 4. reset
