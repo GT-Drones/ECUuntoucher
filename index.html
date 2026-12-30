@@ -281,7 +281,7 @@
       <button id="lvCsv">Save CSV</button>
       <div style="margin-top:6px"><button id="fsRead" disabled>Read fault memory</button>
         <button id="fsClear" disabled>Clear fault memory</button></div>
-      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" picks the MS42 or MS43 layout from the length of the reply and shows only the raw bytes if neither fits, and is experimental. Fault memory uses the requests from the MS42/MS43 diagnostic files; reading was checked against a real MS43 (7519308) on the bench, and MS43 faults are shown by name. Clearing faults has not been tested. Writing to the ECU is on the Flash tab, enabled but untested on a real ECU.</p>
+      <p class="note">Only the ECU id and the "general values" request are documented. The battery voltage is the only value with a documented position per ECU. "All values" picks the MS42 or MS43 layout from the length of the reply and shows only the raw bytes if neither fits, and is experimental. Fault memory uses the requests from the MS42/MS43 diagnostic files; reading was checked against a real MS43 (7519308) on the bench, and MS43 faults are shown by name. Clearing faults has not been tested. Writing to the ECU is on the Flash tab; the MS43 full flash has been proven on the bench once (MS45 is still untested).</p>
     </fieldset>
       <fieldset>
       <legend>DS2 command sender</legend>
@@ -294,7 +294,7 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED but UNTESTED on a real ECU.</b> It is open for <b>MS43</b> (full flash, over DS2) and <b>MS45</b> (calibration only, over KWP2000) at the owner's request. These paths are <b>decoded and simulator-checked</b> but have <b>not been proven on real silicon</b>. <b>A bad or interrupted write can permanently brick the ECU.</b> Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run). <b>MS45 is a step less proven than MS43</b> (its write sequence is decoded but not simulator-checked, and the page can't recompute its cal checksum/RSA signature — the image must already be correct).</p>
+  <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED. A bad or interrupted write can permanently brick the ECU.</b> <b>MS43</b> full flash over DS2 has been <b>proven on a real ECU once</b> (software 430056, on the bench, 2026-12-30, at 38400 baud): it recovered a DME an earlier failed write had left non-running — both block-valid markers were set and the application answered afterwards (ECU id, general values and fault memory). That is <b>one ECU, bench only (engine not run)</b>; it is not a guarantee for yours. <b>MS45</b> (calibration only, over KWP2000) is still <b>decoded and simulator-only — not proven on real silicon</b>, and the page can't recompute its cal checksum/RSA signature (the image must already be correct). Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run).</p>
   <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
@@ -315,10 +315,10 @@
     <select id="flBaud" style="max-width:340px">
       <option value="9600">9600 (standard &mdash; proven)</option>
       <option value="19200">19200 (2&times; &mdash; experimental)</option>
-      <option value="38400">38400 (4&times; &mdash; experimental)</option>
+      <option value="38400">38400 (4&times; &mdash; bench-proven)</option>
       <option value="50000">50000 (~5&times; &mdash; experimental, needs a capable adapter)</option>
     </select></div>
-  <p class="note" id="flBaudNote" style="margin:3px 0 0">The MS4x bootloader supports a faster K-line baud (switch telegram <code>91&nbsp;&lt;bps&gt;&nbsp;00</code>, decoded from the MS4x Flasher). It is <b>decoded but not proven on silicon here</b>, so 9600 is the default. A faster rate is switched <b>before the backup</b>, proven by a read, and <b>falls back to 9600</b> on any problem (nothing is written yet). Above 38400 depends on your USB&ndash;serial adapter. Keep 9600 for a critical recovery flash until you&rsquo;ve bench-proven a faster rate on a spare.</p>
+  <p class="note" id="flBaudNote" style="margin:3px 0 0">The MS4x bootloader supports a faster K-line baud (switch telegram <code>91&nbsp;&lt;bps&gt;&nbsp;00</code>, decoded from the MS4x Flasher). <b>38400 has now driven a full MS43 flash on a real ECU</b> (2026-12-30; the backup read back byte-for-byte identical to a 9600 read), but 9600 stays the default because adapters vary. A faster rate is switched <b>before the backup</b>, proven by a read, and <b>falls back to 9600</b> on any problem (nothing is written yet). Above 38400 depends on your USB&ndash;serial adapter; prove your own adapter on a spare before trusting it for a critical flash.</p>
   <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flFastVerify" style="width:auto;min-width:0;margin-right:5px">Fast verify &mdash; trust the per-block write acks and skip the full read-back (about half the time; the finalize still runs)</label></div>
   <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
   <div style="margin-top:6px">
@@ -341,7 +341,7 @@
     <section class="tab" id="tab-patches">
       <fieldset>
       <legend>Binary patches &mdash; checkbox patching (version-locked)</legend>
-      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (now enabled for MS43/MS45 but untested on a real ECU) or on the bench.</p>
+      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (enabled for MS43/MS45; the MS43 full flash is bench-proven, MS45 is untested) or on the bench.</p>
       <div><label>Patchset JSON:</label><input type="file" id="pFile" accept=".json">
         <button id="pBuiltin">Load built-in patch template</button></div>
       <div style="margin-top:4px"><label>Target bin:</label><input type="file" id="pFw">
@@ -481,7 +481,7 @@
         <p>"Save tune file" stores only your changes. To continue, open the original .bin again and choose the tune file under "Load tune file". It loads only if the software, the definition and every original value match. You can't flash a tune file; use "Save edited file" for that.</p>
 
         <h2>Writing the file to the ECU</h2>
-        <p class="warn"><b>The cable writer is untested on a real ECU, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
+        <p class="warn"><b>The MS43 full flash is bench-proven on one ECU; MS45 and other cases are untested, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
         <ul>
           <li><b>MS43</b> can be written over the cable, <b>MS45</b> only its calibration. Connect the cable in the K-line tab, then choose the file and "Calibration only" in the Flash tab, tick the box and press "Write to ECU". The page first reads a backup, and compares every byte after writing. For the MS45, the K-line tab is hidden, and connecting to one is unconfirmed.</li>
           <li><b>MS42, MS41 and M5.2:</b> the Flash tab checks the file, but you write it on the bench with other equipment.</li>
@@ -2092,7 +2092,7 @@ function changedRanges(a, b) {
 async function sha256Bytes(u8) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", u8))).replace(/ /g, ""); }
 const ask = msg => (typeof confirm === "function" ? confirm(msg) : false);
 const WRITE_CHECKLIST = "BEFORE YOU WRITE THIS TO A DME:\n" +
-  "- !! UNTESTED ON A REAL ECU. This write path is decoded and simulator-checked but has NOT been proven on real silicon. A bad or interrupted write can permanently brick the ECU. Use a SPARE, on a car you own.\n" +
+  "- !! HIGH RISK — a bad or interrupted write can permanently brick the ECU. The MS43 full flash has been proven on a real ECU once (software 430056, on the bench); MS45 and every other case are still simulator-only and unproven. Use a SPARE, on a car you own.\n" +
   "- Keep an untouched backup of the original (read twice, compare hashes).\n" +
   "- Practise on a spare DME with the same hardware number first.\n" +
   "- Stable 12 V supply or charger, ignition on, engine off, laptop must not sleep. An interrupted write can leave the ECU unable to start or talk.\n" +
@@ -2211,7 +2211,7 @@ function preWriteCheck(orig, out) {
     if (bootDiff.length) warn.push(`the BOOTLOADER area differs from the original at ${bootDiff.slice(0, 3).map(([a, b]) => hx(a) + "-" + hx(b)).join(", ")}; it holds immobilizer data, is one-time programmable, needs boot-mode flashing and can desync the EWS`);
     const monHit = changedRanges(orig, out).some(([a, b]) => CS_MS43_ADD.some(x => a <= x.at + 3 && b >= x.at));
     warn.push("the two 32-bit _mon addition checksums are preserved as stored, not recomputed here" + (monHit ? "; your edits touch their stored bytes, so correct them with a bench-verified tool" : "; if you changed any monitoring (_mon) parameter, correct them with a bench-verified tool"));
-    warn.push("the MS43 cable writer in the Flash tab is enabled but has not been proven on a real ECU, so use it on a spare DME first");
+    warn.push("the MS43 cable writer in the Flash tab: the full flash is bench-proven on one ECU, but a bad write can still brick it, so use a spare DME first");
   } else if (v.family === "MS45") {
     const s = ms45Status(out);
     if (!s.crcOk) stop.push(`the calibration CRC-32 is wrong (stored ${h32(s.crcStored)}, should be ${h32(s.crcCalc)}). Use "Fix calibration checksum"`);
@@ -3434,9 +3434,11 @@ $("mapSave").onclick = async () => {
 //  DS2 telegrams, addressing and security unlock. For MS43 these are now
 //  RESOLVED (findings/19) from two independent public flashers (nfsx/ms42-wiki
 //  and a decompile of the MS4x Flasher) and proved to round-trip against a
-//  simulated ECU, but they are NOT bench-proven on real silicon. The writer is
-//  ENABLED (procedure.verified true) at the owner's request; it is untested on a
-//  real ECU, so every safeguard stays in force and the UI warns loudly.
+//  simulated ECU. The MS43 FULL flash is now bench-proven once on a real ECU
+//  (software 430056, 2026-12-30, 38400 baud — recovered a non-running DME, both
+//  block-valid markers set, app answered); that is one ECU, bench only. The writer
+//  is ENABLED (procedure.verified true) at the owner's request; a bad write can
+//  still brick the ECU, so every safeguard stays in force and the UI warns loudly.
 //  CORRECTION: flashing MS43 DOES require a security-access unlock (seed
 //  90 "BMW" nonce -> key; erase returns 0xA2 without it). The earlier
 //  "no seed/key" was true for READING only. The key algorithm is weak and
@@ -3448,7 +3450,8 @@ $("mapSave").onclick = async () => {
 const FLASH_DRIVERS = {
 
   // ---- MS43 : Siemens, M54. DS2 program-flash. Field encoding RESOLVED
-  //      (findings/19); writer ENABLED at owner's request, untested on real silicon. --
+  //      (findings/19); writer ENABLED at owner's request. FULL FLASH bench-proven
+  //      once (430056, 2026-12-30); cal-only/MS45 still unproven on real silicon. --
   ms43: {
     name: "Siemens MS43 / MS430069",
     transport: "ds2-obd",
@@ -3531,7 +3534,7 @@ const FLASH_DRIVERS = {
       write:   [0x07, 0x02],      //  07 02 <A2 A1 A0> <n> ..  n<=118; skip FF FF; resp[8]==1
       reset:   [0x11, 0x00]
     },
-    procedure:  { verified: true, benchProven: false },   // UNLOCKED at the repo owner's request (knowingly accepting the risk on his own ECUs). Field encoding + flash/file map are RESOLVED and simulator-proven (findings/19) but NOT bench-proven on real silicon: a bad or interrupted write can brick the ECU. All safeguards stay (mandatory backup, ident, checksum report, arming checkbox, read-back verify). Bench-test guidance in BENCH_TEST_MS43.md.
+    procedure:  { verified: true, benchProven: { full: true, cal: false } },   // FULL FLASH bench-proven once on a real MS43 (software 430056, 2026-12-30, 38400 baud): recovered a non-running ECU, both block-valid markers set, app answered (id 7519308, values + faults). One ECU, bench only (engine not run); cal-only as a standalone run is not separately proven. Field encoding + flash/file map resolved and simulator-proven (findings/19). A bad or interrupted write can still brick the ECU, so all safeguards stay (mandatory backup, ident, checksum report, arming checkbox, read-back verify). Bench-test record in BENCH_TEST_MS43.md.
     // Page cannot compute MS43 program/calibration checksums; the image must
     // already carry correct ones from the tool that built it. Boot cs only.
     canComputeChecksum: false,
@@ -3933,7 +3936,7 @@ async function flRun() {
   }
 
   say(WRITE_CHECKLIST);
-  if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis is experimental and unproven on your hardware. Proceed?`)) { say("Cancelled."); return; }
+  if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis can permanently brick the ECU if anything is wrong, and it has not been proven on your ECU. Proceed?`)) { say("Cancelled."); return; }
 
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
   const ds2 = drv.transport === "ds2-obd";

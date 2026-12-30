@@ -1,9 +1,24 @@
-# MS43 OBD flash — resolved field encoding (bench-pending)
+# MS43 OBD flash — resolved field encoding (full flash bench-proven 2026-12-30)
 
 This note resolves the one thing that was still missing before an MS43 flash
 could be bench-tested: the **exact telegram field-encoding and the flash↔file
 address mapping**. It is written so the writer can be proven on a spare DME and,
 only then, un-gated.
+
+> **Update 2026-12-30 — full flash bench-proven.** An MS43 **full flash over DS2**
+> ran end to end on a real MS43 ECU (software **430056**) at **38400 baud** and
+> recovered it after an earlier failed write had left it non-running. Sequence:
+> full backup → security unlock → erase/prepare/write program (393200 B) →
+> erase/prepare/write cal (65519 B) → finalize/commit → post-finalize integrity
+> check → reset. Both block-valid markers were set (program `90 48 24 42` @ flash
+> `0x0EFFF0`, cal `42 24 48 90` @ `0x07FFF0`) and the application answered: ECU id
+> reads `7519308`, general values and fault memory respond. **Scope of the proof:
+> one ECU, bench only (engine not run).** MS43 cal-only as a standalone run, and
+> MS45, remain unproven. The earlier failed attempt had committed only the cal
+> block, not the program block; the fix was to erase/prepare/commit **both** (the
+> second `0x90000` erase after the program write commits the program block, by
+> analogy with the proven cal commit). The "shipped inert / simulator-only" notes
+> below are historical.
 
 **The writer is still shipped inert** (`procedure.verified = false`). Nothing
 here unlocks it. Resolving the encoding and proving it against a *simulated* ECU
@@ -217,9 +232,15 @@ written.
   image's mapped program and calibration regions, and the boot/EWS region is
   untouched. This proves the encoding is self-consistent and the addressing is
   right; it does **not** prove it against real silicon.
-- **Still needs the bench (why `verified:false`):** real timing, the erase
-  sub-status on a live AM29F400, the cal-erase address discrepancy above, and a
-  read-back/restore on a spare DME. See `BENCH_TEST_MS43.md`.
+- **Now proven on the bench (2026-12-30):** a full flash ran on a real MS43
+  (software 430056) at 38400 baud — real timing, the live erase sub-status, the
+  prepare/erase sequence, the finalize/commit and both block-valid markers all
+  behaved as decoded, and the ECU booted and answered afterwards. See the dated
+  update at the top and `BENCH_TEST_MS43.md`.
+- **Still open:** MS43 cal-only as a standalone run (the full flash exercises the
+  cal write and finalize, but not the cal-only sequence that starts by erasing
+  `0x70000`), the engine actually running on the recovered ECU, and any ECU other
+  than this one.
 
 Sources: `grantUser/ms4x-flasher` (decompiled MS4x Flasher), `emdzej/ms42-wiki`
 (nfsx DS2 spec), and this repo's `findings/08` and `findings/10`. The two
@@ -244,7 +265,7 @@ markers, prepare timeout, finalize or security re-assert):
    a simulated chunked stream (byte-identical out; ~115 ms vs ~300 ms+ per call;
    a genuinely partial reply still falls back to the timeout).
 
-2. **Programming baud (opt-in; decoded, NOT bench-proven).** The MS4x bootloader
+2. **Programming baud (opt-in; 38400 now bench-proven).** The MS4x bootloader
    supports a faster K-line baud. From the decompiled flasher (`Baudrate.cs`) the
    switch telegram is `91 <b2 b1 b0> 00` — 24-bit bps big-endian after `0x91`,
    wrapped as an ordinary DS2 telegram to `0x12` (e.g. 38400 → `12 08 91 00 96 00
@@ -254,8 +275,16 @@ markers, prepare timeout, finalize or security re-assert):
    proves the link with a 1-byte read. It runs **before the backup** (nothing
    written yet) and **falls back to 9600** on any failure, and the port is
    restored to 9600 in `finally`. Default stays 9600; rates above 38400 depend
-   on the USB-serial adapter. Treat as decoded-not-proven — bench it on a spare
-   before trusting a fast rate for a real flash.
+   on the USB-serial adapter. **38400 is now bench-proven:** it drove the full
+   recovery flash on 2026-12-30, and the backup read at 38400 was byte-for-byte
+   identical (same SHA-256) to one read at 9600, so the faster link returns the
+   same bytes. 9600 stays the default because adapters vary; bench a rate above
+   38400 on a spare before trusting it for a real flash.
+
+**Measured on the bench (2026-12-30).** The whole 38400 run — full backup, write
+of both blocks, and read-back of both — finished in **under 17 minutes**
+(upper bound from the bench log timestamps, not an instrumented measurement).
+That is the full flash; a calibration-only write is roughly 8× less data.
 
 3. **Fast verify (opt-in; default off).** The real flasher does not read back —
    it relies on the per-block write acks (`resp[8]==1`, already enforced in
