@@ -294,7 +294,7 @@
     <section class="tab" id="tab-flash">
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
-  <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED but UNTESTED on a real ECU.</b> It is open for <b>MS43</b> (full flash, over DS2) and <b>MS45</b> (calibration only, over KWP2000) at the owner's request. These paths are <b>decoded and simulator-checked</b> but have <b>not been proven on real silicon</b>. <b>A bad or interrupted write can permanently brick the ECU.</b> Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check, checksum report and read-back verify stay in force. <b>MS45 is a step less proven than MS43</b> (its write sequence is decoded but not simulator-checked, and the page can't recompute its cal checksum/RSA signature — the image must already be correct).</p>
+  <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED but UNTESTED on a real ECU.</b> It is open for <b>MS43</b> (full flash, over DS2) and <b>MS45</b> (calibration only, over KWP2000) at the owner's request. These paths are <b>decoded and simulator-checked</b> but have <b>not been proven on real silicon</b>. <b>A bad or interrupted write can permanently brick the ECU.</b> Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run). <b>MS45 is a step less proven than MS43</b> (its write sequence is decoded but not simulator-checked, and the page can't recompute its cal checksum/RSA signature — the image must already be correct).</p>
   <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
@@ -306,10 +306,20 @@
     </select></div>
   <div style="margin-top:4px"><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
   <div style="margin-top:4px"><label>Scope:</label>
-    <select id="flMode" style="max-width:280px">
-      <option value="cal">Calibration only</option>
-      <option value="full">Full: program + calibration (skips boot &amp; EWS/ISN)</option>
+    <select id="flMode" style="max-width:340px">
+      <option value="cal">Calibration only &mdash; use for tune changes (~64&nbsp;KB)</option>
+      <option value="full">Full: program + calibration &mdash; only for program/marker changes (~512&nbsp;KB, much slower)</option>
     </select></div>
+  <p class="note" id="flScopeNote" style="margin:3px 0 0">A tune edit only changes the <b>calibration</b>, so <b>Calibration only</b> is the normal choice &mdash; it moves ~8&times; less data than a full flash. Pick <b>Full</b> only when the program or boot-marker bytes changed (e.g. the 2026-12 marker recovery).</p>
+  <div style="margin-top:4px"><label>Link speed:</label>
+    <select id="flBaud" style="max-width:340px">
+      <option value="9600">9600 (standard &mdash; proven)</option>
+      <option value="19200">19200 (2&times; &mdash; experimental)</option>
+      <option value="38400">38400 (4&times; &mdash; experimental)</option>
+      <option value="50000">50000 (~5&times; &mdash; experimental, needs a capable adapter)</option>
+    </select></div>
+  <p class="note" id="flBaudNote" style="margin:3px 0 0">The MS4x bootloader supports a faster K-line baud (switch telegram <code>91&nbsp;&lt;bps&gt;&nbsp;00</code>, decoded from the MS4x Flasher). It is <b>decoded but not proven on silicon here</b>, so 9600 is the default. A faster rate is switched <b>before the backup</b>, proven by a read, and <b>falls back to 9600</b> on any problem (nothing is written yet). Above 38400 depends on your USB&ndash;serial adapter. Keep 9600 for a critical recovery flash until you&rsquo;ve bench-proven a faster rate on a spare.</p>
+  <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flFastVerify" style="width:auto;min-width:0;margin-right:5px">Fast verify &mdash; trust the per-block write acks and skip the full read-back (about half the time; the finalize still runs)</label></div>
   <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
   <div style="margin-top:6px">
     <button id="flWrite" disabled>Write to ECU</button>
@@ -624,6 +634,23 @@ $("ident").onclick = async () => {
 // while the ECU finishes the erase before answering (the real MS4x Flasher gives
 // it a 60 s window), so flash routines pass a long timeout — too short a window
 // catches a premature/partial reply and misreads the status.
+// A DS2 reply is [addr, len, data..., xor] where `len` counts the whole reply
+// frame and the XOR of all `len` bytes is 0. Once a complete, checksum-valid
+// reply has arrived after the K-line echo there is nothing more to wait for.
+// The old loop instead sat out a ~300 ms settle timeout on EVERY transaction;
+// across the thousands of telegrams in a flash/read that was tens of minutes of
+// pure idle waiting. This returns the identical bytes, just as soon as they are
+// all in. If the length/checksum never validates (an odd ECU, or a genuinely
+// partial reply) it falls through to the same timeout behaviour as before, so it
+// can only ever shorten the wait, never change what is returned.
+function dsReplyComplete(buf, echoLen) {
+  const n = buf.length - echoLen;
+  if (n < 2) return false;
+  const len = buf[echoLen + 1];
+  if (len < 3 || len > 255 || n < len) return false;
+  let x = 0; for (let i = 0; i < len; i++) x ^= buf[echoLen + i];
+  return x === 0;
+}
 async function ds2Transact(frame, timeoutMs = 1500) {
   const writer = port.writable.getWriter();
   const reader = port.readable.getReader();
@@ -633,6 +660,7 @@ async function ds2Transact(frame, timeoutMs = 1500) {
     const deadline = Date.now() + timeoutMs;
     let pending = null;                       // hold a single outstanding read() so we never
     while (Date.now() < deadline) {           // start a second read while one is in flight
+      if (dsReplyComplete(buf, frame.length)) break;   // whole reply is in — don't wait out the settle
       if (!pending) pending = reader.read();
       const r = await Promise.race([pending, sleep(300).then(() => "timeout")]);
       if (r === "timeout") { if (buf.length > frame.length) break; continue; }
@@ -3760,6 +3788,28 @@ async function ds2Unlock(drv) {
   if (!k.length || k[2] !== 0xA0) throw new Error("unlock key rejected");
   say("Security access granted.");
 }
+// Reopen the live K-line port at a new baud (8E1). Used by the experimental
+// programming-baud switch below.
+async function portReopen(bps) {
+  await port.close();
+  await port.open({ baudRate: bps, dataBits: 8, parity: "even", stopBits: 1 });
+}
+// Experimental: raise the K-line to a faster programming baud. The switch telegram
+// (91 <b2 b1 b0> 00, 24-bit bps big-endian) is DECODED from the MS4x Flasher
+// (Baudrate.cs) but NOT proven on silicon here — so it is opt-in, done BEFORE any
+// destructive step, verified by a read at the new rate, and the caller falls back
+// to 9600 on any failure (nothing is written yet, so a refusal is harmless).
+async function ds2SetBaud(drv, bps) {
+  const addr = drv.ds2Flash.addr;
+  const rep = await ds2Transact(ds2Frame(addr, [0x91, (bps >> 16) & 0xFF, (bps >> 8) & 0xFF, bps & 0xFF, 0x00]));
+  if (!rep.length || rep[2] !== 0xA0) throw new Error("ECU did not accept the baud switch (" + (rep.length ? h16(rep[2]) : "no reply") + ")");
+  await sleep(60);
+  await portReopen(bps);
+  await sleep(60);
+  const probe = (drv.regions && drv.regions.cal) ? fileToFlash(drv, drv.regions.cal[0]) : 0;   // read 1 byte to prove the link at the new rate
+  const chk = await ds2MemRead(addr, probe, 1);
+  if (!chk || chk.length !== 1) throw new Error("no answer after the baud switch");
+}
 // verify=false: start/erase a sector (return on 0xA0). verify=true: the FINALIZE
 // routine the real MS4x Flasher runs once after the last write (EraseFlash(cal,true)).
 // It is the same 0x07 0F telegram but it does NOT re-erase — it commits the
@@ -3869,7 +3919,16 @@ async function flRun() {
 
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
   const ds2 = drv.transport === "ds2-obd";
+  const fastVerify = !!($("flFastVerify") && $("flFastVerify").checked);
+  const wantBaud = ds2 ? parseInt(($("flBaud") && $("flBaud").value) || "9600", 10) : 9600;
+  let baudChanged = false;
   try {
+    // 0. optional faster programming baud (experimental; done before anything destructive)
+    if (ds2 && wantBaud > 9600) {
+      status("Baud"); say(`Raising the K-line to ${wantBaud} baud (experimental; falls back to 9600 on any problem)...`);
+      try { await ds2SetBaud(drv, wantBaud); baudChanged = true; say(`  link up at ${wantBaud} baud.`); }
+      catch (e) { say(`  baud switch did not take (${e.message}); staying at 9600. Nothing was written.`); try { await portReopen(9600); } catch (_) {} baudChanged = false; }
+    }
     // 1. backup
     status("Backup"); say("Reading a full backup before touching anything...");
     const backup = await obdReadImage(drv, "full"), bhash = await sha256Bytes(backup);
@@ -3908,12 +3967,16 @@ async function flRun() {
         await ds2Routine(drv, [...drv.ds2Flash.prepare, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x00], "prepare", flash0, 65000);  // long timeout: ECU holds the reply until the erase finishes
         say(`Writing file ${hx(a)}-${hx(b)} -> flash ${hx(flash0)}...`);
         await ds2WriteRegion(drv, a, b);
-        say(`Verifying ${hx(a)}-${hx(b)}...`);
-        const back = await ds2MemRead(drv.ds2Flash.addr, flash0, len);
-        let ok = true;
-        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at flash ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
-        if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
-        say(`  file ${hx(a)}-${hx(b)} verified OK.`);
+        if (fastVerify) {
+          say(`  fast verify: trusting the per-block write acks (resp[8]==1); full read-back skipped for file ${hx(a)}-${hx(b)}.`);
+        } else {
+          say(`Verifying ${hx(a)}-${hx(b)}...`);
+          const back = await ds2MemRead(drv.ds2Flash.addr, flash0, len);
+          let ok = true;
+          for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at flash ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
+          if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
+          say(`  file ${hx(a)}-${hx(b)} verified OK.`);
+        }
       } else {
         // MS45 KWP2000 cal flash, wired to the telegrams decoded from ms450ds0.prg
         // (drv.kwpFlash), NOT generic UDS. Sequence: erase (11 01) -> set address
@@ -3930,12 +3993,16 @@ async function flRun() {
           if ((off & 0xFFF) === 0) status(`Write ${hx(a)} ${off}/${len}`);
         }
         await kwp([...kf.signature, 0x02]);                                                // FLASH_SIGNATUR_PRUEFEN 31 09 02
-        say(`Verifying ${hx(a)}-${hx(b)}...`);
-        const back = await flReadMem(flash0, len);
-        let ok = true;
-        for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
-        if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
-        say(`  ${hx(a)}-${hx(b)} verified OK.`);
+        if (fastVerify) {
+          say(`  fast verify: trusting the TransferData acks + signature check; full read-back skipped for ${hx(a)}-${hx(b)}.`);
+        } else {
+          say(`Verifying ${hx(a)}-${hx(b)}...`);
+          const back = await flReadMem(flash0, len);
+          let ok = true;
+          for (let i = 0; i < len; i++) if (back[i] !== data[i]) { ok = false; say(`  MISMATCH at ${hx(flash0 + i)}: wrote ${h16(data[i])}, read ${h16(back[i])}`); break; }
+          if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
+          say(`  ${hx(a)}-${hx(b)} verified OK.`);
+        }
       }
     }
 
@@ -3961,7 +4028,10 @@ async function flRun() {
     say("FLASH ERROR: " + e.message);
     say("Do not power-cycle if a write was in progress and unverified. Re-connect and re-flash the same range, or recover from backup with a bench tool.");
     status("Flash failed");
-  } finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
+  } finally {
+    if (baudChanged) { try { await portReopen(9600); say("K-line restored to 9600 baud."); } catch (e) {} }
+    flBusy = false; $("flAbort").disabled = true; flRefresh();
+  }
 }
 $("flWrite").onclick = flRun;
 $("flAbort").onclick = () => { flAbort = true; say("Abort requested; will stop at the next safe point."); };
@@ -4052,7 +4122,14 @@ async function flReadBackup() {
            `Ignition ON, engine OFF, battery/charger on. The image is read TWICE and the two copies compared before any file is offered.\n\nStart the read?`)) { say("Cancelled."); return; }
   flBusy = true; flAbort = false; $("flAbort").disabled = false; flRefresh();
   const dl = (name, bin) => { const u = URL.createObjectURL(new Blob([bin], { type: "application/octet-stream" })); const an = document.createElement("a"); an.href = u; an.download = name; an.click(); URL.revokeObjectURL(u); };
+  const wantBaud = proto === "ds2" ? parseInt(($("flBaud") && $("flBaud").value) || "9600", 10) : 9600;
+  let baudChanged = false;
   try {
+    if (proto === "ds2" && wantBaud > 9600) {
+      say(`Raising the K-line to ${wantBaud} baud for the read (experimental; a read can't harm the ECU — falls back to 9600 on any problem)...`);
+      try { await ds2SetBaud(drv, wantBaud); baudChanged = true; say(`  link up at ${wantBaud} baud.`); }
+      catch (e) { say(`  baud switch did not take (${e.message}); reading at 9600.`); try { await portReopen(9600); } catch (_) {} baudChanged = false; }
+    }
     say(`--- Reading ${drv.name} ${scope} over ${proto.toUpperCase()} (pass 1 of 2) ---`);
     const r1 = await obdReadImage(drv, scope), h1 = await sha256Bytes(r1);
     say("Pass 1 SHA-256: " + h1);
@@ -4075,7 +4152,10 @@ async function flReadBackup() {
       status("Read unverified");
     }
   } catch (e) { say("READ ERROR: " + e.message); status("Read failed"); }
-  finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
+  finally {
+    if (baudChanged) { try { await portReopen(9600); say("K-line restored to 9600 baud."); } catch (e) {} }
+    flBusy = false; $("flAbort").disabled = true; flRefresh();
+  }
 }
 $("flRead").onclick = flReadBackup;
 flRefresh();

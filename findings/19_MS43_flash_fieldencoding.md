@@ -201,3 +201,44 @@ Sources: `grantUser/ms4x-flasher` (decompiled MS4x Flasher), `emdzej/ms42-wiki`
 (nfsx DS2 spec), and this repo's `findings/08` and `findings/10`. The two
 external repos are public reverse-engineering references; treat their
 bench-`[V]` tags as their authors' claims to confirm on our own hardware.
+
+## Transfer speed (2026-12-30)
+
+Kurt reported the live flash and read are slow. Three levers, worked up as a
+separate PR (speed only — no change to the proven telegram sequence, addresses,
+markers, prepare timeout, finalize or security re-assert):
+
+1. **Per-telegram settle timeout (the big one; always on now).** `ds2Transact`
+   used to sit out a ~300 ms timeout on *every* transaction before deciding the
+   reply was complete. A flash/read is thousands of telegrams (full flash ≈
+   7,600: ~3,900 writes + ~3,700 read-back), so that was ~30–40 min of pure
+   idle waiting. A DS2 reply is `[addr, len, data…, xor]` with `len` = whole
+   frame length and XOR of all `len` bytes = 0, so `dsReplyComplete()` detects a
+   complete, checksum-valid reply and returns the *identical* bytes immediately.
+   If the length/checksum never validates it falls back to the old timeout, so
+   it can only shorten the wait, never change what is returned. Verified against
+   a simulated chunked stream (byte-identical out; ~115 ms vs ~300 ms+ per call;
+   a genuinely partial reply still falls back to the timeout).
+
+2. **Programming baud (opt-in; decoded, NOT bench-proven).** The MS4x bootloader
+   supports a faster K-line baud. From the decompiled flasher (`Baudrate.cs`) the
+   switch telegram is `91 <b2 b1 b0> 00` — 24-bit bps big-endian after `0x91`,
+   wrapped as an ordinary DS2 telegram to `0x12` (e.g. 38400 → `12 08 91 00 96 00
+   00 <xor>`; 0x009600 = 38400). MS43 is K-line "set B": 9600 / 19200 / 38400 /
+   50000 / 107000 / 125000. Implemented as `ds2SetBaud()` + `portReopen()`: it
+   sends the switch, re-opens the Web Serial port at the new rate (8E1), and
+   proves the link with a 1-byte read. It runs **before the backup** (nothing
+   written yet) and **falls back to 9600** on any failure, and the port is
+   restored to 9600 in `finally`. Default stays 9600; rates above 38400 depend
+   on the USB-serial adapter. Treat as decoded-not-proven — bench it on a spare
+   before trusting a fast rate for a real flash.
+
+3. **Fast verify (opt-in; default off).** The real flasher does not read back —
+   it relies on the per-block write acks (`resp[8]==1`, already enforced in
+   `ds2Routine`) plus the finalize. `Fast verify` skips the full read-back,
+   roughly halving write time; the finalize still runs. Full read-back stays the
+   default/safe path.
+
+Plus a UI nudge: a tune edit only touches the **calibration**, so Scope =
+Calibration only (~64 KB) is the normal, ~8× cheaper choice; Full is only for
+program/boot-marker changes (like tonight's marker recovery).
