@@ -266,3 +266,35 @@ markers, prepare timeout, finalize or security re-assert):
 Plus a UI nudge: a tune edit only touches the **calibration**, so Scope =
 Calibration only (~64 KB) is the normal, ~8× cheaper choice; Full is only for
 program/boot-marker changes (like tonight's marker recovery).
+
+## The two 0x90000 erases in full-mode WriteFull, and why it is not a re-erase
+
+`Ms43Flasher.WriteFull` issues `EraseFlash(0x90000, false)` **twice** — once before
+the program write (line 65) and again before the calibration prepare (line 68) —
+and `EraseFlash(0x70000, true)` once at the end (line 71). Key points, from the
+source:
+
+- **`verify` is not a different telegram.** `EraseFlash(addr, verify)` always sends
+  `07 0F <addr> 00`; `verify` only decides whether the client checks the routine
+  sub-status `resp[8]==1` (see `EcuFlasherBase.EraseFlash`). So the "erase" and the
+  "finalize" are the *same ECU command* — the ECU acts on it according to the
+  sector's state. The second `0x90000` call (line 68) is `verify=false`, i.e. the
+  same form as the first, **not** a verify-finalize.
+- **It cannot be destroying the program.** Nothing after line 68 rewrites the
+  program, yet the real tool produces running ECUs across many cars. If that
+  second `07 0F 09 00 00` wiped the just-written program, the tool could never
+  work. So on this ECU a `07 0F` on a freshly-programmed bank commits/arms rather
+  than bulk-erases it. The exact flash-controller semantics are **not derivable**
+  from the decompile — this is inference from the tool's real-world success, not
+  proof.
+- The live code sends byte-identical telegrams: program/cal step erase
+  `07 0F 09 00 00 00` (full) / `07 0F 07 00 00 00` (cal-only), prepare
+  `07 06 <sector> 00`, finalize `07 0F 07 00 00 00` with `resp[8]==1`.
+
+Because that inference is load-bearing and the per-step read-back for the program
+runs *before* the second `0x90000` call, the writer now does a **post-finalize
+integrity check**: after the finalize it reads each block-valid marker (0x6FFF0 /
+0x7FFF0) and samples start/mid/end of each written body, and only reports success
+if all match. On failure it does **not** reset — it keeps the session so the
+commit can be retried without re-writing 512 KB. This turns the open marker
+question into a few-second verdict instead of a full diagnostic cycle.
