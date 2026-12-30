@@ -123,11 +123,25 @@ Not settled: the second pass was not kept, so nothing shows whether it also
 differed elsewhere. What the flash chip holds behind this window can't be seen
 over the cable; `FF` is taken from the stock files. The writer never touches it.
 
-## The block-valid markers at the top of each region (do not write them)
+## The block-valid markers at the top of each region (WRITE them — corrected)
 
-The write lengths above (program 393200, calibration 65519) stop short of the end
-of each region on purpose. The top 16 bytes of each flashed region hold a 4-byte
-marker, the same in every one of 13 stock `430069` reads:
+> **Correction 2026-12-30 (real MS43).** This section originally said to SKIP
+> these markers because "the boot writes them itself." That is **wrong** and it
+> bricked application mode on a real car. A byte-diff of the ECU immediately
+> before vs after a calibration write showed the **only** change in all 512 KB
+> was `0x7FFF0`: `42 24 48 90` → `FF FF FF FF`. With the marker gone the ECU
+> still answered IDENTIFY (boot) but **every application service returned `0xff`
+> (fault memory, live values), and a full power-cycle did not restore it** — the
+> marker is genuinely absent from flash, so the block reads invalid and the app
+> will not run. The boot does **not** recreate it. These markers are stored data
+> present in every stock dump and **must be written** from the image. The writer
+> now writes each region in full (the `writeEnd` truncation was removed). Both
+> public reference flashers skip the marker; for a cal-only/full OBD write that
+> appears to be a latent bug in them, not something to copy.
+
+The write lengths in the reference (program 393200, calibration 65519) stop short
+of the end of each region. The top 16 bytes of each region hold a 4-byte marker,
+the same in every one of 13 stock `430069` reads:
 
 | file offset | bytes | region |
 |---|---|---|
@@ -137,11 +151,11 @@ marker, the same in every one of 13 stock `430069` reads:
 They are byte-mirrors of each other, constant across cars (so not a per-car
 checksum), and each appears exactly once in the 512 KB image. nfsx/ms42-wiki
 describes the same pair on MS42 (`42 24 48 90` at the cal trailer, `90 48 24 42`
-at the program header) and reads them as **block-valid markers the boot software
-writes itself, not checksums**. Both reference flashers skip them, and so does
-this writer (`writeEnd` in the `ms43` driver). The real CRC16 sit lower, inside
-the written range (`findings/10`). After a bench write, read the region back: the
-ECU should have set the marker, and all three CRC16 should still verify.
+at the program header). They are **block-valid markers, not checksums** — but
+they are written data, not something the boot regenerates (see the correction
+above). This writer now flashes them from the image. The real CRC16 sit lower,
+inside the written range (`findings/10`). After a write, read the region back:
+the markers must read `90 48 24 42` / `42 24 48 90` and all three CRC16 verify.
 
 The calibration is 1:1. A **calibration-only** flash (file `0x70000–0x7FFFF`, or
 a 64 KB cal dump at src 0) is the low-risk path and the one to prove first.
