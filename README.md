@@ -58,7 +58,7 @@ The last column says how the ECU gets flashed with *this toolbox's* files. It is
 | [MS43X001](#ms43-and-ms43x) | community firmware for the MS43 | ✅ | ✅ | ❌ | OBD, enabled (untested) |
 | [**MS45**](#ms45) | late M54: E46, E60, X3, Z4 | ✅ | ✅ calibration only | ❌ | OBD cal, enabled (untested) |
 | [**MS42**](#ms42) | M52TU: E46, E39, E38, Z3 | ✅ | ✅ | 🟡 | bench |
-| [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | ❌ | bench |
+| [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | ❌ | bench (cable read added, untested) |
 | [MS41](#ms41) | M52: E36, E39, Z3; US E36 M3 (S52) | ✅ | ✅ | 🟡 | bench |
 | [MSS54, MSS54HP, CSL](#s54-mss52-and-mss50) | S54: E46 M3, M3 CSL, Z3 M, Z4 M | ✅ | ✅ not boot | ❌ | bench |
 | [MSS52](#s54-mss52-and-mss50) | S62: E39 M5, Z8 | 🟡 | ✅ not boot | ❌ | bench |
@@ -126,7 +126,7 @@ The MS43 test uses the OBD method, over the same K-line, with the DME lying on t
 
 Use desktop Chrome or Edge for anything with a cable; the rest works in any current browser. Each time the page opens, you accept the disclaimer and privacy statement first.
 
-Pick your ECU at the top left. The tabs that don't apply to it disappear: K-line and Patches are for MS41, MS42 and MS43; Flash and EEPROM are for those plus MS45 and M5.2.
+Pick your ECU at the top left. The tabs that don't apply to it disappear: K-line is for MS41, MS42, MS43 and M5.2; Patches is for MS41, MS42 and MS43; Flash and EEPROM are for those plus MS45 and M5.2.
 
 1. **Inspect.** Choose a `.bin` file, or a built-in sample dump, and press Inspect. You see the ECU family, software number, and whether a map definition exists for it.
 2. **Check the checksums.** Press "Verify checksums". A wrong program or boot checksum in a file whose code you didn't change usually means a bad read.
@@ -239,6 +239,7 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 - **Checksums:** both calibration blocks and the program, on 128 KB and 16 KB files, matching all four clean reads. A 16 KB file has no program checksum in it. ([findings/11](findings/11_M52_checksums.md))
 - **Maps:** hardware 40 and 34 (Europe) with 185 named items, and 23 (USA) with 156. Another 49 maps in each are unidentified raw values. About a third of the names say "Likely, not certain". ([maps](findings/11_M52_maps.md))
 - **Version lock:** a `0261203667` file only fits a 667 DME. The US `0261203668` has other addresses, and cross-flashing bricks it.
+- **Reading over the cable:** the Flash tab can read it at 9600 baud, twice, and check the checksums. Decoded from the DME's own code, not yet tried on one. Two areas are left as `FF`, so it isn't a complete chip image. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
 - **Memory:** BMW's bulletin for the M44, M52 and M62 describes a soldered-in flash that can be rewritten about 13 times. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
 
 ### S54, MSS52 and MSS50

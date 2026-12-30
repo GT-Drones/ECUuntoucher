@@ -15,6 +15,9 @@ telegram working buffer (move S0[0..3],B0..B3) before send.
 
 No seed/key / no login in these DS2 flash jobs (consistent with MS43 being open).
 
+CORRECTION for the M5.2: its own code shows 06 is a memory READ (last byte = count),
+not an erase. See M5_2_memory_and_kline_notes.md.
+
 CAVEATS (honest state):
  * Confirmed: this is the DS2 flash protocol for 0x12-addressed DMEs.
  * NOT confirmed: that FLASH053/FLASH_L is MS43's specific flash definition
