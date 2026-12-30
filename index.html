@@ -3756,7 +3756,11 @@ async function ds2Unlock(drv) {
   if (!k.length || k[2] !== 0xA0) throw new Error("unlock key rejected");
   say("Security access granted.");
 }
-async function ds2Erase(drv, flashAddr) {
+// verify=false: start/erase a sector (return on 0xA0). verify=true: the FINALIZE
+// routine the real MS4x Flasher runs once after the last write (EraseFlash(cal,true)).
+// It is the same 0x07 0F telegram but it does NOT re-erase — it commits the
+// programmed block so the boot marks it valid; on 0xA0 it must report resp[8]==1.
+async function ds2Erase(drv, flashAddr, verify = false) {
   const addr = drv.ds2Flash.addr;
   let reUnlocked = false;
   for (let poll = 0; poll < 600; poll++) {
@@ -3769,7 +3773,10 @@ async function ds2Erase(drv, flashAddr) {
       if (drv.security) { say("Re-asserting security access before erase..."); await ds2Unlock(drv); }
       continue;
     }
-    if (r[2] === 0xA0) return;                                 // erase accepted/complete
+    if (r[2] === 0xA0) {                                        // accepted / complete
+      if (verify && r[8] !== 1) throw new Error("finalize routine sub-status " + h16(r[8]) + " at " + hx(flashAddr));
+      return;
+    }
     throw new Error("erase status " + h16(r[2]) + " at " + hx(flashAddr));
   }
   throw new Error("erase did not finish at " + hx(flashAddr));
@@ -3926,6 +3933,19 @@ async function flRun() {
         if (!ok) throw new Error("verify failed at " + hx(flash0) + " — NOT resetting; power stays on, re-flash this range");
         say(`  ${hx(a)}-${hx(b)} verified OK.`);
       }
+    }
+
+    // 3b. finalize (DS2). The real MS4x Flasher ends every cal/full write with
+    // EraseFlash(cal, true) — a 0x07 0F routine that COMMITS the programmed block
+    // (not a re-erase; the boot marks it valid), requiring resp[8]==1. Without it
+    // the ECU keeps the block unfinalized and stays in boot mode after reset:
+    // IDENTIFY answers but the application services (fault memory, live values)
+    // refuse with 0xff. Observed on a real MS43, 2026-12-30.
+    if (ds2 && drv.regions && drv.regions.cal) {
+      const calFlash = fileToFlash(drv, drv.regions.cal[0]);
+      status("Finalize"); say(`Finalizing the programmed block at flash ${hx(calFlash)}...`);
+      await ds2Erase(drv, calFlash, true);
+      say("  block finalized.");
     }
 
     // 4. reset
