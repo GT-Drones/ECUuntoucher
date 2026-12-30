@@ -123,39 +123,47 @@ Not settled: the second pass was not kept, so nothing shows whether it also
 differed elsewhere. What the flash chip holds behind this window can't be seen
 over the cable; `FF` is taken from the stock files. The writer never touches it.
 
-## The block-valid markers at the top of each region (WRITE them — corrected)
+## The block-valid markers at the top of each region (do NOT data-write them; the finalize sets them)
 
-> **Correction 2026-12-30 (real MS43).** This section originally said to SKIP
-> these markers because "the boot writes them itself." That is **wrong** and it
-> bricked application mode on a real car. A byte-diff of the ECU immediately
-> before vs after a calibration write showed the **only** change in all 512 KB
-> was `0x7FFF0`: `42 24 48 90` → `FF FF FF FF`. With the marker gone the ECU
-> still answered IDENTIFY (boot) but **every application service returned `0xff`
-> (fault memory, live values), and a full power-cycle did not restore it** — the
-> marker is genuinely absent from flash, so the block reads invalid and the app
-> will not run. The boot does **not** recreate it. These markers are stored data
-> present in every stock dump and **must be written** from the image. The writer
-> now writes each region in full (the `writeEnd` truncation was removed). Both
-> public reference flashers skip the marker; for a cal-only/full OBD write that
-> appears to be a latent bug in them, not something to copy.
+> **Correction 2 — 2026-12-30 (real MS43, definitive).** The top 16 bytes of each
+> region hold a 4-byte block-valid marker (`90 48 24 42` program / `42 24 48 90`
+> cal). The history here went:
+>
+> 1. First we SKIPPED them ("the boot writes them"). A cal write then left
+>    `0x7FFF0` = `FF FF FF FF` and the application returned `0xff` on every
+>    service — because nothing had set the marker. (That byte-diff is real.)
+> 2. We over-corrected to DATA-WRITE them (removed `writeEnd`). On the real car a
+>    full flash with no truncation got **write status `0xB0`** (negative response /
+>    refusal) at flash `0x0EFFB0`, the last block of the program region: **the ECU
+>    refuses a `07 02` write into the top-16-byte marker area.**
+> 3. Correct answer, confirmed against the decompiled `Ms43Flasher`: the writes
+>    **stop short** of the marker (program 393200 bytes → file `0x6FFEF`; cal
+>    65519 → `0x7FFEE`), and the marker is set by the **trailing `07 0F` finalize**
+>    (`EraseFlash(…, verify=true)`, `resp[8]==1`), which commits the sector. So:
+>    truncate the data writes (`writeEnd`) **and** finalize. Skipping the finalize
+>    is what left the marker `FF` in step 1.
+>
+> Net: the first two attempts were each half-right — the marker must end up
+> present (step 1 was right that its absence = `0xff`), but it is written by the
+> finalize, not by a data write (step 2's `0xB0` proves the ECU forbids that).
 
 The write lengths in the reference (program 393200, calibration 65519) stop short
 of the end of each region. The top 16 bytes of each region hold a 4-byte marker,
 the same in every one of 13 stock `430069` reads:
 
-| file offset | bytes | region |
-|---|---|---|
-| `0x6FFF0` | `90 48 24 42` | program |
-| `0x7FFF0` | `42 24 48 90` | calibration |
+| file offset | bytes | region | written by |
+|---|---|---|---|
+| `0x6FFF0` | `90 48 24 42` | program | `07 0F` finalize (not a data write) |
+| `0x7FFF0` | `42 24 48 90` | calibration | `07 0F` finalize (not a data write) |
 
 They are byte-mirrors of each other, constant across cars (so not a per-car
 checksum), and each appears exactly once in the 512 KB image. nfsx/ms42-wiki
-describes the same pair on MS42 (`42 24 48 90` at the cal trailer, `90 48 24 42`
-at the program header). They are **block-valid markers, not checksums** — but
-they are written data, not something the boot regenerates (see the correction
-above). This writer now flashes them from the image. The real CRC16 sit lower,
-inside the written range (`findings/10`). After a write, read the region back:
-the markers must read `90 48 24 42` / `42 24 48 90` and all three CRC16 verify.
+describes the same pair on MS42. They are **block-valid markers, not checksums**.
+The data image still carries them (so a full READ matches a stock dump), but the
+writer must NOT send them in a `07 02` telegram — the ECU answers `0xB0`. The real
+CRC16 sit lower, inside the written range (`findings/10`). After a flash, read the
+region back: the markers must read `90 48 24 42` / `42 24 48 90` (set by the
+finalize) and all three CRC16 verify.
 
 The calibration is 1:1. A **calibration-only** flash (file `0x70000–0x7FFFF`, or
 a 64 KB cal dump at src 0) is the low-risk path and the one to prove first.
@@ -164,17 +172,33 @@ a 64 KB cal dump at src 0) is the low-risk path and the one to prove first.
 
 ```
 unlock
-erase 0x90000 → prepare 0x90000 → write program (file 0x10000, flash 0x90000, 393200)
-erase 0x70000 → prepare 0x70000 → write cal     (file 0x70000, flash 0x70000, 65519)
+erase 0x90000 → prepare 0x90000 → write program (file 0x10000, flash 0x90000, 393200 → 0x6FFEF)
+erase 0x90000 → prepare 0x70000 → write cal     (file 0x70000, flash 0x70000, 65519  → 0x7FFEE)
+verify-erase 0x70000 (07 0F verify, resp[8]==1 — this commits the block and sets the marker)
+reset 11 00
+```
+
+Cal-only (`WritePartial`) is the same with one step and `erase 0x70000` (not
+`0x90000`) before the cal prepare:
+
+```
+unlock
+erase 0x70000 → prepare 0x70000 → write cal (65519 → 0x7FFEE)
 verify-erase 0x70000 ; reset 11 00
 ```
 
-**Bench item / discrepancy:** the decompiled `WriteFull` issues `erase 0x90000`
-again immediately before the *calibration* prepare, where nfsx and the AM29F400
-sector layout say the cal erase should be at the cal sector `0x70000`. We
-implement erase-at-region-start (`0x70000` for cal), matching nfsx, and leave the
-double-`0x90000`-erase as the first thing to confirm on the bench. This kind of
-unresolved detail is exactly why `procedure.verified` stays `false`.
+**Resolved (was a bench item):** the decompiled `WriteFull` issues `erase 0x90000`
+again immediately before the *calibration* prepare (`EraseAndPrepare` comment:
+"erase 0x90000 / prepare 0x70000"), while cal-only uses `erase 0x70000`. Earlier
+we "cleaned this up" to erase-at-region-start for both; that is **not** what the
+reference does. After the `0xB0`/marker lesson we now **replicate the reference
+verbatim** (full-mode cal step erases `0x90000`, prepares `0x70000`) rather than
+second-guess it — the real tool produces working ECUs, so its exact telegram
+order is the thing to copy. `0x90000` here behaves as an erase/arm token, not a
+re-erase of the just-written program (the program is not lost). `status` values:
+`0xA0` ok, `0xA1` busy (poll), `0xA2` security required, **`0xB0` negative
+response / refusal** (seen on a direct marker write), and the `07 0F`/`07 06`
+routine sub-status is `resp[8]` (`1` = ok).
 
 ## Checksums
 
@@ -201,3 +225,44 @@ Sources: `grantUser/ms4x-flasher` (decompiled MS4x Flasher), `emdzej/ms42-wiki`
 (nfsx DS2 spec), and this repo's `findings/08` and `findings/10`. The two
 external repos are public reverse-engineering references; treat their
 bench-`[V]` tags as their authors' claims to confirm on our own hardware.
+
+## Transfer speed (2026-12-30)
+
+Kurt reported the live flash and read are slow. Three levers, worked up as a
+separate PR (speed only — no change to the proven telegram sequence, addresses,
+markers, prepare timeout, finalize or security re-assert):
+
+1. **Per-telegram settle timeout (the big one; always on now).** `ds2Transact`
+   used to sit out a ~300 ms timeout on *every* transaction before deciding the
+   reply was complete. A flash/read is thousands of telegrams (full flash ≈
+   7,600: ~3,900 writes + ~3,700 read-back), so that was ~30–40 min of pure
+   idle waiting. A DS2 reply is `[addr, len, data…, xor]` with `len` = whole
+   frame length and XOR of all `len` bytes = 0, so `dsReplyComplete()` detects a
+   complete, checksum-valid reply and returns the *identical* bytes immediately.
+   If the length/checksum never validates it falls back to the old timeout, so
+   it can only shorten the wait, never change what is returned. Verified against
+   a simulated chunked stream (byte-identical out; ~115 ms vs ~300 ms+ per call;
+   a genuinely partial reply still falls back to the timeout).
+
+2. **Programming baud (opt-in; decoded, NOT bench-proven).** The MS4x bootloader
+   supports a faster K-line baud. From the decompiled flasher (`Baudrate.cs`) the
+   switch telegram is `91 <b2 b1 b0> 00` — 24-bit bps big-endian after `0x91`,
+   wrapped as an ordinary DS2 telegram to `0x12` (e.g. 38400 → `12 08 91 00 96 00
+   00 <xor>`; 0x009600 = 38400). MS43 is K-line "set B": 9600 / 19200 / 38400 /
+   50000 / 107000 / 125000. Implemented as `ds2SetBaud()` + `portReopen()`: it
+   sends the switch, re-opens the Web Serial port at the new rate (8E1), and
+   proves the link with a 1-byte read. It runs **before the backup** (nothing
+   written yet) and **falls back to 9600** on any failure, and the port is
+   restored to 9600 in `finally`. Default stays 9600; rates above 38400 depend
+   on the USB-serial adapter. Treat as decoded-not-proven — bench it on a spare
+   before trusting a fast rate for a real flash.
+
+3. **Fast verify (opt-in; default off).** The real flasher does not read back —
+   it relies on the per-block write acks (`resp[8]==1`, already enforced in
+   `ds2Routine`) plus the finalize. `Fast verify` skips the full read-back,
+   roughly halving write time; the finalize still runs. Full read-back stays the
+   default/safe path.
+
+Plus a UI nudge: a tune edit only touches the **calibration**, so Scope =
+Calibration only (~64 KB) is the normal, ~8× cheaper choice; Full is only for
+program/boot-marker changes (like tonight's marker recovery).
