@@ -1,16 +1,28 @@
 # MS43 OBD flash — bench-test procedure
 
+> **Result 2026-12-30 — full flash passed on the bench.** An MS43 **full flash**
+> ran end to end on a real MS43 (software **430056**) at 38400 baud and recovered
+> a DME an earlier failed write had left non-running: both block-valid markers
+> were set (program `90 48 24 42`, cal `42 24 48 90`), and afterwards the ECU id
+> reads `7519308` and general values and fault memory answer. Scope: one ECU,
+> bench only (engine not run). `procedure.benchProven.full` is now `true` in the
+> `ms43` driver. Still open: cal-only as a standalone run, the engine running,
+> and any other ECU. The procedure below stands for anyone repeating it on their
+> own spare.
+
 The purpose of this run is to **prove the MS43 flash on a spare DME.** The
-writer is now **enabled** (`procedure.verified` is `true` in the `ms43` driver
-in `index.html`, at the owner's request) but it has **not been proven on a real
-ECU** — the *Write to ECU* button is live, and a bad or interrupted write can
-brick the DME. This document is the procedure to validate it safely and build
-confidence before trusting it on anything you care about. Run it on a spare.
+writer is **enabled** (`procedure.verified` is `true` in the `ms43` driver in
+`index.html`, at the owner's request). The full flash has now passed on one real
+ECU (see the result note above), but a bad or interrupted write can still brick
+the DME, and nothing here is proven on *your* ECU. This document is the procedure
+to validate it safely and build confidence before trusting it on anything you
+care about. Run it on a spare.
 
 > **One rule above all:** do this on a **spare** MS43, never your running car's
 > DME, and keep a full, verified backup before any erase. A bad or interrupted
 > write bricks the ECU. The field-encoding is resolved and simulator-proven
-> (`findings/19`) but **not proven on real silicon** — that is what this test is.
+> (`findings/19`), and the full flash has passed once on real silicon (2026-12-30),
+> but that is one ECU on a bench — this test is how you prove it on your own.
 
 ## 0. What you need
 
@@ -114,11 +126,15 @@ Boot and EWS are never touched. Verify read-back and that the ECU runs.
 
 ## 5. Record that it is bench-proven
 
-The writer is already enabled, so there is no flag to flip. Once **cal and full
-writes both pass on the bench, with a clean read-back and a running ECU**, record
-it: set `procedure.benchProven` to `true` in the `ms43` driver in `index.html`
-and commit it, together with a one-line note of the ECU, date and software
-version it was proven on, so the page can stop calling itself untested.
+The writer is already enabled, so there is no flag to flip. Record each result
+in `procedure.benchProven` in the `ms43` driver in `index.html`, together with a
+one-line note of the ECU, date and software version it was proven on, so the
+page stops calling that path untested.
+
+**Done for the full flash (2026-12-30):** `procedure.benchProven.full` is `true`
+— full flash proven on a real MS43 (software 430056) at 38400 baud, both markers
+set, ECU running and answering on the bench. **Still `false`:** `cal` (a
+calibration-only write as a standalone run has not been separately proven).
 
 If anything fails mid-write: **do not power-cycle.** Keep 12 V on, reconnect, and
 re-flash the same range, or restore the backup with a bench/BDM tool.
