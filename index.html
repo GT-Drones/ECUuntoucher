@@ -3940,6 +3940,7 @@ async function flRun() {
   const fastVerify = !!($("flFastVerify") && $("flFastVerify").checked);
   const wantBaud = ds2 ? parseInt(($("flBaud") && $("flBaud").value) || "9600", 10) : 9600;
   let baudChanged = false;
+  let integrityOk = true;
   try {
     // 0. optional faster programming baud (experimental; done before anything destructive)
     if (ds2 && wantBaud > 9600) {
@@ -4012,6 +4013,36 @@ async function flRun() {
       status("Finalize"); say(`Finalizing (commit + block-valid marker) at flash ${hx(drv.ds2WriteSeq.finalize)}...`);
       await ds2Erase(drv, drv.ds2WriteSeq.finalize, true);
       say("  block finalized.");
+
+      // Post-finalize integrity check (a few small reads, seconds). The per-step
+      // read-back for the program ran BEFORE the full-mode second 0x90000 erase,
+      // so on its own it can't prove (a) the finalize actually set each block-valid
+      // marker, nor (b) that the second 0x90000 call didn't disturb the program.
+      // Read the markers and sample the written bodies AFTER everything, and only
+      // report success if all pass — this makes a false "verified OK" impossible.
+      status("Checking"); say("Post-finalize check: block markers + written data...");
+      const MK = { program: [0x90, 0x48, 0x24, 0x42], cal: [0x42, 0x24, 0x48, 0x90] };
+      for (const step of seq) {
+        const reg = drv.regions[step.region], exp = MK[step.region];
+        if (exp) {
+          const mFlash = fileToFlash(drv, reg[1] - 0x0F);                 // marker = top 16 bytes of the region
+          const got = await ds2MemRead(drv.ds2Flash.addr, mFlash, 4);
+          const ok = exp.every((v, i) => got[i] === v);
+          say(`  ${step.region} block-valid marker @ flash ${hx(mFlash)}: ${[...got].map(h16).join(" ")}${ok ? " — OK" : " — NOT set (expected " + exp.map(h16).join(" ") + ")"}`);
+          if (!ok) integrityOk = false;
+        }
+        const end = (drv.writeEnd && drv.writeEnd[step.region] != null) ? drv.writeEnd[step.region] : reg[1];
+        for (const fp of [reg[0], (reg[0] + end) >> 1, end - 3]) {         // sample start/mid/end of the written body
+          const got = await ds2MemRead(drv.ds2Flash.addr, fileToFlash(drv, fp), 4);
+          if (![0, 1, 2, 3].every(i => got[i] === flFw[fp + i])) {
+            integrityOk = false;
+            say(`  ${step.region} body MISMATCH @ file ${hx(fp)}: read ${[...got].map(h16).join(" ")}, expected ${[0, 1, 2, 3].map(i => h16(flFw[fp + i])).join(" ")} (possible erase of a written block)`);
+          }
+        }
+      }
+      say(integrityOk
+        ? "  integrity OK — block markers set and sampled data intact."
+        : "  INTEGRITY CHECK FAILED (see above). The data write is in place but a marker/block is wrong; the app will likely still refuse services (0xff).");
     } else {
       // MS45 KWP2000 cal flash, telegrams decoded from ms450ds0.prg (drv.kwpFlash),
       // NOT generic UDS: erase (11 01) -> set address (31 02 <flash3> 06 00 00 00)
@@ -4043,11 +4074,18 @@ async function flRun() {
       }
     }
 
-    // 4. reset
-    status("Reset");
-    if (ds2) await ds2Transact(ds2Frame(drv.ds2Flash.addr, drv.ds2Flash.reset)); else await kwp([0x11, 0x01]);
-    say("Flash complete and verified. ECU reset. Keep power on a few seconds.");
-    status("Flash OK");
+    // 4. reset — but on a failed integrity check, do NOT reset: keep the session
+    //    so the marker/finalize can be retried without re-writing 512 KB (the
+    //    program + cal data is already in place and only the commit is wrong).
+    if (ds2 && !integrityOk) {
+      say("NOT resetting. The data is written but a block marker didn't take, so the app would still refuse services. Keep power on and send this log — the program and calibration are in place, so the fix is a quick commit/finalize step, not another full flash.");
+      status("Written — marker not set");
+    } else {
+      status("Reset");
+      if (ds2) await ds2Transact(ds2Frame(drv.ds2Flash.addr, drv.ds2Flash.reset)); else await kwp([0x11, 0x01]);
+      say(`Flash complete and verified${ds2 ? " (block markers set, sampled data intact)" : ""}. ECU reset. Keep power on a few seconds, then read fault memory / live values to confirm the app runs.`);
+      status("Flash OK");
+    }
   } catch (e) {
     say("FLASH ERROR: " + e.message);
     say("Do not power-cycle if a write was in progress and unverified. Re-connect and re-flash the same range, or recover from backup with a bench tool.");
