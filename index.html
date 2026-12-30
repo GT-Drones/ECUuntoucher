@@ -160,7 +160,7 @@
       <button class="tab-btn" data-tab="inspect">Inspect</button>
       <button class="tab-btn" data-tab="compare">Compare</button>
       <button class="tab-btn" data-tab="maps">Tuning</button>
-      <button class="tab-btn" data-tab="kline" data-ecu="ms43 ms42 ms41">K-line</button>
+      <button class="tab-btn" data-tab="kline" data-ecu="ms43 ms42 ms41 m5_2">K-line</button>
       <button class="tab-btn" data-tab="flash" data-ecu="ms43 ms42 ms41 m5_2 ms45">Flash</button>
       <button class="tab-btn" data-tab="patches" data-ecu="ms43 ms42 ms41">Patches</button>
       <button class="tab-btn" data-tab="eeprom" data-ecu="ms43 ms42 ms41 m5_2 ms45">EEPROM</button>
@@ -302,7 +302,7 @@
       <option value="ms45">Siemens MS45 (late M54/N52, PPC) — OBD flash (cal, inert)</option>
       <option value="ms42">Siemens MS42 (M52TU) — bench</option>
       <option value="ms41">Siemens MS41 (M52) — bench</option>
-      <option value="m5.2">Bosch M5.2 (M44) — bench/chip</option>
+      <option value="m5.2">Bosch M5.2 (M44) — cable read, bench write</option>
     </select></div>
   <div style="margin-top:4px"><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
   <div style="margin-top:4px"><label>Scope:</label>
@@ -553,7 +553,7 @@ const PROFILES = {
   ms41: { proto: "ds2", addr: 0x12 },
   s54:  { proto: null,  addr: null },  // MSS54 protocol not configured here
   mss50:{ proto: null,  addr: null },
-  m5_2: { proto: null,  addr: null },  // Bosch M5.2, different protocol
+  m5_2: { proto: "ds2", addr: 0x12 },  // Bosch M5.2; ident and general values answered on a real 1438877
   bms43:{ proto: null,  addr: null },  // DS2 at 0x12 like MS4x, but untested here
   bms46:{ proto: null,  addr: null },  // DS2 at 0x12 like MS4x, but untested here
   m17:  { proto: null,  addr: null },  // protocol unconfirmed
@@ -580,7 +580,7 @@ $("connect").onclick = async () => {
     $("connect").disabled = true;
     $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = false;
     say("Cable connected (9600 8E1).");
-    status("Connected");
+    status("Connected"); flRefresh();
   } catch (e) { say("ERROR: " + e.message); }
 };
 
@@ -590,7 +590,7 @@ $("disconnect").onclick = async () => {
   port = null;
   $("connect").disabled = false;
   $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = true;
-  status("Disconnected");
+  status("Disconnected"); flRefresh();
 };
 
 function ds2Frame(addr, data) {
@@ -1748,7 +1748,7 @@ $("jmpBoot").onclick = () => {
 };
 
 // ---------- Live data (documented DS2 commands) ----------
-const LIVE_BAT_OFFSET = { "1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20, "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22 };
+const LIVE_BAT_OFFSET = { "1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20, "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22, "1438877": 28 };
 const BAT_MUL = 0.1015625;   // ms4x.net Logger.S; the Arduino DS2 library uses 0.1
 function ds2Parse(r) {
   if (r.length < 4) return { ok: false, why: "reply too short" };
@@ -1770,7 +1770,7 @@ function batteryFrom(payload) {
   const byLen = LIVE_LAYOUTS.find((l) => l.len === payload.length);
   const off = known ? LIVE_BAT_OFFSET[liveEcu] : byLen ? byLen.bat : 16;
   if (off >= payload.length) return null;
-  return { v: payload[off] * BAT_MUL, off, known };
+  return { v: payload[off] * (byLen && byLen.batMul || BAT_MUL), off, known };
 }
 async function liveReadGeneral() {
   const rep = await ds2Transact(ds2Frame(0x12, [0x0B, 0x03]));
@@ -1786,7 +1786,11 @@ const LIVE_MS43 = [["MOTORDREHZAHL", 0, 2, 1.0, 0.0, "1/min"], ["GESCHWINDIGKEIT
 // Each family's 12 0B 03 reply has a fixed payload length, set by its firmware, so the reply itself says which layout it uses.
 // bat is the byte ms4x.net documents as battery voltage. On the MS43 that is the ignition-switched supply (KL15); the battery
 // voltage behind the main relay (UBATT) is byte 40. The two agree closely with the ignition on.
-const LIVE_LAYOUTS = [{ name: "MS42", len: 34, bat: 20, values: LIVE_MS42 }, { name: "MS43", len: 41, bat: 22, values: LIVE_MS43 }];
+// M5.2: positions read from the DME's own reply builder (bank 2, 0xEA2C, pointer table 0x7AE4) in the EU 0261203667 / 1438877
+// program; RAM names and scales from findings/11_M52_maps.md. findings/03 M5_2_memory_and_kline_notes.md. A bench DME with no
+// sensors reads about -40 degrees.
+const LIVE_M52 = [["MOTORDREHZAHL", 18, 1, 40, 0, "1/min"], ["DROSSELKLAPPE", 19, 1, 0.390625, 0, "%"], ["LAST", 21, 1, 0.05, 0, "ms"], ["ANSAUGLUFTTEMPERATUR", 22, 1, 0.75, -48, "°C"], ["MOTORTEMPERATUR", 23, 1, 0.75, -48, "°C"], ["UBATT", 28, 1, 0.094309, 0, "V"]];
+const LIVE_LAYOUTS = [{ name: "MS42", len: 34, bat: 20, values: LIVE_MS42 }, { name: "MS43", len: 41, bat: 22, values: LIVE_MS43 }, { name: "M5.2", len: 54, bat: 28, batMul: 0.094309, values: LIVE_M52 }];
 function liveLayoutFor(ecu, len) {
   const lay = LIVE_LAYOUTS.find((l) => l.len === len);
   if (!lay) return { why: `the reply holds ${len} data bytes; the known layouts have ${LIVE_LAYOUTS.map((l) => l.len + " (" + l.name + ")").join(" or ")}` };
@@ -3625,8 +3629,17 @@ const FLASH_DRIVERS = {
     writeModes: { cal: ["cal"], full: ["full"] },
     canComputeChecksum: true,
     identMustBe: null,
-    note: "A DS2 flash procedure IS decoded (findings/03, from FLASH053: erase " +
-          "0x06 / write 0x07 / read 0x0D, no seed/key) and tuning tools flash " +
+    // Cable READ only. Command 06 is the memory read in the DME's own handler (0x343B): byte 5 of the request is a
+    // bank selector, not a plain high address byte. 0 = CPU 0x0000-0xFFFF (with bank 3 at 0xC000), 1 = banks 0-2, which
+    // it accepts only up to file 0x1BFFF. Requests of 32 bytes or less take its simplest path.
+    ds2Read: { addr: 0x12, chunk: 32 },
+    flashMap: [
+      { file: [0x04000, 0x0FFFF], flash: 0x04000 },
+      { file: [0x10000, 0x1BFFF], flash: 0x10000 }
+    ],
+    readNote: "File 0x0-0x3FFF and 0x1C000-0x1FFFF not read, left as FF. Below 0x4000 the DME shows its own RAM, registers and processor ROM instead of the flash, and it refuses the last 16 KB, which are blank in our EU reference read. Do not write this file to a blank chip.",
+    note: "Commands 0x06 (memory read), 0x07 (erase/write side) and 0x0D are " +
+          "decoded (findings/03; no seed/key) and tuning tools flash " +
           "these over K-line — but only units whose program/cal sits in in-system " +
           "FLASH. If it sits in an OTP EPROM (no window under the label) it can't " +
           "be reflashed over the wire; swap the chip on the bench. Kept bench + " +
@@ -4109,7 +4122,7 @@ $("flAbort").onclick = () => { flAbort = true; say("Abort requested; will stop a
 // verified on a car, so this stays labelled experimental.
 function obdReadProto(drv) {
   if (drv.kwpFlash) return "kwp";
-  if (drv.ds2Flash) return "ds2";
+  if (drv.ds2Flash || drv.ds2Read) return "ds2";
   const p = PROFILES[$("flEcu").value];
   return (p && p.proto === "ds2") ? "ds2" : null;
 }
@@ -4132,9 +4145,29 @@ async function ds2MemRead(ecuAddr, addr, len) {
   }
   return out;
 }
+// Read for drivers with ds2Read (M5.2): small requests, each reply checked in full (length, checksum, positive ack), and
+// a failed request repeated. The only command sent is 06, the memory read.
+async function ds2ReadChecked(rd, addr, len) {
+  const out = new Uint8Array(len);
+  for (let off = 0; off < len; off += rd.chunk) {
+    const n = Math.min(rd.chunk, len - off), a = addr + off;
+    for (let attempt = 1; ; attempt++) {
+      if (flAbort) throw new Error("aborted");
+      const p = ds2Parse(await ds2Transact(ds2Frame(rd.addr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n])));
+      if (p.ok && p.payload.length === n) { out.set(p.payload, off); break; }
+      const why = p.ok ? `${p.payload.length} data bytes instead of ${n}` : p.why;
+      if (p.ack !== undefined && !p.ok) throw new Error(`ECU refused the read at ${hx(a)} (${why})`);
+      if (attempt === 3) throw new Error(`no valid reply at ${hx(a)} after 3 tries (${why})`);
+      await sleep(300);
+    }
+    status(`Reading ${off + n}/${len}`);
+  }
+  return out;
+}
 async function obdReadRange(drv, flashAddr, len) {   // flashAddr is an ECU flash address
   const proto = obdReadProto(drv);
   if (proto === "kwp") return flReadMem(flashAddr, len);                // KWP2000 0x23 ReadMemoryByAddress (MS45)
+  if (drv.ds2Read) return ds2ReadChecked(drv.ds2Read, flashAddr, len);
   if (proto === "ds2") return ds2MemRead(drv.ds2Flash ? drv.ds2Flash.addr : 0x12, flashAddr, len);
   throw new Error("no documented OBD read primitive for " + drv.name + " — read it on the bench");
 }
@@ -4162,6 +4195,7 @@ async function obdReadImage(drv, scope) {
     out.set(await obdReadRange(drv, seg.flash, len), f0);
   }
   if (drv.liveMemory) say(`  file ${hx(drv.liveMemory[0])}-${hx(drv.liveMemory[1])} not read: the ECU shows its live memory there, not flash. Left as FF, as in a stock file.`);
+  if (drv.readNote) say("  " + drv.readNote);
   return out;
 }
 // Where two equally long reads differ: [first, last, differing bytes], merging
@@ -4187,7 +4221,7 @@ async function flReadBackup() {
            `Ignition ON, engine OFF, battery/charger on. The image is read TWICE and the two copies compared before any file is offered.\n\nStart the read?`)) { say("Cancelled."); return; }
   flBusy = true; flAbort = false; $("flAbort").disabled = false; flRefresh();
   const dl = (name, bin) => { const u = URL.createObjectURL(new Blob([bin], { type: "application/octet-stream" })); const an = document.createElement("a"); an.href = u; an.download = name; an.click(); URL.revokeObjectURL(u); };
-  const wantBaud = proto === "ds2" ? parseInt(($("flBaud") && $("flBaud").value) || "9600", 10) : 9600;
+  const wantBaud = proto === "ds2" && !drv.ds2Read ? parseInt(($("flBaud") && $("flBaud").value) || "9600", 10) : 9600;
   let baudChanged = false;
   try {
     if (proto === "ds2" && wantBaud > 9600) {
@@ -4205,6 +4239,11 @@ async function flReadBackup() {
     if (h1 === h2) {
       say("Both passes match — the backup reads consistently.");
       dl(`${$("flEcu").value}_read_${scope}_${Date.now()}.bin`, r1);
+      if (drv.ds2Read) {
+        const sums = csStatus(r1);
+        for (const x of sums) say(`  ${x.blk.name} checksum: ${!x.layoutOk ? "layout not recognised" : x.ok ? "OK" : "WRONG"}`);
+        if (!sums.length) say("  The file was not recognised, so no checksum could be checked.");
+      }
       say("Saved to downloads. Still verify against a bench read before trusting it for a restore — this read path is unproven.");
       status("Read OK");
     } else {

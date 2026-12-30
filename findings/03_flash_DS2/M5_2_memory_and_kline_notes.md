@@ -19,6 +19,42 @@ shows **BMW Series 3 1.9L, Bosch M5.2, K-line: Read yes, Write yes** (checksum
 support varies by tool). So "M5.2 has no OBD/DS2 flash path" (an earlier note in
 the driver) was wrong; the diagnostic path is real.
 
+> **Correction (from the DME's own code, below):** `06` is a memory **read**, and `12 09 06 <addr4> 02` is
+> "read 2 bytes", not an erase. Erase and write both sit behind `07`. `0D` returns stored
+> records, not the flash contents.
+
+## Reading over the K-line: what the DME's code does
+Seen on a real DME: a 0261203667 / BMW 1438877 answers `12 04 00` and `12 05 0B 03` at 9600 8E1.
+
+The rest is decoded from the reads in `dumps/`, not yet tried on a DME. Addresses are ECU addresses.
+The handlers below `0x4000` are readable only in the USA read; the EU read has the same command table at `0x4598`
+with the same handler addresses for `06`, `0D`, `0A` and `90`, so the code is very likely the same.
+
+- **Dispatch:** `0x31B6` looks the command up in the table at `0x4598`, handlers from `0x45B4`. `06` goes to `0x343B`,
+  in normal mode and in programming mode.
+- **Memory read:** `12 09 06 00 <sel> <hi> <lo> <n> <xor>`, reply `12 <n+4> A0 <data> <xor>`. The handler only copies
+  bytes to the reply buffer and sets and restores the bank registers. It has no login and no engine check.
+  Up to 252 bytes per request; 32 or fewer go out in one step.
+- **`sel`** (decoded at `0x25A2`): `0` = ECU `0x0000-0xFFFF` with bank 3 at `0xC000`, so file `0x4000-0xFFFF`.
+  `1` = banks 0, 1, 2, so file `0x10000-0x1BFFF`; higher is refused with `B0`. `2` = an 8 KB paged area, not identified.
+- **Not readable this way:** below `0x4000` the DME shows RAM, registers and processor ROM. File `0x1C000-0x1FFFF` is
+  refused; it is all `FF` in the full EU read.
+- **Refusals:** `A2`, `B0` (bad parameter), `B1`, `FF` (unknown command).
+
+**General values, `0B 03`, EU program (54 data bytes):** built at `0xEA2C` from the pointer table at `0x7AE4`.
+
+| byte | RAM | value |
+|--:|---|---|
+| 18 | `6C` | engine speed x40 |
+| 19 | `68` | throttle x0.39 % |
+| 21 | `71` | load x0.05 ms |
+| 22 | `6F` | intake air x0.75 - 48 °C |
+| 23 | `73` | coolant x0.75 - 48 °C |
+| 28 | `74` | battery x0.0943 V |
+
+A real reply had `93` in byte 28, which is 13.86 V, and about -41 °C for both temperatures (bench, no sensors).
+The voltage has not been compared with a meter.
+
 ## But only for in-system FLASH units
 The DS2 write job programs an **in-system flash** device. Early Motronic units
 instead carry the program/calibration in an **EPROM**:
