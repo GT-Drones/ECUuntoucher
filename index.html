@@ -619,16 +619,24 @@ $("ident").onclick = async () => {
 };
 
 // ---------- Raw DS2 sender ----------
-async function ds2Transact(frame) {
+// timeoutMs: how long to wait for the whole reply. Default 1500 ms for diagnostic
+// calls. The DS2 flash *prepare* (07 06) can hold its response for many seconds
+// while the ECU finishes the erase before answering (the real MS4x Flasher gives
+// it a 60 s window), so flash routines pass a long timeout — too short a window
+// catches a premature/partial reply and misreads the status.
+async function ds2Transact(frame, timeoutMs = 1500) {
   const writer = port.writable.getWriter();
   const reader = port.readable.getReader();
   try {
     await writer.write(frame);
     let buf = [];
-    const deadline = Date.now() + 1500;
-    while (Date.now() < deadline) {
-      const r = await Promise.race([reader.read(), sleep(300).then(() => "timeout")]);
+    const deadline = Date.now() + timeoutMs;
+    let pending = null;                       // hold a single outstanding read() so we never
+    while (Date.now() < deadline) {           // start a second read while one is in flight
+      if (!pending) pending = reader.read();
+      const r = await Promise.race([pending, sleep(300).then(() => "timeout")]);
       if (r === "timeout") { if (buf.length > frame.length) break; continue; }
+      pending = null;                         // this read resolved; consume it
       if (r.done) break;
       buf.push(...r.value);
     }
@@ -3761,26 +3769,16 @@ async function ds2Erase(drv, flashAddr) {
       if (drv.security) { say("Re-asserting security access before erase..."); await ds2Unlock(drv); }
       continue;
     }
-    if (r[2] === 0xA0) break;                                  // accepted — but confirm it finished below
+    if (r[2] === 0xA0) return;                                 // erase accepted/complete
     throw new Error("erase status " + h16(r[2]) + " at " + hx(flashAddr));
   }
-  // The ECU ACKs the erase (0xA0) as soon as it accepts the command, which can be
-  // BEFORE the flash device has physically finished erasing the sector. A prepare
-  // sent in that window comes back negative (observed 0xB8 "not ready" on a real
-  // MS43, 2026-12). Confirm the sector actually reads back blank (all 0xFF) before
-  // returning, so the caller never prepares/writes into a still-erasing sector.
-  // The ECU may refuse reads while the device is busy — that just means keep waiting.
-  for (let poll = 0; poll < 60; poll++) {                      // up to ~30 s
-    await sleep(500);
-    if (flAbort) throw new Error("aborted");
-    try {
-      const probe = await ds2MemRead(addr, flashAddr, 16);
-      if (probe.every(v => v === 0xFF)) return;
-    } catch (e) { /* read refused mid-erase; keep waiting */ }
-  }
-  throw new Error("erase at " + hx(flashAddr) + " did not confirm blank — sector not erased, nothing written");
+  throw new Error("erase did not finish at " + hx(flashAddr));
 }
-async function ds2Routine(drv, bytes, what, flashAddr) {   // prepare/write: require resp[8]==1
+async function ds2Routine(drv, bytes, what, flashAddr, timeoutMs = 1500) {   // prepare/write: require resp[8]==1
+  // timeoutMs: prepare passes a long value (the ECU holds the prepare response for
+  // seconds while it finishes erasing; the real MS4x Flasher gives it a 60 s window).
+  // A short window caught a premature/partial reply — seen as 0xB8, then a desynced
+  // 0x06 — on a real MS43, 2026-12.
   // Tolerate a transient "busy / not ready" negative (0xA1, or 0xB8 as seen on a
   // real MS43 cal prepare): the ECU is still settling from the erase. Retry a few
   // times before giving up, instead of aborting the whole flash on one busy reply.
@@ -3791,7 +3789,7 @@ async function ds2Routine(drv, bytes, what, flashAddr) {   // prepare/write: req
   // prepare and every write chunk. (Real MS43, 2026-12: cal prepare got 0xA2.)
   let r, reUnlocked = false;
   for (let attempt = 0; attempt < 12; attempt++) {
-    r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes));
+    r = await ds2Transact(ds2Frame(drv.ds2Flash.addr, bytes), timeoutMs);
     if (!r.length) throw new Error("no " + what + " reply at " + hx(flashAddr));
     if (r[2] === 0xA2) {                                                  // security dropped — re-assert once
       if (reUnlocked) throw new Error(what + " refused: security access required (re-unlock did not hold) at " + hx(flashAddr));
@@ -3896,7 +3894,7 @@ async function flRun() {
         const flash0 = fileToFlash(drv, a);
         status(`Erase ${hx(flash0)}`); say(`Erasing flash ${hx(flash0)} (file ${hx(a)}-${hx(b)})...`);
         await ds2Erase(drv, flash0);
-        await ds2Routine(drv, [...drv.ds2Flash.prepare, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x00], "prepare", flash0);
+        await ds2Routine(drv, [...drv.ds2Flash.prepare, (flash0 >> 16) & 0xFF, (flash0 >> 8) & 0xFF, flash0 & 0xFF, 0x00], "prepare", flash0, 65000);  // long timeout: ECU holds the reply until the erase finishes
         say(`Writing file ${hx(a)}-${hx(b)} -> flash ${hx(flash0)}...`);
         await ds2WriteRegion(drv, a, b);
         say(`Verifying ${hx(a)}-${hx(b)}...`);
