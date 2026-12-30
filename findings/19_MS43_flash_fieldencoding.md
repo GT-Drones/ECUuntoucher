@@ -1,4 +1,16 @@
-# MS43 OBD flash — resolved field encoding (bench-pending)
+# MS43 OBD flash — resolved field encoding
+
+> **Update 2026-12-30 — cal write bench-proven.** The calibration-only write is
+> now verified on a real MS43 (software 430056): a full cal write with read-back
+> verify completed cleanly and recovered an erased calibration. The last blocker
+> was timing, not the encoding below: the **prepare** routine (`07 06`) holds its
+> response for several seconds while the ECU finishes the sector erase, so it
+> needs a long read timeout — the real MS4x Flasher gives it ~60 s
+> (`UseEraseTimeout`). With that window the sequence here runs as written. The
+> writer is `procedure.verified = true`; `benchProven` is now `{cal:true,
+> full:false}` — **full-flash (program + cal) is still only simulator-proven and
+> has NOT run on a real ECU.** The "shipped inert / `verified = false`" lines
+> below are historical.
 
 This note resolves the one thing that was still missing before an MS43 flash
 could be bench-tested: the **exact telegram field-encoding and the flash↔file
