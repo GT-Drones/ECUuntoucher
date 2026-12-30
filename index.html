@@ -3447,13 +3447,17 @@ const FLASH_DRIVERS = {
     liveMemory: [0x0E000, 0x0FFFF],
     protect:    ["boot", "ews", "low"],              // enforced no matter what a mode asks
     writeModes: { cal: ["cal"], full: ["program", "cal"] },
-    // Last file offset actually written in each region. The top 16 bytes of each
-    // flashed region (file 0x6FFF0 / 0x7FFF0) hold a 4-byte "block-valid" marker
-    // (90 48 24 42 / 42 24 48 90), not a checksum — the ECU's boot software writes
-    // it itself, so both reference flashers skip it (findings/19: write 393200 /
-    // 65519; nfsx/ms42-wiki skips the same trailer). The real CRC16 sit lower,
-    // inside the written range (findings/10).
-    writeEnd:   { program: 0x6FFEF, cal: 0x7FFEE },
+    // The top 16 bytes of each region (file 0x6FFF0 / 0x7FFF0) hold a 4-byte
+    // "block-valid" marker (90 48 24 42 program / 42 24 48 90 cal). The earlier
+    // belief (and both reference flashers) was that the boot writes these itself,
+    // so the writer skipped them. PROVEN WRONG on a real MS43 (2026-12-30): a
+    // byte-diff of the ECU before vs after a cal write showed the ONLY change was
+    // 0x7FFF0 going 42 24 48 90 -> FF FF FF FF, and with the marker gone the ECU
+    // booted but the application refused all diagnostics (0xff), across power
+    // cycles. The markers are stored data present in every stock dump and MUST be
+    // written. We therefore write each region in FULL (no writeEnd truncation);
+    // the markers come straight from the loaded image. The real CRC16 sit lower,
+    // inside the range (findings/10). (No writeEnd: drvWriteRanges uses region end.)
     // Security access IS required to erase/write (correction: the earlier "no
     // seed/key" was true for READ only). The algorithm is weak and fully public
     // — not a secret BMW key — but the handshake is mandatory; erase returns
