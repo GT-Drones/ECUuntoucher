@@ -239,7 +239,7 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 - **Checksums:** both calibration blocks and the program, on 128 KB and 16 KB files, matching all four clean reads. A 16 KB file has no program checksum in it. ([findings/11](findings/11_M52_checksums.md))
 - **Maps:** hardware 40 and 34 (Europe) with 185 named items, and 23 (USA) with 156. Another 49 maps in each are unidentified raw values. About a third of the names say "Likely, not certain". ([maps](findings/11_M52_maps.md))
 - **Version lock:** a `0261203667` file only fits a 667 DME. The US `0261203668` has other addresses, and cross-flashing bricks it.
-- **Reading over the cable:** the Flash tab can read it at 9600 baud, twice, and check the checksums. Decoded from the DME's own code, not yet tried on one. Two areas are left as `FF`, so it isn't a complete chip image. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
+- **Reading over the cable:** the Flash tab can read it at 9600 baud, the only speed its DS2 code sets, and checks the checksums. It reads a second time only what they don't cover. Decoded from the DME's own code; a full read hasn't been confirmed on one yet. Two areas are left as `FF`, so it isn't a complete chip image. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
 - **Memory:** BMW's bulletin for the M44, M52 and M62 describes a soldered-in flash that can be rewritten about 13 times. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
 
 ### S54, MSS52 and MSS50
@@ -323,6 +323,7 @@ Compare a backup with a bench read before you rely on it for a restore. If you n
 - **MS42 and MS43** do need the public unlock before an erase. It is not in those diagnostic files; it comes from the two public flashers. The page has it for the MS43 only.
 - **The MS43's `SEED_KEY` job** has a misleading name. It sends one fixed request and returns an engine start value.
 - **The S54's `SEED_KEY` job** does some arithmetic, but on the PC's clock, not on anything the ECU sent. So it is no challenge and response either. `LOGIN_REQUEST` is a fixed command.
+- **Wrong ECU selected:** before a DS2 cable read or write the page asks the ECU for its part number, and stops if that number is known to be another family.
 - **MS45:** the open flasher uses no login. Its calibration does carry an RSA signature, which this toolbox can't renew.
 
 Two other things are also called "keys":

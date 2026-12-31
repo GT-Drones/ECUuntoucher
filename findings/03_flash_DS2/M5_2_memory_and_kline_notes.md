@@ -25,6 +25,7 @@ the driver) was wrong; the diagnostic path is real.
 
 ## Reading over the K-line: what the DME's code does
 Seen on a real DME: a 0261203667 / BMW 1438877 answers `12 04 00` and `12 05 0B 03` at 9600 8E1.
+With the MS43 driver selected by mistake, it also answered 123-byte `06` reads and refused address `0x090000`.
 
 The rest is decoded from the reads in `dumps/`, not yet tried on a DME. Addresses are ECU addresses.
 The handlers below `0x4000` are readable only in the USA read; the EU read has the same command table at `0x4598`
@@ -34,7 +35,8 @@ with the same handler addresses for `06`, `0D`, `0A` and `90`, so the code is ve
   in normal mode and in programming mode.
 - **Memory read:** `12 09 06 00 <sel> <hi> <lo> <n> <xor>`, reply `12 <n+4> A0 <data> <xor>`. The handler only copies
   bytes to the reply buffer and sets and restores the bank registers. It has no login and no engine check.
-  Up to 252 bytes per request; 32 or fewer go out in one step.
+  It caps a request at 252 bytes, but the reply length is one byte, so 251 is the most that fits.
+- **Speed:** no baud-switch command (`91`) in the table, and the send routine sets 9600 (`0x8067`) for each reply (`0x30E2`).
 - **`sel`** (decoded at `0x25A2`): `0` = ECU `0x0000-0xFFFF` with bank 3 at `0xC000`, so file `0x4000-0xFFFF`.
   `1` = banks 0, 1, 2, so file `0x10000-0x1BFFF`; higher is refused with `B0`. `2` = an 8 KB paged area, not identified.
 - **Not readable this way:** below `0x4000` the DME shows RAM, registers and processor ROM. File `0x1C000-0x1FFFF` is
