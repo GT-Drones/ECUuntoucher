@@ -3631,8 +3631,9 @@ const FLASH_DRIVERS = {
     identMustBe: null,
     // Cable READ only. Command 06 is the memory read in the DME's own handler (0x343B): byte 5 of the request is a
     // bank selector, not a plain high address byte. 0 = CPU 0x0000-0xFFFF (with bank 3 at 0xC000), 1 = banks 0-2, which
-    // it accepts only up to file 0x1BFFF. Requests of 32 bytes or less take its simplest path.
-    ds2Read: { addr: 0x12, chunk: 32 },
+    // it accepts only up to file 0x1BFFF. Most of the time goes on the link (it has no baud-switch command, and it sets 9600
+    // again for every reply), so ask for as much as a reply can carry (251 bytes) and step down if that fails.
+    ds2Read: { addr: 0x12, chunks: [251, 123, 32] },
     flashMap: [
       { file: [0x04000, 0x0FFFF], flash: 0x04000 },
       { file: [0x10000, 0x1BFFF], flash: 0x10000 }
@@ -3915,6 +3916,24 @@ async function ds2WriteRegion(drv, fileA, fileB) {
   }
 }
 
+// Part numbers whose family is known, from the same table the live values use.
+const partFamily = id => ({ 20: "MS42", 22: "MS43", 28: "M5.2" })[Object.prototype.hasOwnProperty.call(LIVE_BAT_OFFSET, id) ? LIVE_BAT_OFFSET[id] : -1] || null;
+// Ask the connected ECU who it is before a cable read or write. A part number known to be another family always stops:
+// the M5.2 answers the MS43's commands (06 reads, 07 is its erase/write side) at the same address. An unknown number is
+// allowed for a read and needs a confirmation for a write. The MS45 speaks KWP2000 and isn't asked.
+async function ecuMatchesDriver(drv, writing) {
+  if (drv.kwpFlash) return true;
+  const want = drv.name.includes("M5.2") ? "M5.2" : drv.identMustBe, stop = why => { say(`${why} Nothing was ${writing ? "written" : "read"}.`); status("Stopped"); return false; };
+  let id = null;
+  try { id = await liveReadId(); } catch (e) { say("ERROR: " + e.message); }
+  if (!id) return stop("Stopped: the ECU did not give its id, so I can't tell whether it matches.");
+  const fam = partFamily(id);
+  if (fam && fam !== want) return stop(`Stopped: the connected ECU is an ${fam} (${id}), but ${drv.name} is selected. Pick ${fam} under "ECU" in the Flash tab.`);
+  if (fam) return true;
+  if (!writing) { say(`Part number ${id} isn't one I know, so I can't confirm it is an ${want}. Reading anyway.`); return true; }
+  return ask(`The connected ECU says it is ${id}. That isn't a part number I know, so I can't confirm it is an ${want}.\n\nWriting to the wrong kind of ECU can permanently brick it. Continue only if you have checked the label.`) || stop("Stopped: the ECU's part number wasn't confirmed.");
+}
+
 // ---- OBD cable flash (MS43 over DS2; MS45 over KWP) ------------------------
 async function flRun() {
   const drv = activeDriver();
@@ -3958,6 +3977,7 @@ async function flRun() {
   let baudChanged = false;
   let integrityOk = true;
   try {
+    if (!(await ecuMatchesDriver(drv, true))) return;
     // 0. optional faster programming baud (experimental; done before anything destructive)
     if (ds2 && wantBaud > 9600) {
       status("Baud"); say(`Raising the K-line to ${wantBaud} baud (experimental; falls back to 9600 on any problem)...`);
@@ -4149,18 +4169,33 @@ async function ds2MemRead(ecuAddr, addr, len) {
 // a failed request repeated. The only command sent is 06, the memory read.
 async function ds2ReadChecked(rd, addr, len) {
   const out = new Uint8Array(len);
-  for (let off = 0; off < len; off += rd.chunk) {
-    const n = Math.min(rd.chunk, len - off), a = addr + off;
-    for (let attempt = 1; ; attempt++) {
-      if (flAbort) throw new Error("aborted");
-      const p = ds2Parse(await ds2Transact(ds2Frame(rd.addr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n])));
-      if (p.ok && p.payload.length === n) { out.set(p.payload, off); break; }
-      const why = p.ok ? `${p.payload.length} data bytes instead of ${n}` : p.why;
-      if (p.ack !== undefined && !p.ok) throw new Error(`ECU refused the read at ${hx(a)} (${why})`);
-      if (attempt === 3) throw new Error(`no valid reply at ${hx(a)} after 3 tries (${why})`);
-      await sleep(300);
+  let step = rd.step || 0, tries = 0;                  // the size that worked last time is kept for the next range
+  for (let off = 0; off < len;) {
+    if (flAbort) throw new Error("aborted");
+    const n = Math.min(rd.chunks[step], len - off), a = addr + off;
+    const p = ds2Parse(await ds2Transact(ds2Frame(rd.addr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n])));
+    if (p.ok && p.payload.length === n) { out.set(p.payload, off); off += n; tries = 0; status(`Reading ${off}/${len}`); continue; }
+    const why = p.ok ? `${p.payload.length} data bytes instead of ${n}` : p.why, refused = p.ack !== undefined && !p.ok;
+    if (refused || ++tries === 3) {
+      if (step === rd.chunks.length - 1) throw new Error(refused ? `ECU refused the read at ${hx(a)} (${why})` : `no valid reply at ${hx(a)} after 3 tries (${why})`);
+      rd.step = ++step; tries = 0;
+      say(`  no good reply to ${n} bytes at ${hx(a)} (${why}); trying ${rd.chunks[step]} bytes at a time.`);
     }
-    status(`Reading ${off + n}/${len}`);
+    await sleep(300);
+  }
+  return out;
+}
+// The parts of a cable read that no correct checksum covers, as [first, last] file offsets. null = the checksums can't
+// vouch for this read (one is missing, wrong or not recognised), so all of it has to be read again.
+function m52Uncovered(drv, bin) {
+  const sums = csStatus(bin);
+  if (!sums.some(x => x.blk.name === "Program") || sums.some(x => !x.layoutOk || !x.ok)) return null;
+  const seen = new Uint8Array(bin.length), out = [];
+  for (const x of sums) for (const [a, b] of x.blk.ranges) seen.fill(1, a, b + 1);
+  for (const { file: [f0, f1] } of drv.flashMap) for (let i = f0; i <= f1; i++) {
+    if (seen[i]) continue;
+    const last = out[out.length - 1];
+    if (last && last[1] === i - 1 && i !== f0) last[1] = i; else out.push([i, i]);
   }
   return out;
 }
@@ -4218,12 +4253,13 @@ async function flReadBackup() {
   const len = scope === "cal" ? (drv.regions.cal[1] - drv.regions.cal[0] + 1) : drv.size;
   if (!ask(`READ ${drv.name} (${scope === "cal" ? "calibration" : "full image"}, ${len} bytes) over ${proto.toUpperCase()}.\n\n` +
            `This is READ-ONLY — it cannot harm the ECU — but it is EXPERIMENTAL: the diagnostic memory-read and its address mapping are not yet verified on a car, and a full read is slow.\n\n` +
-           `Ignition ON, engine OFF, battery/charger on. The image is read TWICE and the two copies compared before any file is offered.\n\nStart the read?`)) { say("Cancelled."); return; }
+           `Ignition ON, engine OFF, battery/charger on. ${drv.ds2Read ? "The image is read once and its checksums checked. If they are all correct, only the few bytes they don't cover are read again; otherwise all of it is." : "The image is read TWICE and the two copies compared before any file is offered."}\n\nStart the read?`)) { say("Cancelled."); return; }
   flBusy = true; flAbort = false; $("flAbort").disabled = false; flRefresh();
   const dl = (name, bin) => { const u = URL.createObjectURL(new Blob([bin], { type: "application/octet-stream" })); const an = document.createElement("a"); an.href = u; an.download = name; an.click(); URL.revokeObjectURL(u); };
   const wantBaud = proto === "ds2" && !drv.ds2Read ? parseInt(($("flBaud") && $("flBaud").value) || "9600", 10) : 9600;
   let baudChanged = false;
   try {
+    if (!(await ecuMatchesDriver(drv, false))) return;
     if (proto === "ds2" && wantBaud > 9600) {
       say(`Raising the K-line to ${wantBaud} baud for the read (experimental; a read can't harm the ECU — falls back to 9600 on any problem)...`);
       try { await ds2SetBaud(drv, wantBaud); baudChanged = true; say(`  link up at ${wantBaud} baud.`); }
@@ -4233,8 +4269,17 @@ async function flReadBackup() {
     const r1 = await obdReadImage(drv, scope), h1 = await sha256Bytes(r1);
     say("Pass 1 SHA-256: " + h1);
     if (flAbort) throw new Error("aborted");
-    say("--- Reading again (pass 2 of 2) to verify ---");
-    const r2 = await obdReadImage(drv, scope), h2 = await sha256Bytes(r2);
+    const gaps = drv.ds2Read && scope === "full" ? m52Uncovered(drv, r1) : null;
+    let r2;
+    if (gaps) {
+      say(`Every checksum is correct, which proves most of the read. Reading only the ${gaps.reduce((n, [a, b]) => n + b - a + 1, 0)} bytes they don't cover a second time...`);
+      r2 = r1.slice();
+      for (const [a, b] of gaps) r2.set(await obdReadRange(drv, fileToFlash(drv, a), b - a + 1), a);
+    } else {
+      say("--- Reading again (pass 2 of 2) to verify ---");
+      r2 = await obdReadImage(drv, scope);
+    }
+    const h2 = await sha256Bytes(r2);
     say("Pass 2 SHA-256: " + h2);
     if (h1 === h2) {
       say("Both passes match — the backup reads consistently.");
