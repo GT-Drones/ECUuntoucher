@@ -4,14 +4,17 @@
 //   "ESP32S3 Dev Module"  -> screen: Sunton ESP32-8048S050C, 5 inch 800x480 capacitive touch; needs the LovyanGFX library.
 //                            Also set Tools > Flash Size: 16MB and Tools > PSRAM: OPI PSRAM.
 // The OBD unit can only send the two read requests in ds2.h. It never writes to the ECU, and nothing sent to it by radio reaches the car.
-// Both boards need the NimBLE-Arduino library, version 2. How the link is secured: docs/live_display/README.md
+// Both boards need the NimBLE-Arduino library, version 2; the OBD unit also needs U8g2 for its small screen. How the link is secured: docs/live_display/README.md
 #include <Arduino.h>
 #include "poller.h"
 
 #if CONFIG_IDF_TARGET_ESP32C3
 // ================================ OBD unit ================================
+#include <Wire.h>
+#include <U8g2lib.h>
 #include "radio_obd.h"
-static const int PIN_VSENSE = 3, PIN_RX = 4, PIN_TX = 5, PIN_LED = 10, PIN_BOOT = 9;   // XIAO D1, D2, D3, D10, BOOT button
+#include "small.h"
+static const int PIN_VSENSE = 3, PIN_RX = 4, PIN_TX = 5, PIN_LED = 10, PIN_BOOT = 9, PIN_SDA = 6, PIN_SCL = 7;   // XIAO D1, D2, D3, D10, BOOT button, D4, D5
 static const float DIVIDER = (100.0f + 10.0f) / 10.0f, DIODE_V = 0.3f;     // R3, R4, and the drop across D2
 static const float RUNNING_V = 13.2f;                                     // above this the alternator is charging
 static const uint32_t AWAKE_MS = 5 * 60 * 1000UL;                         // give up after this long without an ECU
@@ -30,12 +33,38 @@ static Poller poller;
 static ObdRadio radio;
 static uint32_t lastAnswer = 0;
 
+// The 0.91 inch 128x32 screen. The unit works the same without it.
+struct Small {
+  U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2{U8G2_R0, U8X8_PIN_NONE, PIN_SCL, PIN_SDA};     // upside down? change U8G2_R0 to U8G2_R2
+  bool fitted = false;
+  char shown[SMALL_LEN + 1] = "";
+  uint32_t last = 0;
+  void start() {
+    Wire.begin(PIN_SDA, PIN_SCL);
+    Wire.beginTransmission(0x3C);
+    fitted = Wire.endTransmission() == 0;
+    if (!fitted) return;
+    u8g2.setBusClock(200000);
+    u8g2.begin();
+    u8g2.setFont(u8g2_font_inr24_mr);
+  }
+  void show(const char* s, uint32_t now) {
+    if (!fitted || !strcmp(s, shown) || (shown[0] && now - last < 500)) return;      // each update takes about 25 ms, so at most two a second
+    strcpy(shown, s); last = now;
+    u8g2.clearBuffer();
+    u8g2.drawStr((128 - u8g2.getStrWidth(s)) / 2, 28, s);
+    u8g2.sendBuffer();
+  }
+  void off() { if (fitted) u8g2.setPowerSave(1); }
+} oled;
+
 static float supply() {
   uint32_t mv = 0;
   for (int i = 0; i < 16; i++) mv += analogReadMilliVolts(PIN_VSENSE);
   return mv / 16.0f / 1000.0f * DIVIDER + DIODE_V;
 }
 static void sleepNow() {
+  oled.off();
   digitalWrite(PIN_LED, LOW);
   esp_sleep_enable_timer_wakeup(5 * 1000000ULL);
   esp_deep_sleep_start();
@@ -54,6 +83,7 @@ void setup() {
   Serial.begin(115200);
   Serial1.begin(9600, SERIAL_8E1, PIN_RX, PIN_TX);
   pinMode(PIN_BOOT, INPUT_PULLUP);
+  oled.start();
   radio.start();
   lastAnswer = millis();
 }
@@ -66,8 +96,11 @@ void loop() {
   else if (now - bootHeld > 3000) { ObdRadio::forget(); ESP.restart(); }
   radio.run();
   if (now - lastAnswer > AWAKE_MS) sleepNow();
+  char s[SMALL_LEN + 1];
+  smallText(s, poller.msg, radio.paired(), radio.lockedOut(), radio.code(), radio.secure, now);
+  oled.show(s, now);
 
-  if (!radio.paired()) {                                            // blink the code; the car isn't read until a screen is paired
+  if (!radio.paired()) {                                            // also blink the code; the car isn't read until a screen is paired
     static uint32_t shown = 0, since = 0;
     if (shown != radio.code()) { shown = radio.code(); since = now; Serial.printf("Pairing code: %06lu\n", (unsigned long)shown); }
     digitalWrite(PIN_LED, !radio.lockedOut() && codeLight(shown, now - since));

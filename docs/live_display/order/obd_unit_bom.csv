@@ -8,6 +8,7 @@ Comment,Designator,Footprint,Fitted by
 green LED 0805,D4,LED_0805_2012Metric,board house or you
 Littelfuse 1812L050/60MR,F1,Fuse_1812_4532Metric,board house or you
 "4-wire cable to a male OBD-II plug, soldered in",J1,OBD_Cable,you
+"0.91 inch 128x32 OLED module, SSD1306, I2C, 4 pins: GND VCC SCL SDA",J2,PinSocket_1x04_P2.54mm_Vertical,you
 510 ohm 0.75 W 2010,R1,R_2010_5025Metric,board house or you
 10 k 1% 0805,"R2,R4",R_0805_2012Metric,board house or you
 100 k 1% 0805,R3,R_0805_2012Metric,board house or you

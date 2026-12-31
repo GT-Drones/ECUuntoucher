@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Lays out and routes the OBD unit's board from its schematic, checks it, and writes the order files.
+"""Lays out and routes a board of the live display from its schematic, checks it, and writes the order files.
 
-    python tools/build_live_display_pcb.py        # needs KiCad 7 and the Python that KiCad installs (pcbnew)
+    python tools/build_live_display_pcb.py obd_unit        # or screen_power; needs KiCad 7 and the Python that KiCad installs (pcbnew)
 """
 import csv, heapq, math, os, re, subprocess, sys, tempfile, zipfile
 import pcbnew
@@ -10,7 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "docs", "live_display", "kicad"))
 ORDER = os.path.normpath(os.path.join(OUT, "..", "order"))
 LIB = "/usr/share/kicad/footprints"
-W, H = 80, 34                                    # board size, mm
+NAME = sys.argv[1] if len(sys.argv) > 1 else "obd_unit"
+OBD = NAME == "obd_unit"
+W, H = (80, 48) if OBD else (68, 28)             # board size, mm
 mm = lambda x, y: VECTOR2I(FromMM(x), FromMM(y))
 
 # ref: x, y, rotation, reference text offset
@@ -19,8 +21,13 @@ PLACE = {
     "C1": (34.4, 7, 0, (0, -4.4)), "C2": (35.5, 13.2, 0, (0, 1.7)), "U1": (43, 9.2, 0, (2.5, 3.2)), "C3": (53.5, 9, 90, (0, 3.1)), "D3": (59, 5, 180, (0, -2.4)),
     "R1": (20.5, 24, 90, (-2.4, 0)), "U2": (33, 24, 180, (0, -3.5)), "C4": (27.5, 28.5, 0, (0, 1.8)), "C5": (38.8, 28.5, 0, (0, 1.8)),
     "R2": (43.5, 24, 90, (0, -2.7)), "R3": (43.5, 30, 0, (0, 1.8)), "R4": (48.5, 30, 0, (0, 1.8)), "C6": (48.5, 26.5, 0, (0, -1.7)),
-    "R5": (53, 22, 90, (0, -2.7)), "D4": (53, 28, 90, (0, 3)), "U3": (69.5, 17, 270, (-9.5, 0)),
+    "R5": (53, 22, 90, (0, -2.7)), "D4": (53, 28, 90, (0, 3)), "U3": (69.5, 17, 270, (-9.5, 0)), "J2": (10, 44.81, 180, (32, -8)),
+} if OBD else {
+    "J1": (10, 11.5, 0, (0, -3.2)), "F1": (18.5, 6.5, 0, (0, -2.9)), "D1": (18.5, 13.5, 90, (0, 4.6)), "D2": (25.9, 6.5, 180, (0, -2.4)),
+    "C1": (34.4, 7, 0, (0, -4.4)), "C2": (35.5, 13.2, 0, (0, 1.7)), "U1": (43, 9.2, 0, (2.5, 3.2)), "C3": (53.5, 9, 90, (0, 3.1)),
+    "R1": (47, 19, 0, (0, -1.8)), "D3": (47, 23, 180, (0, 1.9)), "J2": (59.5, 9.5, 0, (0, -2.6)),
 }
+BYHAND = ("J1", "J2", "U1") + (("U3",) if OBD else ())
 FIRST = ["K_OBD", "K_RX", "K_TX"]                # short hops at the transceiver, before the wide supply tracks fill the space
 POWER = {"VPROT": 0.6, "+5V": 0.7, "5V_MCU": 0.7}
 
@@ -44,6 +51,13 @@ def make_cable():
     return fp
 
 
+def make_car():
+    fp = pcbnew.FOOTPRINT(None); fp.SetFPID(pcbnew.LIB_ID("screen_power", "Car_Cable"))
+    for i in range(2): pad(fp, str(i + 1), 0, 5.08 * i, 2.6, 1.3, square=i == 0)
+    rect(fp, -1.75, -1.75, 1.75, 6.83, pcbnew.F_SilkS); rect(fp, -2, -2, 2, 7.08, pcbnew.F_CrtYd)
+    return fp
+
+
 def pad(fp, n, x, y, size, drill, square=False):
     p = pcbnew.PAD(fp); p.SetNumber(n); p.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
     p.SetShape(pcbnew.PAD_SHAPE_RECT if square else pcbnew.PAD_SHAPE_CIRCLE)
@@ -61,7 +75,7 @@ def rect(fp, x1, y1, x2, y2, layer):
 def netlist():
     with tempfile.TemporaryDirectory() as t:
         f = os.path.join(t, "n.net")
-        subprocess.run(["kicad-cli", "sch", "export", "netlist", "-o", f, os.path.join(OUT, "obd_unit.kicad_sch")], check=True, capture_output=True)
+        subprocess.run(["kicad-cli", "sch", "export", "netlist", "-o", f, os.path.join(OUT, NAME + ".kicad_sch")], check=True, capture_output=True)
         s = open(f, encoding="utf-8").read()
     comps = {m[0]: (m[1], m[2]) for m in re.findall(r'\(comp \(ref "([^"]+)"\)\s*\(value "([^"]*)"\)\s*\(footprint "([^"]*)"\)', s)}
     nets = {}
@@ -79,14 +93,14 @@ ds.m_CopperEdgeClearance = FromMM(0.3); ds.m_MinClearance = FromMM(0.2); ds.m_Tr
 items = {}
 for name in sorted({n for n in nets.values()}):
     items[name] = pcbnew.NETINFO_ITEM(board, name); board.Add(items[name])
-mine = {"XIAO_Sockets": make_xiao, "OBD_Cable": make_cable}
+mine = {"XIAO_Sockets": make_xiao, "OBD_Cable": make_cable} if OBD else {"Car_Cable": make_car}
 for ref, (value, fpname) in comps.items():
     lib, name = fpname.split(":")
-    fp = mine[name]() if lib == "obd_unit" else pcbnew.FootprintLoad(f"{LIB}/{lib}.pretty", name)
+    fp = mine[name]() if lib == NAME else pcbnew.FootprintLoad(f"{LIB}/{lib}.pretty", name)
     x, y, rot, (tx, ty) = PLACE[ref]
     fp.SetReference(ref); fp.SetValue(value); fp.SetFPID(pcbnew.LIB_ID(lib, name))
     board.Add(fp); fp.SetPosition(mm(x, y)); fp.SetOrientationDegrees(rot)
-    fp.SetAttributes(pcbnew.FP_THROUGH_HOLE if ref in ("J1", "U1", "U3") else pcbnew.FP_SMD)
+    fp.SetAttributes(pcbnew.FP_THROUGH_HOLE if ref in BYHAND else pcbnew.FP_SMD)
     r = fp.Reference(); r.SetPosition(mm(x + tx, y + ty)); r.SetTextAngle(pcbnew.EDA_ANGLE(0, pcbnew.DEGREES_T)); r.SetLayer(pcbnew.F_SilkS); r.SetVisible(True)
     r.SetTextSize(pcbnew.VECTOR2I(FromMM(1), FromMM(1))); r.SetTextThickness(FromMM(0.15)); fp.Value().SetVisible(False)
     for p in fp.Pads():
@@ -95,7 +109,7 @@ for ref, (value, fpname) in comps.items():
 def edge(x1, y1, x2, y2):
     s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_SEGMENT); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(FromMM(0.1)); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); board.Add(s)
 for a in ((0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0)): edge(*a)
-HOLES = [(3.5, 3.5), (W - 3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5), (4, 13), (4, 21)]     # four M3 corners, two for a cable tie
+HOLES = [(3.5, 3.5), (W - 3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5), (4, 13 if OBD else 10.5), (4, 21 if OBD else 17.5)]     # four M3 corners, two for a cable tie
 for i, (x, y) in enumerate(HOLES):
     fp = pcbnew.FootprintLoad(f"{LIB}/MountingHole.pretty", "MountingHole_3.2mm_M3")
     fp.SetReference(f"H{i+1}"); fp.Reference().SetVisible(False); fp.Value().SetVisible(False); board.Add(fp); fp.SetPosition(mm(x, y))
@@ -105,9 +119,19 @@ def text(t, x, y, size=1.0, just=pcbnew.GR_TEXT_H_ALIGN_CENTER, layer=pcbnew.F_S
     s = pcbnew.PCB_TEXT(board); s.SetText(t); s.SetPosition(mm(x, y)); s.SetLayer(layer); s.SetTextSize(pcbnew.VECTOR2I(FromMM(size), FromMM(size))); s.SetTextThickness(FromMM(size * 0.15)); s.SetHorizJustify(just)
     if layer == pcbnew.B_SilkS: s.SetMirrored(True)
     board.Add(s)
-for i, (n, t) in enumerate((("16", "+12V"), ("7", "K"), ("4", "GND"), ("5", "GND"))): text(t, 12.1, 11.3 + 3.81 * i, 0.8, pcbnew.GR_TEXT_H_ALIGN_LEFT); text(n, 7.4, 11.3 + 3.81 * i, 0.9)
-text("USB", 77.3, 17, 1); text("OBD UNIT rev 2", 62, 31.2, 1.1)
-text("MS43 wireless display: OBD unit rev 2", 40, 4, 1.3, layer=pcbnew.B_SilkS); text("Numbers at the cable pads are OBD plug pins", 38, 30.5, 1, layer=pcbnew.B_SilkS)
+L = pcbnew.GR_TEXT_H_ALIGN_LEFT
+if OBD:
+    for i, (n, t) in enumerate((("16", "+12V"), ("7", "K"), ("4", "GND"), ("5", "GND"))): text(t, 12.1, 11.3 + 3.81 * i, 0.8, L); text(n, 7.4, 11.3 + 3.81 * i, 0.9)
+    text("USB", 77.3, 17, 1); text("OBD UNIT rev 3", 62, 31.2, 1.1)
+    for i, t in enumerate(("GND", "VCC 3.3V", "SCL", "SDA")): text(t, 11.7, 44.81 - 2.54 * i, 0.9, L)
+    text("0.91 inch OLED sits here", 30, 41, 1); text("match its pin names", 30, 43.2, 1)
+    s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT); s.SetLayer(pcbnew.F_SilkS); s.SetWidth(FromMM(0.15)); s.SetStart(mm(8.2, 35)); s.SetEnd(mm(46.5, 47)); board.Add(s)
+    text("MS43 wireless display: OBD unit rev 3", 40, 4, 1.3, layer=pcbnew.B_SilkS); text("Numbers at the cable pads are OBD plug pins", 38, 30.5, 1, layer=pcbnew.B_SilkS)
+else:
+    text("+12V", 12.1, 11.5, 0.8, L); text("GND", 12.1, 16.58, 0.8, L)
+    for i, t in enumerate(("5V", "TX", "RX", "GND")): text(t, 61.2, 9.5 + 2.54 * i, 0.9, L)
+    text("to screen P1", 58.5, 20, 1); text("SCREEN POWER rev 1", 30, 25, 1.1); text("12 V in, 5 V out", 30, 22.5, 1)
+    text("MS43 display: 12 V input for the screen", 34, 22, 1.2, layer=pcbnew.B_SilkS)
 
 # ---- routing: shortest path on a 0.25 mm grid, two layers; ground is poured afterwards ----
 S, CLR = 0.25, 0.22
@@ -193,7 +217,7 @@ def via(net, x, y):
 
 count = {n: sum(1 for p in pads if p[1] == n) for n in items}
 wanted = [n for n in items if n != "GND" and count[n] > 1]
-fused = nets[("F1", "2")], nets[("J1", "16")]
+fused = nets[("F1", "2")], nets[("J1", "16" if OBD else "1")]
 for n in sorted(wanted, key=lambda n: (n not in fused, n not in FIRST, n not in POWER, count[n])):
     route(n, POWER.get(n, 0.7 if n in fused else 0.3))
 # a via beside every surface-mount ground pad, then a few more to tie the two ground layers together
@@ -210,8 +234,8 @@ for p, n, x, y in pads:
         t = pcbnew.PCB_TRACK(board); t.SetStart(mm(x, y)); t.SetEnd(mm(*spot)); t.SetWidth(FromMM(0.5)); t.SetLayer(pcbnew.F_Cu); t.SetNet(items["GND"]); board.Add(t)
 g = gv()
 for x in range(6, W, 8):
-    for y in (2, 10, 17, 25, 32):
-        if free(g, x, y) and all(math.hypot(x - q[2], y - q[3]) > 2 for q in pads): via("GND", x, y)
+    for y in (2, 10, 17, 25, 32, 40, 46):
+        if y < H and free(g, x, y) and all(math.hypot(x - q[2], y - q[3]) > 2 for q in pads): via("GND", x, y)
 for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
     z = pcbnew.ZONE(board); z.SetLayer(layer); z.SetNet(items["GND"]); z.SetLocalClearance(FromMM(0.25)); z.SetMinThickness(FromMM(0.25)); z.SetThermalReliefGap(FromMM(0.3)); z.SetThermalReliefSpokeWidth(FromMM(0.5))
     o = z.Outline(); o.NewOutline()
@@ -220,31 +244,32 @@ for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
 
 # ---- save, check, export ----
 os.makedirs(ORDER, exist_ok=True)
-pcb = os.path.join(OUT, "obd_unit.kicad_pcb")
+pcb = os.path.join(OUT, NAME + ".kicad_pcb")
 board.SetFileName(pcb); pcbnew.SaveBoard(pcb, board)
 for name, f in mine.items():
-    os.makedirs(os.path.join(OUT, "obd_unit.pretty"), exist_ok=True)
-    pcbnew.FootprintSave(os.path.join(OUT, "obd_unit.pretty"), f())
+    os.makedirs(os.path.join(OUT, NAME + ".pretty"), exist_ok=True)
+    pcbnew.FootprintSave(os.path.join(OUT, NAME + ".pretty"), f())
 board = pcbnew.LoadBoard(pcb)                   # filling only works on a board that was loaded from a file
 pcbnew.ZONE_FILLER(board).Fill(board.Zones()); pcbnew.SaveBoard(pcb, board)
-drc = os.path.join(tempfile.gettempdir(), "obd_unit_drc.txt")
+drc = os.path.join(tempfile.gettempdir(), NAME + "_drc.txt")
 pcbnew.WriteDRCReport(board, drc, pcbnew.EDA_UNITS_MILLIMETRES, True)
 report = open(drc).read(); print(report)
 with tempfile.TemporaryDirectory() as t:
     subprocess.run(["kicad-cli", "pcb", "export", "gerbers", "-o", t, "-l", "F.Cu,B.Cu,F.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts", pcb], check=True, capture_output=True)
     subprocess.run(["kicad-cli", "pcb", "export", "drill", "-o", t + "/", pcb], check=True, capture_output=True)
-    with zipfile.ZipFile(os.path.join(ORDER, "obd_unit_gerbers.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(os.path.join(ORDER, NAME + "_gerbers.zip"), "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(os.listdir(t)): z.write(os.path.join(t, f), f)
         print(sorted(z.namelist()))
 PARTS = {"F1": "Littelfuse 1812L050/60MR", "D1": "SMBJ22A (one-way type, not CA)", "D2": "SS16, SMA package", "D3": "SS14, SMA package", "C1": "47 uF 50 V electrolytic, 6.3 x 7.7 mm SMD", "C2": "100 nF 50 V X7R 0805", "C4": "100 nF 50 V X7R 0805",
          "C5": "100 nF 50 V X7R 0805", "C6": "100 nF 50 V X7R 0805", "C3": "22 uF 16 V X5R 1206", "U1": "Traco TSR 1-2450", "U2": "ST L9637D013TR (SO-8)", "U3": "Seeed XIAO ESP32C3, on two 7-way 2.54 mm sockets", "R1": "510 ohm 0.75 W 2010", "R2": "10 k 1% 0805",
-         "R3": "100 k 1% 0805", "R4": "10 k 1% 0805", "R5": "1 k 0805", "D4": "green LED 0805", "J1": "4-wire cable to a male OBD-II plug, soldered in"}
+         "R3": "100 k 1% 0805", "R4": "10 k 1% 0805", "R5": "1 k 0805", "D4": "green LED 0805", "J1": "4-wire cable to a male OBD-II plug, soldered in", "J2": "0.91 inch 128x32 OLED module, SSD1306, I2C, 4 pins: GND VCC SCL SDA"}
+if not OBD: PARTS = {**{k: PARTS[k] for k in ("F1", "D1", "D2", "C1", "C2", "C3", "U1")}, "R1": PARTS["R5"], "D3": PARTS["D4"], "J1": "2-wire cable from the fuse tap and ground, soldered in", "J2": "4-pin 2.54 mm header"}
 rows = {}
-for r in sorted(PARTS, key=lambda r: (r[0], int(r[1:]))): rows.setdefault((PARTS[r], comps[r][1].split(":")[1], r in ("J1", "U1", "U3")), []).append(r)
-with open(os.path.join(ORDER, "obd_unit_bom.csv"), "w", newline="") as f:
+for r in sorted(PARTS, key=lambda r: (r[0], int(r[1:]))): rows.setdefault((PARTS[r], comps[r][1].split(":")[1], r in BYHAND), []).append(r)
+with open(os.path.join(ORDER, NAME + "_bom.csv"), "w", newline="") as f:
     w = csv.writer(f); w.writerow(["Comment", "Designator", "Footprint", "Fitted by"])
     for (part, fp, hand), refs in rows.items(): w.writerow([part, ",".join(refs), fp, "you" if hand else "board house or you"])
-with open(os.path.join(ORDER, "obd_unit_placement.csv"), "w", newline="") as f:
+with open(os.path.join(ORDER, NAME + "_placement.csv"), "w", newline="") as f:
     w = csv.writer(f); w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
     for fp in board.GetFootprints():
         if fp.GetAttributes() & pcbnew.FP_SMD: w.writerow([fp.GetReference(), f"{ToMM(fp.GetPosition().x):.2f}mm", f"{-ToMM(fp.GetPosition().y):.2f}mm", "Top", f"{fp.GetOrientationDegrees() % 360:g}"])

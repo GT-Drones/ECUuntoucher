@@ -2,18 +2,22 @@
 
 A small unit plugs into the OBD socket, reads the engine computer over the K-line, and sends the values over encrypted Bluetooth to a separate screen. No phone, router or laptop.
 
-**Status:** the firmware compiles for both boards and passes a test against a simulated ECU. The board has not been made, and nothing here has run on a real ECU yet.
+**Status:** the firmware compiles for both boards and passes a test against a simulated ECU. The boards have not been made, and nothing here has run on a real ECU yet.
 
 ![Screens, drawn with made-up driving values](screens.png)
+
+The OBD unit has its own small black and white screen, one line of six characters:
+
+![Small screen](small_screen.png)
 
 | | OBD unit | Screen |
 |---|---|---|
 | Board | Seeed XIAO ESP32C3 | Sunton ESP32-8048S050C: 5 inch, 800x480, capacitive touch (the last C matters) |
-| Extra parts | the circuit board below | none, it comes complete |
-| Power | OBD pin 16 | 5 V through its own USB-C port, from a fuse tap and a 12 V to 5 V converter ([wiring](screen_power_wiring.pdf)) |
+| Extra parts | the OBD unit board, and a 0.91 inch 128x32 OLED (SSD1306, I2C, 4 pins) | the 12 V input board |
+| Power | OBD pin 16 | the car's 12 V from a fuse tap, turned into 5 V by the input board ([wiring](screen_power_wiring.pdf)) |
 | Radio | Bluetooth Low Energy, accepts one paired screen | Bluetooth Low Energy |
 
-## Circuit
+## OBD unit circuit
 
 ![Schematic](obd_unit_schematic.png)
 
@@ -35,20 +39,34 @@ A small unit plugs into the OBD socket, reads the engine computer over the K-lin
 | R2, R4 / R3 | 10 kΩ / 100 kΩ | R3 and R4 measure the supply |
 | R5, D4 | 1 kΩ, green LED | steady: live data. Blinking: no ECU |
 | U3 | Seeed XIAO ESP32C3 with its antenna, on two 7-way 2.54 mm sockets | |
+| J2 | 0.91 inch OLED, 128x32, SSD1306, address 0x3C, about 38 x 12 mm | shows the pairing code, faults, rpm, coolant and battery |
 
-U3 pins, by the names printed on it: `5V` from the diode D3, `GND`, `3V3` to U2 pin 3 and R2, `D2` from U2 pin 1, `D3` to U2 pin 4, `D1` from the R3/R4 divider, `D10` to R5.
+U3 pins, by the names printed on it: `5V` from the diode D3, `GND`, `3V3` to U2 pin 3 and R2, `D2` from U2 pin 1, `D3` to U2 pin 4, `D1` from the R3/R4 divider, `D10` to R5, `D4` to the OLED's SDA, `D5` to its SCL.
 
-## Order the board
+## Screen input board circuit
 
-![Board, front and back](obd_unit_board.png)
+![Schematic](screen_power_schematic.png)
 
-80 x 34 mm, two layers. The files are in [`order/`](order), made and checked by `tools/build_live_display_pcb.py`.
+[PDF](screen_power_schematic.pdf), [KiCad file](kicad/screen_power.kicad_sch). F1, D1, D2, C1, C2, U1 and C3 are the same parts as in the OBD unit. R1 (1 kΩ) and D3 (green LED) show that 5 V is on. The maker gives the screen's draw as about 0.32 A at 5 V, and U1 can supply 1 A.
 
-1. Upload `obd_unit_gerbers.zip` to a board maker. The usual defaults fit: 2 layers, 1.6 mm, 1 oz copper.
-2. To have the small parts fitted, also choose assembly on the **top** side and upload `obd_unit_bom.csv` and `obd_unit_placement.csv`. Match each part to one in stock.
-3. **Check the placement preview before paying.** Makers count rotation differently, so a part can come up turned. On the board, the band of D1, D2 and D3, the + of C1, and pin 1 of U2 must sit at the printed mark.
-4. Solder the last parts yourself: U1, the two sockets for U3, and the cable. J1's pads carry the OBD pin numbers. Hold the cable with a tie through the two holes beside them.
+J2 follows the order of the screen's P1 socket: 5V, TX, RX, GND. The 4-pin cable that comes with the screen should fit both. TX and RX aren't used. Unplug it from the input board whenever the screen is on USB.
+
+## Order the boards
+
+![OBD unit board, front and back](obd_unit_board.png)
+
+![Screen input board, front and back](screen_power_board.png)
+
+Two separate boards, both two layers: the OBD unit (80 x 48 mm) and the screen input board (68 x 28 mm). The files are in [`order/`](order), made and checked by `tools/build_live_display_pcb.py`. Do these steps for each, with the files named `obd_unit` or `screen_power`.
+
+1. Upload the `_gerbers.zip` file to a board maker. The usual defaults fit: 2 layers, 1.6 mm, 1 oz copper.
+2. To have the small parts fitted, also choose assembly on the **top** side and upload the `_bom.csv` and `_placement.csv` files. Match each part to one in stock.
+3. **Check the placement preview before paying.** Makers count rotation differently, so a part can come up turned. On the board, the band of every diode, the + of C1, and pin 1 of U2 must sit at the printed mark.
+4. Solder the last parts yourself: U1, the two sockets for U3, the cable, and J2. On the OBD unit, J1's pads carry the OBD pin numbers. Hold the cable with a tie through the two holes beside them.
 5. Push U3 in with its USB socket at the board edge marked USB.
+6. Solder the OLED into J2, lying over the marked outline, and hold its far end with foam tape. **Compare the four names printed on it with the names on the board first.** Makers differ; if the order is different, join the names with four short wires.
+
+**Already have a rev 2 OBD unit board?** It still works. Wire the OLED to the XIAO's own pins: GND to `GND`, VCC to `3V3`, SDA to `D4`, SCL to `D5`. It also works with no OLED.
 
 Order the minimum quantity first, and pass test 1 below before you use one in a car.
 
@@ -57,7 +75,7 @@ Order the minimum quantity first, and pass test 1 below before you use one in a 
 Everything is in [`firmware/live_display`](../../firmware/live_display). It is one sketch for both boards; the board you select decides which half is built.
 
 1. Arduino IDE, Boards Manager: install **esp32 by Espressif, version 2.0.17**, the generation this was compiled with. The code allows for 3.x, but that is untested.
-2. Library Manager: install **LovyanGFX** and **NimBLE-Arduino** (version 2).
+2. Library Manager: install **LovyanGFX**, **U8g2** and **NimBLE-Arduino** (version 2).
 3. Open `live_display.ino`. For the OBD unit choose **XIAO_ESP32C3** and upload. For the screen choose **ESP32S3 Dev Module**, set Flash Size to **16MB** and PSRAM to **OPI PSRAM**, and upload.
 4. If the screen stays black, check the PSRAM setting first.
 
@@ -67,18 +85,18 @@ With PlatformIO instead: `pio run -e obd -t upload` and `pio run -e screen -t up
 
 ![Fuse tap wiring](screen_power_wiring.png)
 
-Use a fuse that is only live with the key on, so that the screen can't drain the battery. The converter is a ready-made part sold for hard-wiring dash cams: 12 V in, 5 V 3 A out, USB-C plug.
+Use a fuse that is only live with the key on, so that the screen can't drain the battery. Mount the input board on the back of the screen with foam tape or stand-offs, so that nothing on it touches the screen's own board.
 
 ## Pair the two units
 
-Do this once. The OBD unit's green light flickers, then blinks a six-digit code; type it on the screen. The code is also printed on the XIAO's USB serial port. After that they connect by themselves, usually a few seconds after power-up.
+Do this once. The OBD unit's small screen shows a six-digit code; type it on the 5 inch screen. The green light blinks the same code, for a unit without the small screen, and it is also printed on the XIAO's USB serial port. After that they connect by themselves, usually a few seconds after power-up.
 
-To use a different screen, hold the BOOT button on the XIAO for 3 seconds, and it blinks a new code. On a screen that should forget its OBD unit, tap **Pair again** twice on the "No signal" page. If you re-pair the same two units, do both.
+To use a different screen, hold the BOOT button on the XIAO for 3 seconds, and it shows a new code. On a screen that should forget its OBD unit, tap **Pair again** twice on the "No signal" page. If you re-pair the same two units, do both.
 
 ## How the link is secured
 
 - **Encryption:** Bluetooth LE Secure Connections with a 128-bit AES key. The two units agree on the key during pairing, and it is never sent over the air. The older, crackable way of pairing is refused.
-- **Pairing code:** random, new at every power-up until a screen is paired, and good for one try. After five failed tries the unit stops until it is plugged in again. You have to see the light to pair.
+- **Pairing code:** random, new at every power-up until a screen is paired, and good for one try. After five failed tries the unit stops until it is plugged in again. You have to see the OBD unit to pair.
 - **One screen only:** once paired, the OBD unit accepts connections only from that screen, and it sends nothing until the link is encrypted and the screen has proved it holds the key.
 - **Read only:** the link has one value and it can't be written. Even a paired device can't send anything to the car.
 - **What it doesn't stop:** someone nearby can jam the signal, or, by imitating the screen's address, make you pair again. Someone who takes a unit can read the key out of its memory; if one goes missing, reset the other.
@@ -87,7 +105,7 @@ The security comes from the NimBLE library. The settings are in `radio_obd.h` an
 
 ## Test in this order
 
-1. **No car:** power the unit from a 12 V supply at pins 16 and 4, with the XIAO **not fitted**. Limit the supply to 0.2 A if it can. Expect 5 V at C3 and about 12 V on pin 7. Then fit the XIAO and pair the screen.
+1. **No car:** power the unit from a 12 V supply at pins 16 and 4, with the XIAO **not fitted**. Limit the supply to 0.2 A if it can. Expect 5 V at C3 and about 12 V on pin 7. Test the screen input board the same way: its light comes on and J2 gives 5 V. Then fit the XIAO, connect the screen, and pair them.
 2. **Bench ECU:** use the bench harness in `BENCH_TEST_MS43.md`, with the OBD unit in place of the cable. The screen should show the part number and about 12 V. Temperatures show `--` when no sensors are connected.
 3. **Car, ignition on, engine off:** on a cold engine, coolant, oil and intake temperature should all be near air temperature. Pedal and throttle should move with your foot.
 4. **Warm idle:** compare rpm and coolant with the dash. Only trust the red warnings after this.
@@ -99,11 +117,21 @@ Mount the screen where it doesn't block your view or an airbag, and use the touc
 | Screen says | Look at |
 |---|---|
 | No signal | OBD unit unpowered or asleep (replug it), or its antenna is missing |
-| Pair, after it worked before | the OBD unit was reset. Type the code it blinks |
+| Pair, after it worked before | the OBD unit was reset. Type the code it shows |
 | Ignition off? | ignition, pin 7, the round socket's cap |
 | K-line fault | the unit can't hear itself: U2, R1, or pin 7 shorted |
 | Not an MS43 | another ECU family. Its values sit elsewhere, so nothing is shown |
 | Bad data | another tester on the line, or a poor connection |
+
+| Small screen says | Meaning |
+|---|---|
+| six digits | the pairing code |
+| REPLUG | five failed codes. Unplug the OBD unit and plug it in again |
+| R, T, V | live: rpm, coolant in °C, battery voltage, two seconds each |
+| NO BT | the 5 inch screen isn't connected |
+| NO ECU, K LINE, NOT 43, BAD | the same as "Ignition off?", "K-line fault", "Not an MS43" and "Bad data" above |
+
+If the small screen is upside down, change `U8G2_R0` to `U8G2_R2` in `live_display.ino`.
 
 ## Where the values and limits come from
 

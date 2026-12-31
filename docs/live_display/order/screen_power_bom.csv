@@ -1,0 +1,12 @@
+Comment,Designator,Footprint,Fitted by
+"47 uF 50 V electrolytic, 6.3 x 7.7 mm SMD",C1,CP_Elec_6.3x7.7,board house or you
+100 nF 50 V X7R 0805,C2,C_0805_2012Metric,board house or you
+22 uF 16 V X5R 1206,C3,C_1206_3216Metric,board house or you
+"SMBJ22A (one-way type, not CA)",D1,D_SMB,board house or you
+"SS16, SMA package",D2,D_SMA,board house or you
+green LED 0805,D3,LED_0805_2012Metric,board house or you
+Littelfuse 1812L050/60MR,F1,Fuse_1812_4532Metric,board house or you
+"2-wire cable from the fuse tap and ground, soldered in",J1,Car_Cable,you
+4-pin 2.54 mm header,J2,PinHeader_1x04_P2.54mm_Vertical,you
+1 k 0805,R1,R_0805_2012Metric,board house or you
+Traco TSR 1-2450,U1,Converter_DCDC_TRACO_TSR-1_THT,you

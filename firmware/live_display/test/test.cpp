@@ -8,6 +8,7 @@
 #include "../poller.h"
 #include "../ui.h"
 #include "../pairing.h"
+#include "../small.h"
 
 // The reply Kurt's 7519308 gave on the bench (findings/23).
 static const uint8_t REAL[41] = {0,0,0,0,0,0xc0,0xcc,0,0,0,0,0,0,0xb0,0,0,0,0,0x19,0x9a,0xb0,0x78,0x76,0x80,0,0x80,0,0,0,0,0,0,0,7,0,7,0,0,0x2f,0x61,0x75};
@@ -112,5 +113,13 @@ int main(int argc, char** argv) {
   // forgetting needs two taps, on the button, and only without a signal
   u.draw(nullptr); u.tap(400, 430); assert(!u.wantsForget); u.draw(nullptr); u.tap(100, 430); assert(!u.wantsForget); u.tap(400, 430); assert(u.wantsForget);
   u.wantsForget = false; u.draw(&off); u.tap(400, 430); u.tap(400, 430); assert(!u.wantsForget);
+  // the OBD unit's small screen: always one to six characters, and the right ones
+  auto small = [](const LinkMsg& m, bool paired, bool locked, bool conn, uint32_t t) { char b[7]; smallText(b, m, paired, locked, 471926, conn, t); assert(b[0]); return std::string(b); };
+  LinkMsg sm = p.msg;                                                               // 3420 rpm, 90 C, 14.0 V
+  assert(small(off, false, false, false, 0) == "471926" && small(off, false, true, false, 0) == "REPLUG" && small(off, true, false, true, 0) == "NO ECU");
+  assert(small(sm, true, false, true, 0) == "R 3420" && small(sm, true, false, true, 2000) == "T 90C" && small(sm, true, false, true, 4000) == "V 14.0" && small(sm, true, false, true, 6000) == "R 3420");
+  assert(small(sm, true, false, false, 6000) == "NO BT");
+  sm.data[10] = 0; assert(small(sm, true, false, true, 2000) == "T --"); sm.data[10] = 220; assert(small(sm, true, false, true, 2000) == "T 117C"); sm.data[10] = 20; assert(small(sm, true, false, true, 2000) == "T -33C");
+  sm.state = LINK_KLINE_FAULT; assert(small(sm, true, false, true, 0) == "K LINE"); sm.state = LINK_WRONG_ECU; assert(small(sm, true, false, true, 0) == "NOT 43"); sm.state = LINK_BAD_DATA; assert(small(sm, true, false, true, 0) == "BAD");
   puts("all checks passed");
 }

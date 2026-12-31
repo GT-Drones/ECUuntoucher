@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes docs/live_display/kicad/obd_unit.kicad_sch (KiCad 7 or later), the circuit of the wireless display's OBD unit.
+"""Writes the wireless display's two circuits (KiCad 7 or later) to docs/live_display/kicad:
+obd_unit.kicad_sch, and screen_power.kicad_sch, the 12 V input board of the 5 inch screen.
 
     python tools/build_live_display_schematic.py [folder with KiCad's symbol libraries]
 """
@@ -11,7 +12,7 @@ count = 0
 def uid():
     global count; count += 1
     return str(uuid.uuid5(NS, str(count)))      # stable, so rebuilding gives the same file
-ROOT = uid()
+ROOT, NAME = uid(), "obd_unit"
 q = lambda s: '"' + s.replace('"', '\\"') + '"'
 G = 2.54
 
@@ -57,7 +58,10 @@ SYM["LiveDisplay:TSR_1-2450"] = box("TSR_1-2450", "U", 6 * G, 4 * G, [("1", "VIN
 SYM["LiveDisplay:L9637D"] = box("L9637D", "U", 6 * G, 8 * G, [("6", "K", "bidirectional", "L", 1), ("8", "LI", "input", "L", 3), ("7", "VS", "power_in", "L", 5), ("5", "GND", "power_in", "L", 7),
                                                          ("3", "VCC", "power_in", "R", 1), ("1", "RX", "output", "R", 3), ("4", "TX", "input", "R", 5), ("2", "LO", "output", "R", 7)])
 SYM["LiveDisplay:XIAO_ESP32C3"] = box("XIAO_ESP32C3", "U", 12 * G, 10 * G, [("14", "5V", "power_in", "L", 1), ("12", "3V3", "power_out", "L", 3), ("3", "D2 (GPIO4)", "input", "L", 5), ("4", "D3 (GPIO5)", "output", "L", 7), ("13", "GND", "power_in", "L", 9),
-                                                                 ("2", "D1 (GPIO3)", "input", "R", 3), ("11", "D10 (GPIO10)", "output", "R", 5)])
+                                                                 ("2", "D1 (GPIO3)", "input", "R", 5), ("11", "D10 (GPIO10)", "output", "R", 7), ("5", "D4 (GPIO6)", "bidirectional", "R", 1), ("6", "D5 (GPIO7)", "output", "R", 3)])
+SYM["LiveDisplay:OLED_128x32"] = box("OLED_128x32", "J", 6 * G, 8 * G, [("1", "GND", "power_in", "L", 7), ("2", "VCC", "power_in", "L", 5), ("3", "SCL", "input", "L", 3), ("4", "SDA", "bidirectional", "L", 1)])
+SYM["LiveDisplay:CAR_12V"] = box("CAR_12V", "J", 6 * G, 5 * G, [("1", "+12V", "passive", "R", 1), ("2", "GND", "passive", "R", 4)])
+SYM["LiveDisplay:TO_SCREEN_P1"] = box("TO_SCREEN_P1", "J", 6 * G, 5 * G, [("1", "+5V", "passive", "L", 1), ("2", "TX, not used", "passive", "L", 2), ("3", "RX, not used", "passive", "L", 3), ("4", "GND", "passive", "L", 4)])
 body, pinpos, npwr, wires, dots = [], {}, 0, [], []
 
 
@@ -77,7 +81,7 @@ def place(lib, ref, value, x, y, rot=0, fp="", tref=None, tval=None, hide=False)
         # KiCad turns the text with the symbol; this keeps it level
         prop += f'(property "{k}" {q(v)} (at {x + dx * G} {y + dy * G} {90 if rot in (90, 270) else 0}) (effects (font (size 1.27 1.27)){just}{" hide" if hid else ""}))\n'
     body.append(f'(symbol (lib_id "{lib}") (at {x} {y} {rot}) (unit 1) (in_bom {"no" if lib.startswith("power") else "yes"}) (on_board yes) (dnp no) (uuid {uid()})\n{prop}'
-                + "".join(f'(pin "{n}" (uuid {uid()}))\n' for n in pins) + f'(instances (project "obd_unit" (path "/{ROOT}" (reference "{ref}") (unit 1)))))')
+                + "".join(f'(pin "{n}" (uuid {uid()}))\n' for n in pins) + f'(instances (project "{NAME}" (path "/{ROOT}" (reference "{ref}") (unit 1)))))')
 
 
 def wire(*pts):
@@ -157,22 +161,64 @@ x, y = pinpos[("U3", "11")]
 wire((x, y), (68.5, y), (68.5, y + 1.5)); place("Device:R", "R5", "1k", 68.5, y + 3, 0, "Resistor_SMD:R_0805_2012Metric")
 place("Device:LED", "D4", "green", 68.5, y + 6, 90, "LED_SMD:LED_0805_2012Metric", CENTRE, CENTRE2); wire((68.5, y + 7.5), (68.5, y + 8.5)); gnd(68.5, y + 8.5)
 
+# small screen
+place("LiveDisplay:OLED_128x32", "J2", "0.91 in OLED, SSD1306", 96, 39, 0, "Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical", (0, -5.6), (0, -4.7))
+for n, name in (("5", "SDA"), ("6", "SCL")): x, y = pinpos[("U3", n)]; wire((x, y), (x + 4, y)); label(name, x + 1, y)
+for n, name in (("4", "SDA"), ("3", "SCL"), ("2", "3V3")): x, y = pinpos[("J2", n)]; wire((x - 4, y), (x, y)); label(name, x - 4, y)
+x, y = pinpos[("J2", "1")]; wire((x, y), (x - 1, y), (x - 1, y + 2)); gnd(x - 1, y + 2)
+
+note("SMALL SCREEN", 90, 29); note("Pin order differs between makers:\\nmatch the names, not the positions.", 88, 48, 1.27)
 note("POWER: fuse, spike clamp, reverse-polarity diode, 12 V to 5 V", 19, 11); note("K-LINE: 12 V one-wire bus to 3.3 V logic", 17, 29); note("PROCESSOR AND RADIO", 54, 29)
-note("D3 stops USB power feeding back into U1.\\nFit the XIAO's own antenna: without it the range is very short.\\nD2 (RX), D3 (TX), D1, D10 are names printed on the XIAO, not the diodes here.", 50, 53.5, 1.27)
+note("D3 stops USB power feeding back into U1.\\nFit the XIAO's own antenna: without it the range is very short.\\nD2 (RX), D3 (TX), D1, D10 are names printed on the XIAO, not the diodes here.", 50, 54.5, 1.27)
 note("Only OBD pins 4, 5, 7 and 16 are used. Leave the others unwired.\\nR1 is the tester-side pull-up. R2 keeps the line idle while U3 starts.", 6, 53.5, 1.27)
 
-# KiCad only joins wires that end at a junction, so cut them there
-for a, b in wires:
-    cut = sorted({a, b} | {d for d in dots if (a[0] == b[0] == d[0] and min(a[1], b[1]) < d[1] < max(a[1], b[1])) or (a[1] == b[1] == d[1] and min(a[0], b[0]) < d[0] < max(a[0], b[0]))})
-    for m, n in zip(cut, cut[1:]):
-        body.append(f'(wire (pts (xy {m[0]*G:.4f} {m[1]*G:.4f}) (xy {n[0]*G:.4f} {n[1]*G:.4f})) (stroke (width 0) (type default)) (uuid {uid()}))')
-
-head = f'''(kicad_sch (version 20230121) (generator build_live_display_schematic)
+def finish(title, rev):
+    # KiCad only joins wires that end at a junction, so cut them there
+    for a, b in wires:
+        cut = sorted({a, b} | {d for d in dots if (a[0] == b[0] == d[0] and min(a[1], b[1]) < d[1] < max(a[1], b[1])) or (a[1] == b[1] == d[1] and min(a[0], b[0]) < d[0] < max(a[0], b[0]))})
+        for m, n in zip(cut, cut[1:]):
+            body.append(f'(wire (pts (xy {m[0]*G:.4f} {m[1]*G:.4f}) (xy {n[0]*G:.4f} {n[1]*G:.4f})) (stroke (width 0) (type default)) (uuid {uid()}))')
+    used = [k for k in SYM if any(f'(lib_id "{k}")' in b for b in body)]
+    head = f'''(kicad_sch (version 20230121) (generator build_live_display_schematic)
 (uuid {ROOT})
 (paper "A4")
-(title_block (title "Wireless MS43 live display: OBD unit") (date "2026-12-31") (rev "2") (company "GT Drones / ECUuntoucher") (comment 1 "Not built or tested in a car yet"))
+(title_block (title "{title}") (date "2027-01-01") (rev "{rev}") (company "GT Drones / ECUuntoucher") (comment 1 "Not built or tested in a car yet"))
 (lib_symbols
-''' + "\n".join(b for b, _ in SYM.values()) + "\n)\n"
-os.makedirs(OUT, exist_ok=True)
-with open(os.path.join(OUT, "obd_unit.kicad_sch"), "w", encoding="utf-8", newline="\n") as f:
-    f.write(head + "\n".join(body) + f'\n(sheet_instances (path "/" (page "1")))\n)\n')
+''' + "\n".join(SYM[k][0] for k in used) + "\n)\n"
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, NAME + ".kicad_sch"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(head + "\n".join(body) + f'\n(sheet_instances (path "/" (page "1")))\n)\n')
+
+
+finish("Wireless MS43 live display: OBD unit", 3)
+
+# ================ 12 V input board for the 5 inch screen: the same supply as the OBD unit's ================
+NAME, NS = "screen_power", uuid.uuid5(NS, "screen_power")
+body, pinpos, npwr, wires, dots, count = [], {}, 0, [], [], 0
+ROOT = uid()
+Y = 30
+place("LiveDisplay:CAR_12V", "J1", "from fuse tap and ground", 11, Y + 1.5, 0, "screen_power:Car_Cable", tref=(0, -4.1), tval=(0, -3.2))
+place("Device:Polyfuse", "F1", "0.5 A 60 V", 20, Y, 90, "Fuse:Fuse_1812_4532Metric", (0, -1.7), (0, 1.8))
+place("Device:D_Zener", "D1", "SMBJ22A", 24, Y + 3, 270, "Diode_SMD:D_SMB", (1, -0.4), (1, 0.6))
+place("Device:D_Schottky", "D2", "SS16", 29, Y, 180, "Diode_SMD:D_SMA", (0, -1.7), (0, 1.8))
+place("Device:C_Polarized", "C1", "47uF 50V", 34, Y + 3, 0, "Capacitor_SMD:CP_Elec_6.3x7.7")
+place("Device:C", "C2", "100nF 50V", 40, Y + 3, 0, "Capacitor_SMD:C_0805_2012Metric")
+place("LiveDisplay:TSR_1-2450", "U1", "TSR 1-2450", 51, Y + 1, 0, "Converter_DCDC:Converter_DCDC_TRACO_TSR-1_THT", (0, -3.6), (0, -2.7))
+place("Device:C", "C3", "22uF 16V", 58, Y + 3, 0, "Capacitor_SMD:C_1206_3216Metric")
+place("Device:R", "R1", "1k", 64, Y + 3, 0, "Resistor_SMD:R_0805_2012Metric")
+place("Device:LED", "D3", "green", 64, Y + 6, 90, "LED_SMD:LED_0805_2012Metric", CENTRE, CENTRE2)
+place("LiveDisplay:TO_SCREEN_P1", "J2", "cable to P1 on the screen", 78, Y + 1.5, 0, "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical", tref=(0, -4.1), tval=(0, -3.2))
+top = pinpos[("J1", "1")][1]
+wire(("J1", "1"), (16, top), (16, Y), (18.5, Y)); wire((21.5, Y), (27.5, Y)); wire((30.5, Y), ("U1", "1"))
+x, y = pinpos[("J2", "1")]; wire(("U1", "3"), (x - 1, Y), (x - 1, y), (x, y))
+for r, x in (("D1", 24), ("C1", 34), ("C2", 40), ("C3", 58)):
+    dot(x, Y); wire((x, Y), (x, Y + 1.5)); wire((x, Y + 4.5), (x, Y + 6)); gnd(x, Y + 6)
+dot(64, Y); wire((64, Y), (64, Y + 1.5)); wire((64, Y + 7.5), (64, Y + 8.5)); gnd(64, Y + 8.5)
+wire(("U1", "2"), (pinpos[("U1", "2")][0], Y + 6)); gnd(pinpos[("U1", "2")][0], Y + 6)
+label("VPROT", 44, Y); label("+5V", 60, Y); flag(36, Y); dot(36, Y)
+x, y = pinpos[("J1", "2")]; wire((x, y), (x + 1, y), (x + 1, y + 2)); gnd(x + 1, y + 2); flag(x + 1, y)
+x, y = pinpos[("J2", "4")]; wire((x, y), (x - 1, y), (x - 1, y + 2)); gnd(x - 1, y + 2)
+nc(("J2", "2")); nc(("J2", "3"))
+note("12 V IN: fuse, spike clamp, reverse-polarity diode", 19, 23); note("5 V OUT", 62, 23)
+note("J2 is in the order of the screen's P1 socket: 5V, TX, RX, GND. Check with a meter before plugging in.\\nThe screen draws about 0.3 A at 5 V; U1 can give 1 A. Unplug J2 while the screen is on USB.", 19, 44, 1.27)
+finish("Wireless MS43 live display: 12 V input for the 5 inch screen", 1)

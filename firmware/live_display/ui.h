@@ -68,7 +68,7 @@ template <class Gfx> struct Ui {
     if (shown != -3) {
       clear(); shown = -3; entry = 0;
       g.text(24, 24, 390, 50, "Pair", 40, -1, C_TEXT, C_BG);
-      static const char* const l[5] = {"Plug in the OBD unit. Its green", "light flickers, then blinks a code", "of six digits. Count the blinks", "for each digit and type them.", "Then the light starts over."};
+      static const char* const l[5] = {"Plug in the OBD unit and type the", "six digits on its small screen.", "", "No small screen? Count the blinks", "of its green light for each digit."};
       for (int i = 0; i < 5; i++) g.text(24, 90 + i * 30, 400, 28, l[i], 18, -1, C_DIM, C_BG);
       for (int i = 0; i < 10; i++) {
         int x, y; keyBox(i, x, y);
@@ -86,7 +86,7 @@ template <class Gfx> struct Ui {
     }
     put(0, 24, 262, 400, 60, padOn ? s : "", 40, -1, C_TEXT, C_BG);
     const char* a = v == PAIR_BUSY || typed ? "Connecting..." : entry ? "" : v == PAIR_WRONG ? "That didn't work" : v == PAIR_NOT_FOUND ? "No OBD unit found" : "";
-    const char* b = padOn && !entry ? v == PAIR_WRONG ? "The light now shows a new code." : v == PAIR_NOT_FOUND ? "Unplug it, plug it in, try again." : "" : "";
+    const char* b = padOn && !entry ? v == PAIR_WRONG ? "The OBD unit now has a new code." : v == PAIR_NOT_FOUND ? "Unplug it, plug it in, try again." : "" : "";
     put(1, 24, 350, 400, 34, a, 24, -1, C_WARN, C_BG);
     put(2, 24, 392, 400, 28, b, 18, -1, C_TEXT, C_BG);
   }
