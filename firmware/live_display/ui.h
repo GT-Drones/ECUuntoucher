@@ -1,4 +1,4 @@
-// What the 320x240 screen shows. Draws through a small Gfx object, so the same code runs on the display and on a PC.
+// What the 5 inch, 800x480 touchscreen shows. Draws through a small Gfx object, so the same code runs on the display and on a PC.
 // Plain ASCII only: the display's fonts have no degree sign.
 // Gfx needs: void box(x, y, w, h, color); void text(x, y, w, h, const char*, px, align, fg, bg)  (align -1 left, 0 centre, 1 right)
 #pragma once
@@ -10,7 +10,7 @@
 #define LOW_BATTERY_V 12.0f
 
 static const uint32_t C_BG = 0x000000, C_PANEL = 0x15191F, C_TEXT = 0xFFFFFF, C_DIM = 0x9AA7B5, C_ACC = 0x35B6FF, C_WARN = 0xFFB020, C_BAD = 0xFF3B30;
-static const int PAGES = 3;
+static const int PAGES = 3, TAB_Y = 426;
 
 template <class Gfx> struct Ui {
   Gfx& g;
@@ -20,7 +20,14 @@ template <class Gfx> struct Ui {
   int shown = -2;            // -2 nothing, -1 the message screen, 0 and up a page
   explicit Ui(Gfx& gfx) : g(gfx) {}
 
-  void nextPage() { page = (page + 1) % PAGES; }
+  bool dim = false;          // night brightness; the sketch sets the backlight from this
+
+  // A finger went down at x, y. The tabs along the bottom change the page; the button at the top right dims the screen.
+  void tap(int x, int y) {
+    if (shown < 0) return;
+    if (y >= TAB_Y - 12) page = x < 268 ? 0 : x < 532 ? 1 : 2;
+    else if (y < 60 && x >= 660) { dim = !dim; dimButton(); }
+  }
 
   // m = newest message, or null when none has arrived for a second
   void draw(const LinkMsg* m) {
@@ -38,7 +45,7 @@ template <class Gfx> struct Ui {
     snprintf(c.text, sizeof c.text, "%s", s); c.color = fg;
     g.text(x, y, w, h, s, px, al, fg, bg);
   }
-  void clear() { g.box(0, 0, 320, 240, C_BG); memset(cache, 0, sizeof cache); barW = -1; }
+  void clear() { g.box(0, 0, 800, 480, C_BG); memset(cache, 0, sizeof cache); barW = -1; }
 
   void message(const LinkMsg* m) {
     const char *a, *b;
@@ -54,28 +61,36 @@ template <class Gfx> struct Ui {
       snprintf(v, sizeof v, "OBD supply %.1f V", m->supplyMv / 1000.0);
     }
     if (shown != -1) { clear(); shown = -1; }
-    put(0, 0, 70, 320, 44, a, 32, 0, C_WARN, C_BG);
-    put(1, 0, 120, 320, 28, b, 18, 0, C_TEXT, C_BG);
-    put(2, 0, 200, 320, 24, v, 14, 0, C_DIM, C_BG);
+    put(0, 0, 150, 800, 80, a, 56, 0, C_WARN, C_BG);
+    put(1, 0, 250, 800, 32, b, 24, 0, C_TEXT, C_BG);
+    put(2, 0, 410, 800, 26, v, 18, 0, C_DIM, C_BG);
   }
 
+  void dimButton() {
+    g.box(688, 6, 104, 38, C_PANEL);
+    g.text(692, 10, 96, 30, dim ? "Bright" : "Dim", 18, 0, C_TEXT, C_PANEL);
+  }
   void frame(const LinkMsg* m) {
     static const char* const title[PAGES] = {"Drive", "Engine", "Fuel and cams"};
     clear(); shown = page;
-    g.text(8, 2, 160, 20, title[page], 14, -1, C_TEXT, C_BG);
     char id[24]; snprintf(id, sizeof id, "MS43 %s", m->ecu);
-    g.text(160, 2, 118, 20, id, 12, 1, C_DIM, C_BG);
-    for (int i = 0; i < PAGES; i++) g.box(286 + i * 10, 9, 6, 6, i == page ? C_ACC : 0x3A424C);
+    g.text(16, 10, 300, 30, id, 18, -1, C_DIM, C_BG);
+    dimButton();
+    for (int i = 0; i < PAGES; i++) {
+      bool on = i == page;
+      g.box(8 + i * 264, TAB_Y, 256, 48, on ? C_ACC : C_PANEL);
+      g.text(12 + i * 264, TAB_Y + 6, 248, 36, title[i], 24, 0, on ? C_BG : C_TEXT, on ? C_ACC : C_PANEL);
+    }
     if (page == 0) {
-      g.text(12, 126, 120, 18, "rpm", 14, -1, C_DIM, C_BG);
-      g.text(188, 126, 120, 18, "km/h", 14, 1, C_DIM, C_BG);
-      static const char* const l[3] = {"Coolant C", "Oil C", "Battery V"};
-      for (int i = 0; i < 3; i++) { g.box(6 + i * 104, 154, 100, 80, C_PANEL); g.text(8 + i * 104, 160, 96, 18, l[i], 13, 0, C_DIM, C_PANEL); }
+      g.text(20, 254, 200, 26, "rpm", 18, -1, C_DIM, C_BG);
+      g.text(580, 254, 200, 26, "km/h", 18, 1, C_DIM, C_BG);
+      static const char* const l[4] = {"Coolant C", "Oil C", "Intake air C", "Battery V"};
+      for (int i = 0; i < 4; i++) { g.box(8 + i * 198, 290, 190, 124, C_PANEL); g.text(12 + i * 198, 300, 182, 26, l[i], 18, 0, C_DIM, C_PANEL); }
     } else {
       for (int i = 0; i < 8; i++) {
-        int x = 6 + (i % 2) * 156, y = 26 + (i / 2) * 53;
-        g.box(x, y, 152, 49, C_PANEL);
-        g.text(x + 6, y + 2, 140, 16, item(i).label, 12, -1, C_DIM, C_PANEL);
+        int x = 8 + (i % 2) * 396, y = 54 + (i / 2) * 92;
+        g.box(x, y, 388, 84, C_PANEL);
+        g.text(x + 12, y + 8, 190, 26, item(i).label, 18, -1, C_DIM, C_PANEL);
       }
     }
   }
@@ -87,31 +102,32 @@ template <class Gfx> struct Ui {
     char s[24];
     float rpm = fieldValue(p, F_RPM);
     uint32_t c = rpm >= LIMIT_RPM - 200 ? C_BAD : rpm >= LIMIT_RPM - 800 ? C_WARN : C_ACC;
-    int w = (int)(rpm / LIMIT_RPM * 308); if (w > 308) w = 308;
+    int w = (int)(rpm / LIMIT_RPM * 784); if (w > 784) w = 784;
     if (w != barW || c != barC) {
-      if (barW < 0) g.box(6, 28, 308, 30, C_PANEL);
-      if (c != barC || barW < 0) { if (w) g.box(6, 28, w, 30, c); }
-      else if (w > barW) g.box(6 + barW, 28, w - barW, 30, c);
-      if (barW > w) g.box(6 + w, 28, barW - w, 30, C_PANEL);
+      if (barW < 0) g.box(8, 54, 784, 48, C_PANEL);
+      if (c != barC || barW < 0) { if (w) g.box(8, 54, w, 48, c); }
+      else if (w > barW) g.box(8 + barW, 54, w - barW, 48, c);
+      if (barW > w) g.box(8 + w, 54, barW - w, 48, C_PANEL);
       barW = w; barC = c;
     }
     snprintf(s, sizeof s, "%d", (int)rpm);
-    put(0, 8, 66, 180, 60, s, 52, -1, c == C_ACC ? C_TEXT : c, C_BG);
+    put(0, 16, 114, 400, 134, s, 144, -1, c == C_ACC ? C_TEXT : c, C_BG);
     snprintf(s, sizeof s, "%d", (int)fieldValue(p, F_SPEED));
-    put(1, 192, 66, 120, 60, s, 52, 1, C_TEXT, C_BG);
-    temp(2, 8, p, F_COOLANT, LIMIT_COOLANT_C);
-    temp(3, 112, p, F_OIL, LIMIT_OIL_C);
+    put(1, 480, 114, 304, 134, s, 144, 1, C_TEXT, C_BG);
+    temp(2, 12, p, F_COOLANT, LIMIT_COOLANT_C, 60);
+    temp(3, 210, p, F_OIL, LIMIT_OIL_C, 60);
+    temp(5, 408, p, F_INTAKE, 1000, -100);
     float v = fieldValue(p, F_BATT);
     snprintf(s, sizeof s, "%.1f", v);
-    put(4, 216, 182, 96, 44, s, 34, 0, v < LOW_BATTERY_V ? C_BAD : C_TEXT, C_PANEL);
+    put(4, 606, 334, 182, 70, s, 56, 0, v < LOW_BATTERY_V ? C_BAD : C_TEXT, C_PANEL);
   }
-  void temp(int id, int x, const uint8_t* p, const Field& f, int limit) {
+  void temp(int id, int x, const uint8_t* p, const Field& f, int limit, int cold) {
     char s[24] = "--";
     float v = fieldValue(p, f);
     bool gone = missing(p, f);
     if (!gone) snprintf(s, sizeof s, "%d", (int)lroundf(v));
-    uint32_t c = gone ? C_DIM : v >= limit ? C_BAD : v < 60 ? C_ACC : C_TEXT;      // blue while the engine is cold
-    put(id, x, 182, 96, 44, s, 34, 0, c, C_PANEL);
+    uint32_t c = gone ? C_DIM : v >= limit ? C_BAD : v < cold ? C_ACC : C_TEXT;      // blue while the engine is cold
+    put(id, x, 334, 182, 70, s, 56, 0, c, C_PANEL);
   }
 
   struct Item { const char* label; const Field* f; const char* fmt; };
@@ -119,7 +135,7 @@ template <class Gfx> struct Ui {
     static const Item t[2][8] = {
       {{"Air mass kg/h", &F_AIR, "%.0f"}, {"Load mg/stroke", &F_LOAD, "%.0f"}, {"Throttle deg", &F_THROTTLE, "%.1f"}, {"Pedal deg", &F_PEDAL, "%.1f"},
        {"Ignition deg", &F_IGN, "%.1f"}, {"Injection ms", &F_INJ, "%.2f"}, {"Intake air C", &F_INTAKE, "%.0f"}, {"Radiator out C", &F_RAD, "%.0f"}},
-      {{"Fuel trim bank 1 %", &F_LAM1, "%+.1f"}, {"Fuel trim bank 2 %", &F_LAM2, "%+.1f"}, {"Intake cam deg", &F_CAM_IN, "%.1f"}, {"Exhaust cam deg", &F_CAM_EX, "%.1f"},
+      {{"Trim bank 1 %", &F_LAM1, "%+.1f"}, {"Trim bank 2 %", &F_LAM2, "%+.1f"}, {"Intake cam deg", &F_CAM_IN, "%.1f"}, {"Exhaust cam deg", &F_CAM_EX, "%.1f"},
        {"Idle valve %", &F_IDLE, "%.1f"}, {"Fan %", &F_FAN, "%.0f"}, {"Air pressure hPa", &F_BARO, "%.0f"}, {"Battery V", &F_BATT, "%.1f"}}};
     return t[page - 1][i];
   }
@@ -130,7 +146,7 @@ template <class Gfx> struct Ui {
       float v = fieldValue(p, *it.f);
       if (it.f == &F_LAM1 || it.f == &F_LAM2) v = (v - 1) * 100;                    // 1.00 = no correction
       if (!gone) snprintf(s, sizeof s, it.fmt, v);
-      put(i, 12 + (i % 2) * 156, 44 + (i / 2) * 53, 140, 29, s, 24, 1, gone ? C_DIM : C_TEXT, C_PANEL);
+      put(i, 200 + (i % 2) * 396, 62 + (i / 2) * 92, 184, 68, s, 40, 1, gone ? C_DIM : C_TEXT, C_PANEL);
     }
   }
 };

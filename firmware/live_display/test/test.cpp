@@ -39,7 +39,7 @@ struct Svg {
   void reset() { s.clear(); boxes = texts = 0; }
   static std::string col(uint32_t c) { char b[8]; snprintf(b, 8, "#%06x", (unsigned)c); return b; }
   void box(int x, int y, int w, int h, uint32_t c) {
-    assert(x >= 0 && y >= 0 && w >= 0 && x + w <= 320 && y + h <= 240); boxes++;
+    assert(x >= 0 && y >= 0 && w >= 0 && x + w <= 800 && y + h <= 480); boxes++;
     char b[200]; snprintf(b, 200, "<rect x='%d' y='%d' width='%d' height='%d' fill='%s'/>", x, y, w, h, col(c).c_str()); s += b;
   }
   void text(int x, int y, int w, int h, const char* t, int px, int al, uint32_t fg, uint32_t bg) {
@@ -76,15 +76,16 @@ int main(int argc, char** argv) {
   put16(d, 14, 6.4 / 0.00533333); put16(d, 31, 344 / 0.02119478); put16(d, 23, 34078); put16(d, 25, 32113); d[40] = 137;
   Ecu e; e.live = d; Poller p; run(e, p, 2); p.msg.supplyMv = 13900;
   Svg g; Ui<Svg> ui(g);
-  auto save = [&](const char* n) { std::ofstream(out + "/" + n + ".svg") << "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 240' width='640' height='480' font-family='DejaVu Sans'>" << g.s << "</svg>"; };
+  auto save = [&](const char* n) { std::ofstream(out + "/" + n + ".svg") << "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 480' width='800' height='480' font-family='DejaVu Sans'>" << g.s << "</svg>"; };
   ui.draw(&p.msg); save("drive"); assert(g.s.find(">3420<") != std::string::npos && g.s.find(">90<") != std::string::npos);
   g.reset(); ui.draw(&p.msg); assert(g.boxes == 0 && g.texts == 0);                    // nothing changed, nothing redrawn
   LinkMsg hot = p.msg; put16(d, 0, LIMIT_RPM - 100); memcpy(hot.data, d.data(), 41);
-  ui.nextPage(); g.reset(); ui.draw(&p.msg); save("engine");
-  ui.nextPage(); g.reset(); ui.draw(&p.msg); save("fuel");
-  ui.nextPage(); g.reset(); ui.draw(&hot); save("limit"); assert(g.s.find("#ff3b30") != std::string::npos);
-  ui.nextPage(); g.reset(); ui.draw(nullptr); save("nosignal");                        // page changed and signal lost at once: old values must go
-  assert(g.s.find("width='320' height='240'") != std::string::npos && g.s.find("No signal") != std::string::npos);
+  ui.tap(400, 450); g.reset(); ui.draw(&p.msg); save("engine"); assert(ui.page == 1);
+  ui.tap(400, 200); assert(ui.page == 1 && !ui.dim); ui.tap(740, 20); assert(ui.dim); ui.tap(740, 20); assert(!ui.dim);      // only the buttons react
+  ui.tap(700, 450); g.reset(); ui.draw(&p.msg); save("fuel"); assert(ui.page == 2);
+  ui.tap(100, 450); g.reset(); ui.draw(&hot); save("limit"); assert(g.s.find("#ff3b30") != std::string::npos);
+  ui.tap(400, 450); g.reset(); ui.draw(nullptr); save("nosignal");                        // page changed and signal lost at once: old values must go
+  assert(g.s.find("width='800' height='480'") != std::string::npos && g.s.find("No signal") != std::string::npos);
   LinkMsg off = p.msg; off.state = LINK_NO_ECU; g.reset(); ui.draw(&off); assert(g.s.find("Ignition off?") != std::string::npos);
   memcpy(hot.data, REAL, 41); Ui<Svg> ui2(g); g.reset(); ui2.draw(&hot); assert(g.s.find(">--<") != std::string::npos && g.s.find("-48") == std::string::npos);
   puts("all checks passed");

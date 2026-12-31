@@ -99,15 +99,15 @@ def flag(x, y):
 
 
 # ---- power, along the top ----
-place("LiveDisplay:OBD2_PLUG", "J1", "OBD-II plug (male)", 10, 21, tref=(0, -6.6), tval=(0, -5.7))
+place("LiveDisplay:OBD2_PLUG", "J1", "cable to OBD-II plug", 10, 21, 0, "obd_unit:OBD_Cable", tref=(0, -6.6), tval=(0, -5.7))
 Y = 17
-place("Device:Polyfuse", "F1", "0.5 A 60 V", 20, Y, 90, "Fuse:Fuse_Bourns_MF-RHT050", (0, -1.7), (0, 1.8))
+place("Device:Polyfuse", "F1", "0.5 A 60 V", 20, Y, 90, "Fuse:Fuse_1812_4532Metric", (0, -1.7), (0, 1.8))
 place("Device:D_Zener", "D1", "SMBJ22A", 24, Y + 3, 270, "Diode_SMD:D_SMB", (1, -0.4), (1, 0.6))
-place("Device:D_Schottky", "D2", "SS36", 29, Y, 180, "Diode_SMD:D_SMA", (0, -1.7), (0, 1.8))
-place("Device:C_Polarized", "C1", "47uF 50V", 34, Y + 3, 0, "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm")
+place("Device:D_Schottky", "D2", "SS16", 29, Y, 180, "Diode_SMD:D_SMA", (0, -1.7), (0, 1.8))
+place("Device:C_Polarized", "C1", "47uF 50V", 34, Y + 3, 0, "Capacitor_SMD:CP_Elec_6.3x7.7")
 place("Device:C", "C2", "100nF 50V", 40, Y + 3, 0, "Capacitor_SMD:C_0805_2012Metric")
 place("LiveDisplay:TSR_1-2450", "U1", "TSR 1-2450", 51, Y + 1, 0, "Converter_DCDC:Converter_DCDC_TRACO_TSR-1_THT", (0, -3.6), (0, -2.7))
-place("Device:C", "C3", "22uF 10V", 58, Y + 3, 0, "Capacitor_SMD:C_1206_3216Metric")
+place("Device:C", "C3", "22uF 16V", 58, Y + 3, 0, "Capacitor_SMD:C_1206_3216Metric")
 place("Device:D_Schottky", "D3", "SS14", 65, Y, 180, "Diode_SMD:D_SMA", (0, -1.7), (0, 1.8))
 wire(("J1", "16"), (16, pinpos[("J1", "16")][1]), (16, Y), ("F1", "1") if pinpos[("F1", "1")][0] < 20 else ("F1", "2"))
 wire((21.5, Y), (27.5, Y)); wire((30.5, Y), ("U1", "1")); wire(("U1", "3"), (63.5, Y)); wire((66.5, Y), (74, Y))
@@ -124,7 +124,7 @@ k = pinpos[("J1", "7")]; wire(k, (17, k[1])); label("K_OBD", 14, k[1])
 # ---- K-line transceiver, lower left ----
 place("LiveDisplay:L9637D", "U2", "L9637D", 34, 40, 0, "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", (0, -5.6), (0, -4.7))
 pk, li, vs, gd = (pinpos[("U2", n)] for n in "6875")
-place("Device:R", "R1", "510R 0.5W", 22, pk[1] - 3, 0, "Resistor_THT:R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal")
+place("Device:R", "R1", "510R 0.75W", 22, pk[1] - 3, 0, "Resistor_SMD:R_2010_5025Metric")
 wire((17, pk[1]), pk); label("K_OBD", 17, pk[1]); dot(22, pk[1]); wire(("R1", "2"), (22, pk[1])); wire(("R1", "1"), (22, pk[1] - 6)); wire((22, pk[1] - 6), (25, pk[1] - 6)); label("VPROT", 22, pk[1] - 6)
 wire(vs, (22, vs[1])); label("VPROT", 22, vs[1]); wire(li, (28, li[1]), (28, vs[1])); dot(28, vs[1])
 place("Device:C", "C4", "100nF 50V", 26, vs[1] + 2.5, 0, "Capacitor_SMD:C_0805_2012Metric", (-1, -0.5), (-1, 0.5))
@@ -141,7 +141,7 @@ place("Device:R", "R2", "10k", 41, tx[1] + 3, 0, "Resistor_SMD:R_0805_2012Metric
 wire((41, tx[1]), (41, tx[1] + 1.5)); dot(41, tx[1]); wire((41, tx[1] + 4.5), (41, tx[1] + 5.5), (44, tx[1] + 5.5)); label("3V3", 42, tx[1] + 5.5)
 
 # ---- processor, lower right ----
-place("LiveDisplay:XIAO_ESP32C3", "U3", "Seeed XIAO ESP32C3", 60, 40, 0, "", (0, -6.6), (0, -5.7))
+place("LiveDisplay:XIAO_ESP32C3", "U3", "Seeed XIAO ESP32C3", 60, 40, 0, "obd_unit:XIAO_Sockets", (0, -6.6), (0, -5.7))
 for n, name in (("14", "5V_MCU"), ("12", "3V3"), ("3", "K_RX"), ("4", "K_TX")):
     x, y = pinpos[("U3", n)]; wire((x - 5, y), (x, y)); label(name, x - 5, y)
 x, y = pinpos[("U3", "13")]; wire((x, y), (x - 1, y), (x - 1, y + 2)); gnd(x - 1, y + 2)
@@ -155,7 +155,7 @@ for xx in (74, 79): wire((xx, y + 4.5), (xx, y + 6)); gnd(xx, y + 6)
 # LED
 x, y = pinpos[("U3", "11")]
 wire((x, y), (68.5, y), (68.5, y + 1.5)); place("Device:R", "R5", "1k", 68.5, y + 3, 0, "Resistor_SMD:R_0805_2012Metric")
-place("Device:LED", "D4", "green", 68.5, y + 6, 90, "LED_THT:LED_D3.0mm", CENTRE, CENTRE2); wire((68.5, y + 7.5), (68.5, y + 8.5)); gnd(68.5, y + 8.5)
+place("Device:LED", "D4", "green", 68.5, y + 6, 90, "LED_SMD:LED_0805_2012Metric", CENTRE, CENTRE2); wire((68.5, y + 7.5), (68.5, y + 8.5)); gnd(68.5, y + 8.5)
 
 note("POWER: fuse, spike clamp, reverse-polarity diode, 12 V to 5 V", 19, 11); note("K-LINE: 12 V one-wire bus to 3.3 V logic", 17, 29); note("PROCESSOR AND RADIO", 54, 29)
 note("D3 stops USB power feeding back into U1.\\nFit the XIAO's own antenna: without it the range is very short.\\nD2 (RX), D3 (TX), D1, D10 are names printed on the XIAO, not the diodes here.", 50, 53.5, 1.27)
@@ -170,7 +170,7 @@ for a, b in wires:
 head = f'''(kicad_sch (version 20230121) (generator build_live_display_schematic)
 (uuid {ROOT})
 (paper "A4")
-(title_block (title "Wireless MS43 live display: OBD unit") (date "2026-12-31") (rev "1") (company "GT Drones / ECUuntoucher") (comment 1 "Not built or tested in a car yet"))
+(title_block (title "Wireless MS43 live display: OBD unit") (date "2026-12-31") (rev "2") (company "GT Drones / ECUuntoucher") (comment 1 "Not built or tested in a car yet"))
 (lib_symbols
 ''' + "\n".join(b for b, _ in SYM.values()) + "\n)\n"
 os.makedirs(OUT, exist_ok=True)

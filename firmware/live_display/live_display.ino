@@ -1,7 +1,8 @@
 // Wireless live display for a BMW MS43 (E46 / E39 / E53 / Z3, M54 engine).
 // One sketch for both boards. Pick the board in the Arduino IDE and upload; the role follows from the board:
 //   "XIAO_ESP32C3"        -> OBD unit: reads the ECU over the K-line and broadcasts the values (ESP-NOW, no router or phone)
-//   "ESP32 Dev Module"    -> screen: ESP32-2432S028R ("cheap yellow display"); needs the LovyanGFX library
+//   "ESP32S3 Dev Module"  -> screen: Sunton ESP32-8048S050C, 5 inch 800x480 capacitive touch; needs the LovyanGFX library.
+//                            Also set Tools > Flash Size: 16MB and Tools > PSRAM: OPI PSRAM.
 // The OBD unit can only send the two read requests in ds2.h. It never writes to the ECU, and it ignores all radio traffic.
 #include <Arduino.h>
 #include <WiFi.h>
@@ -80,39 +81,11 @@ void loop() {
   if (millis() - lastAnswer > AWAKE_MS) sleepNow();
 }
 
-#elif CONFIG_IDF_TARGET_ESP32
+#elif CONFIG_IDF_TARGET_ESP32S3
 // ================================= Screen =================================
-#include <LovyanGFX.hpp>
+#include <lgfx_user/LGFX_Sunton_ESP32-8048S050.h>      // this board's pins and timing, from the library
 #include "ui.h"
-
-#ifndef CYD_ST7789
-#define CYD_ST7789 0        // 1 for the version with two USB sockets, if colours or directions are wrong
-#endif
-
-class Lcd : public lgfx::LGFX_Device {
-#if CYD_ST7789
-  lgfx::Panel_ST7789 panel;
-#else
-  lgfx::Panel_ILI9341 panel;
-#endif
-  lgfx::Bus_SPI bus;
-  lgfx::Light_PWM light;
- public:
-  Lcd() {
-    auto b = bus.config();
-    b.spi_host = HSPI_HOST; b.freq_write = 40000000; b.freq_read = 16000000;
-    b.pin_sclk = 14; b.pin_mosi = 13; b.pin_miso = 12; b.pin_dc = 2;
-    bus.config(b); panel.setBus(&bus);
-    auto p = panel.config();
-    p.pin_cs = 15; p.pin_rst = -1; p.pin_busy = -1; p.panel_width = 240; p.panel_height = 320;
-    panel.config(p);
-    auto l = light.config();
-    l.pin_bl = 21; l.pwm_channel = 7;
-    light.config(l); panel.setLight(&light);
-    setPanel(&panel);
-  }
-};
-static Lcd lcd;
+static LGFX lcd;
 
 struct Gfx {
   void box(int x, int y, int w, int h, uint32_t c) { lcd.fillRect(x, y, w, h, c); }
@@ -120,10 +93,12 @@ struct Gfx {
   void text(int x, int y, int w, int h, const char* s, int px, int al, uint32_t fg, uint32_t bg) {
     LGFX_Sprite cell(&lcd);
     cell.setColorDepth(16);
+    cell.setPsram(true);
     if (!cell.createSprite(w, h)) return;
     cell.fillSprite(cell.color888(bg >> 16, bg >> 8, bg));
-    const lgfx::IFont* f = px >= 52 ? &fonts::DejaVu56 : px >= 32 ? &fonts::DejaVu40 : px >= 24 ? &fonts::DejaVu24 : px >= 18 ? &fonts::DejaVu18 : &fonts::DejaVu12;
+    const lgfx::IFont* f = px >= 144 ? &fonts::DejaVu72 : px >= 56 ? &fonts::DejaVu56 : px >= 40 ? &fonts::DejaVu40 : px >= 24 ? &fonts::DejaVu24 : &fonts::DejaVu18;
     cell.setFont(f);
+    cell.setTextSize(px >= 144 ? 2 : 1);
     cell.setTextColor(cell.color888(fg >> 16, fg >> 8, fg));
     cell.setTextDatum(al < 0 ? middle_left : al ? middle_right : middle_center);
     cell.drawString(s, al < 0 ? 0 : al ? w - 1 : w / 2, h / 2);
@@ -148,12 +123,10 @@ static void received(const uint8_t* mac, const uint8_t* d, int n) {
   }
   portEXIT_CRITICAL(&lock);
 }
-static const int PIN_TOUCH_IRQ = 36, PIN_TOUCH_CS = 33, PIN_BOOT = 0;
-
 void setup() {
-  pinMode(PIN_TOUCH_CS, OUTPUT); digitalWrite(PIN_TOUCH_CS, HIGH);
-  pinMode(PIN_TOUCH_IRQ, INPUT); pinMode(PIN_BOOT, INPUT_PULLUP);
-  lcd.init(); lcd.setRotation(1); lcd.setBrightness(255);
+  Serial.begin(115200);
+  if (!psramFound()) Serial.println("No PSRAM: set Tools > PSRAM to OPI PSRAM and upload again.");
+  lcd.init(); lcd.setRotation(0); lcd.setBrightness(255);
   if (!radioStart()) { delay(1000); ESP.restart(); }
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)      // the ESP32 board package 3.x changed this callback
   esp_now_register_recv_cb([](const esp_now_recv_info_t* info, const uint8_t* d, int n) { received(info->src_addr, d, n); });
@@ -163,11 +136,12 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t downSince = 0; static bool handled = false;
-  if (!digitalRead(PIN_TOUCH_IRQ) || !digitalRead(PIN_BOOT)) {             // tap anywhere, or the BOOT button: next page
-    if (!downSince) downSince = millis();
-    if (!handled && millis() - downSince > 40) { ui.nextPage(); handled = true; }
-  } else { downSince = 0; handled = false; }
+  static bool down = false; static uint32_t lastTouch = 0;
+  int32_t x, y;
+  if (lcd.getTouch(&x, &y)) {                          // act once when the finger lands
+    if (!down) { bool was = ui.dim; ui.tap(x, y); if (ui.dim != was) lcd.setBrightness(ui.dim ? 40 : 255); }
+    down = true; lastTouch = millis();
+  } else if (millis() - lastTouch > 80) down = false;
 
   LinkMsg m;
   portENTER_CRITICAL(&lock);
@@ -178,5 +152,5 @@ void loop() {
   delay(10);
 }
 #else
-#error "Pick XIAO_ESP32C3 for the OBD unit or ESP32 Dev Module for the screen."
+#error "Pick XIAO_ESP32C3 for the OBD unit or ESP32S3 Dev Module for the screen."
 #endif
