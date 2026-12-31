@@ -1,4 +1,4 @@
-// Wireless live display for a BMW MS43 (E46 / E39 / E53 / Z3, M54 engine).
+// Wireless live display for BMWs with an MS41, MS42, MS43 or M5.2 engine computer. It works out by itself which one it is plugged into.
 // One sketch for both boards. Pick the board in the Arduino IDE and upload; the role follows from the board:
 //   "XIAO_ESP32C3"        -> OBD unit: reads the ECU over the K-line and sends the values over encrypted Bluetooth
 //   "ESP32S3 Dev Module"  -> screen: Sunton ESP32-8048S050C, 5 inch 800x480 capacitive touch; needs the LovyanGFX library.
@@ -114,7 +114,7 @@ void loop() {
   bool live = m.state == LINK_LIVE;
   digitalWrite(PIN_LED, live && radio.secure ? HIGH : live ? now / 100 % 10 == 0 : now / 250 % 2);   // steady: all good; short flash: no screen; blinking: no ECU
   if (live) lastAnswer = now;
-  delay(live || poller.known ? 15 : 200);
+  delay(live ? ecuByLen(m.len)->gapMs : poller.known ? 60 : 200);
 }
 
 #elif CONFIG_IDF_TARGET_ESP32S3

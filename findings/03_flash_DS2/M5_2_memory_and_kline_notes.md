@@ -54,6 +54,8 @@ with the same handler addresses for `06`, `0D`, `0A` and `90`, so the code is ve
 | 23 | `73` | coolant x0.75 - 48 °C |
 | 28 | `74` | battery x0.0943 V |
 
+The US program (`0261203668`) has the same table at `0x7740`: the same 54 bytes in the same order, and the same addresses for these six.
+
 A real reply had `93` in byte 28, which is 13.86 V, and about -41 °C for both temperatures (bench, no sensors).
 The voltage has not been compared with a meter.
 

@@ -1,4 +1,4 @@
-// DS2 over the K-line: the two read-only requests, and what the MS43 answers. No Arduino code here, so it is tested on a PC.
+// DS2 over the K-line: the two read-only requests, and the check of what comes back. No Arduino code here, so it is tested on a PC.
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
@@ -43,19 +43,3 @@ Ds2Result ds2Ask(Port& port, const uint8_t* req, size_t reqLen, uint8_t* payload
   len = n;
   return DS2_OK;
 }
-
-// ---- MS43 "general values": 41 data bytes. Positions and scales: findings/23_MS43_live_layout.md ----
-static const size_t MS43_LEN = 41;
-struct Field { uint8_t at; int8_t size; float mul, add; };             // size -2 = signed 16 bit, high byte first
-static const Field F_RPM{0, 2, 1, 0}, F_SPEED{2, 1, 1, 0}, F_PEDAL{3, 2, 0.00183105f, 0}, F_THROTTLE{5, 2, 0.00183105f, 0},
-    F_AIR{7, 2, 0.25f, 0}, F_INTAKE{9, 1, 0.75f, -48}, F_COOLANT{10, 1, 0.75f, -48}, F_OIL{11, 1, 0.79607843f, -48},
-    F_RAD{12, 1, 0.75f, -48}, F_IGN{13, 1, -0.375f, 72}, F_INJ{14, 2, 0.00533333f, 0}, F_IDLE{18, 2, 0.00152588f, 0},
-    F_CAM_IN{20, 1, 0.375f, 60}, F_CAM_EX{21, 1, -0.375f, -60}, F_LAM1{23, 2, 1.52588e-05f, 0.5f}, F_LAM2{25, 2, 1.52588e-05f, 0.5f},
-    F_LOAD{31, 2, 0.02119478f, 0}, F_FAN{37, 1, 0.390625f, 0}, F_BARO{38, 2, 0.08292149f, 0}, F_BATT{40, 1, 0.10196078f, 0};
-
-inline int32_t fieldRaw(const uint8_t* p, const Field& f) {
-  if (f.size == 1) return p[f.at];
-  int32_t v = p[f.at] * 256 + p[f.at + 1];
-  return f.size < 0 && v > 32767 ? v - 65536 : v;
-}
-inline float fieldValue(const uint8_t* p, const Field& f) { return fieldRaw(p, f) * f.mul + f.add; }

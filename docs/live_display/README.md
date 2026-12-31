@@ -1,4 +1,4 @@
-# Wireless live display for the MS43
+# Wireless live display for the MS41, MS42, MS43 and M5.2
 
 A small unit plugs into the OBD socket, reads the engine computer over the K-line, and sends the values over encrypted Bluetooth to a separate screen. No phone, router or laptop.
 
@@ -16,6 +16,25 @@ The OBD unit has its own small black and white screen, one line of six character
 | Extra parts | the OBD unit board, and a 0.91 inch 128x32 OLED (SSD1306, I2C, 4 pins) | the 12 V input board |
 | Power | OBD pin 16 | the car's 12 V from a fuse tap, turned into 5 V by the input board ([wiring](screen_power_wiring.pdf)) |
 | Radio | Bluetooth Low Energy, accepts one paired screen | Bluetooth Low Energy |
+
+## Which cars
+
+The same boards and firmware work out by themselves which of these four they are plugged into, from the length of the ECU's reply:
+
+| ECU | Shows | Doesn't send |
+|---|---|---|
+| MS41 | rpm, speed, coolant, intake air, battery, load, throttle, ignition, injection, idle valve, cam, both fuel trims | oil temperature, air mass |
+| MS42 | all of the MS41's, plus oil, radiator, air mass and pedal | (the cam bytes aren't decoded yet) |
+| MS43 | everything | |
+| M5.2 | rpm in steps of 40, throttle, load, intake air, coolant, battery | speed and the rest aren't decoded yet |
+
+A value the ECU doesn't send shows `--` on the first page and is left out of the others.
+
+![The other ECUs](screens_ecus.png)
+
+- **Cars with the round 20-pin socket under the bonnet:** many E36, early E39 and early Z3 cars have no 16-pin OBD socket, or one that isn't wired to the engine computer for this. Use a BMW 20-pin to 16-pin adapter that connects K-line, 12 V and ground. Check with a meter that the adapter's pin 16 has 12 V and pins 4 and 5 are ground before plugging the unit in.
+- **MS41 coolant** can read a few degrees above INPA. INPA's straight-line conversion reads low on a hot engine; the display uses the ECU's own sensor table ([findings/25](../../findings/25_MS41_live_layout.md)).
+- **Rev limits:** MS43 comes from your tune. MS41 (6496) and MS42 (6528) are from stock manual files, and M5.2 (6200) is chosen by hand. Change them in `ecus.h`. The 111 °C coolant warning is used for all four.
 
 ## OBD unit circuit
 
@@ -132,7 +151,7 @@ Mount the screen where it doesn't block your view or an airbag, and use the touc
 | Pair, after it worked before | the OBD unit was reset. Type the code it shows |
 | Ignition off? | ignition, pin 7, the round socket's cap |
 | K-line fault | the unit can't hear itself: U2, R1, or pin 7 shorted |
-| Not an MS43 | another ECU family. Its values sit elsewhere, so nothing is shown |
+| Unknown ECU | not one of the four ECUs above, so nothing is shown |
 | Bad data | another tester on the line, or a poor connection |
 
 | Small screen says | Meaning |
@@ -141,13 +160,13 @@ Mount the screen where it doesn't block your view or an airbag, and use the touc
 | REPLUG | five failed codes. Unplug the OBD unit and plug it in again |
 | R, T, V | live: rpm, coolant in °C, battery voltage, two seconds each |
 | NO BT | the 5 inch screen isn't connected |
-| NO ECU, K LINE, NOT 43, BAD | the same as "Ignition off?", "K-line fault", "Not an MS43" and "Bad data" above |
+| NO ECU, K LINE, ECU ??, BAD | the same as "Ignition off?", "K-line fault", "Unknown ECU" and "Bad data" above |
 
 If the small screen is upside down, change `U8G2_R0` to `U8G2_R2` in `live_display.ino`.
 
 ## Where the values and limits come from
 
-- **Live values** come from the DS2 request `12 05 0B 03 1F`, the one the toolbox uses. Byte positions and scales are in [findings/23](../../findings/23_MS43_live_layout.md). At 9600 baud, the wire itself limits updates to about 15 a second; expect around 10.
+- **Live values** come from the DS2 request `12 05 0B 03 1F`, the one the toolbox uses. Byte positions and scales are in `ecus.h`, from [findings/23](../../findings/23_MS43_live_layout.md) (MS42, MS43), [25](../../findings/25_MS41_live_layout.md) (MS41) and [03](../../findings/03_flash_DS2/M5_2_memory_and_kline_notes.md) (M5.2). At 9600 baud, the wire itself limits updates to about 15 a second; expect around 10.
 - **The XDF** describes tables in the flash, not live values. So it supplies the limits: `tools/live_display_limits.py` uses it to read the rev limiter and coolant target out of your own tune. After a new tune, run it and upload the screen again:
 
   `python tools/live_display_limits.py MY_READ.bin --write` (add `--at` for an automatic)

@@ -18,9 +18,9 @@ struct Poller {
       return;                                                           // state changes once values arrive
     }
     Ds2Result r = ds2Ask(port, DS2_LIVE, sizeof DS2_LIVE, buf, sizeof buf, n);
-    if (r == DS2_OK && n == MS43_LEN) {
+    if (r == DS2_OK && ecuByLen(n)) {
       memcpy(msg.data, buf, n); msg.len = n; msg.state = LINK_LIVE; misses = 0;
-    } else if (r == DS2_OK) {                                           // another ECU family: its layout differs, so show nothing
+    } else if (r == DS2_OK) {                                           // an ECU we have no layout for, so show nothing
       msg.state = LINK_WRONG_ECU; msg.len = 0; known = false;
     } else fail(r);
   }

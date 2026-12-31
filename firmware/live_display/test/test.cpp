@@ -13,6 +13,12 @@
 // The reply Kurt's 7519308 gave on the bench (findings/23).
 static const uint8_t REAL[41] = {0,0,0,0,0,0xc0,0xcc,0,0,0,0,0,0,0xb0,0,0,0,0,0x19,0x9a,0xb0,0x78,0x76,0x80,0,0x80,0,0,0,0,0,0,0,7,0,7,0,0,0x2f,0x61,0x75};
 
+static const EcuType &MS41 = ECUS[0], &MS42 = ECUS[1], &MS43 = ECUS[2], &M52 = ECUS[3];
+// MS41 replies published by others (findings/25), the data bytes only.
+static const std::vector<uint8_t> MS41_IDLE = {0x02,0xBF,0x00,0x26,0x17,0xAB,0x4E,0x41,0x59,0x02,0x49,0x07,0x24,0x6A,0x88,0x22,0x7F,0x80,0x00,0x80,0x00,0x38,0x38,0xCE,0xCE},
+  MS41_2000 = {0x07,0xC3,0x00,0x34,0x13,0x95,0x5C,0x36,0x78,0x01,0xF7,0x00,0xE0,0x87,0x8C,0x1C,0x80,0x80,0x00,0x80,0x00,0x37,0x37,0xC2,0xC2},
+  // An MS42 log from felle64/mslink: engine off, cold.
+  MS42_OFF = {0,0,0,0,0,0,0,87,92,82,71,176,0,0,33,164,143,161,160,120,118,128,0,128,0,0,0,0,0,0,0,0,0,0};
 struct Ecu {                       // answers like an MS43, with faults that can be switched on
   std::vector<uint8_t> rx; size_t pos = 0;
   std::vector<uint8_t> live{REAL, REAL + 41};
@@ -58,8 +64,8 @@ int main(int argc, char** argv) {
   // request checksums
   for (auto r : {std::vector<uint8_t>(DS2_IDENT, DS2_IDENT + 4), std::vector<uint8_t>(DS2_LIVE, DS2_LIVE + 5)}) { uint8_t x = 0; for (uint8_t b : r) x ^= b; assert(!x && r[1] == r.size()); }
   // the real reply decodes to the values the toolbox showed for it
-  assert(near(fieldValue(REAL, F_BARO), 1005.75) && near(fieldValue(REAL, F_BATT), 11.93) && fieldValue(REAL, F_CAM_IN) == 126 && fieldValue(REAL, F_CAM_EX) == -105);
-  assert(near(fieldValue(REAL, F_LAM1), 1) && near(fieldValue(REAL, F_THROTTLE), 90.36) && fieldValue(REAL, F_COOLANT) == -48);
+  assert(near(value(MS43, REAL, V_BARO), 1005.75) && near(value(MS43, REAL, V_BATT), 11.93) && value(MS43, REAL, V_CAM_IN) == 126 && value(MS43, REAL, V_CAM_EX) == -105);
+  assert(near(value(MS43, REAL, V_LAM1), 1) && near(value(MS43, REAL, V_THROTTLE), 90.36) && value(MS43, REAL, V_COOLANT) == -48);
 
   auto run = [](Ecu& e, Poller& p, int n) { while (n--) p.step(e); };
   { Ecu e; Poller p; run(e, p, 2); assert(p.msg.state == LINK_LIVE && !strcmp(p.msg.ecu, "7519308") && !memcmp(p.msg.data, REAL, 41) && linkValid((uint8_t*)&p.msg, sizeof p.msg));
@@ -69,8 +75,20 @@ int main(int argc, char** argv) {
   { Ecu e; e.echo = false; Poller p; run(e, p, 1); assert(p.msg.state == LINK_KLINE_FAULT); }
   { Ecu e; e.refuse = true; Poller p; run(e, p, 1); assert(p.msg.state == LINK_BAD_DATA); }
   { Ecu e; e.cut = true; Poller p; run(e, p, 1); assert(p.msg.state == LINK_BAD_DATA); }
-  { Ecu e; e.live.resize(34); Poller p; run(e, p, 2); assert(p.msg.state == LINK_WRONG_ECU && p.msg.len == 0); }        // an MS42
+  { Ecu e; e.live.resize(30); Poller p; run(e, p, 2); assert(p.msg.state == LINK_WRONG_ECU && p.msg.len == 0); }        // a length we don't know
   { LinkMsg m; linkInit(m); assert(!linkValid((uint8_t*)&m, sizeof m - 1)); m.magic[3] = '9'; assert(!linkValid((uint8_t*)&m, sizeof m)); }
+
+  // the other ECUs: every field fits in its reply, and the lengths differ
+  for (const EcuType& a : ECUS) {
+    assert(a.len <= LIVE_MAX && ecuByLen(a.len) == &a);
+    for (const Field& f : a.f) assert(f.at + (f.size == 2 || f.size == -2 ? 2 : 1) <= a.len);
+  }
+  assert(value(MS41, MS41_IDLE.data(), V_RPM) == 703 && near(value(MS41, MS41_IDLE.data(), V_BATT), 12.95) && near(value(MS41, MS41_IDLE.data(), V_INJ), 3.12) && near(value(MS41, MS41_IDLE.data(), V_LAM1), 1));
+  assert(value(MS41, MS41_2000.data(), V_RPM) == 1987 && near(value(MS41, MS41_2000.data(), V_IGN), 21.16) && near(value(MS41, MS41_2000.data(), V_IDLE), 52.95));
+  { float last = 200; for (int r = 3; r < 253; r++) { uint8_t p[25] = {}; p[7] = p[6] = r; float t = value(MS41, p, V_COOLANT); assert(t <= last && t > -50 && t < 143); last = t; } }     // colder as the voltage rises
+  { uint8_t p[25] = {}; p[7] = 0; p[6] = 255; assert(missing(MS41, p, V_COOLANT) && missing(MS41, p, V_INTAKE)); p[7] = 65; assert(near(value(MS41, p, V_COOLANT), 80.80)); p[7] = 31; assert(near(value(MS41, p, V_COOLANT), 111.20)); }
+  assert(near(value(MS42, MS42_OFF.data(), V_COOLANT), 21) && near(value(MS42, MS42_OFF.data(), V_OIL), 17.28) && near(value(MS42, MS42_OFF.data(), V_INTAKE), 17.25));
+  { uint8_t p[54] = {}; p[18] = 75; p[23] = 184; p[28] = 0x93; assert(value(M52, p, V_RPM) == 3000 && value(M52, p, V_COOLANT) == 90 && near(value(M52, p, V_BATT), 13.86) && missing(M52, p, V_SPEED) && missing(M52, p, V_INTAKE)); }
 
   // screen, with made-up driving values
   std::vector<uint8_t> d(REAL, REAL + 41);
@@ -90,6 +108,17 @@ int main(int argc, char** argv) {
   assert(g.s.find("width='800' height='480'") != std::string::npos && g.s.find("No signal") != std::string::npos);
   LinkMsg off = p.msg; off.state = LINK_NO_ECU; g.reset(); ui.draw(&off); assert(g.s.find("Ignition off?") != std::string::npos);
   memcpy(hot.data, REAL, 41); Ui<Svg> ui2(g); g.reset(); ui2.draw(&hot); assert(g.s.find(">--<") != std::string::npos && g.s.find("-48") == std::string::npos);
+  // each other ECU: name, its own values, no gaps, and a change of car redraws the page
+  auto show = [&](std::vector<uint8_t> pl, int pg, const char* file) { Ecu x; x.live = pl; Poller q; run(x, q, 2); assert(q.msg.state == LINK_LIVE && linkValid((uint8_t*)&q.msg, sizeof q.msg)); q.msg.supplyMv = 13900;
+    if (pg) ui2.tap(100 + pg * 264, 450); else ui2.tap(100, 450);
+    ui2.draw(&q.msg); g.reset(); Ui<Svg> fresh(g); fresh.tap(0, 0); fresh.page = pg; fresh.draw(&q.msg); if (file) save(file); return g.s; };
+  auto has = [](const std::string& s, const char* t) { return s.find(t) != std::string::npos; };
+  std::string s = show(MS41_2000, 0, "ms41"); assert(has(s, ">MS41 7519308<") && has(s, ">1987<") && has(s, ">--<"));
+  s = show(MS41_2000, 1, "ms41_engine"); assert(!has(s, "Air mass") && !has(s, ">--<") && has(s, ">21.2<"));
+  s = show(MS42_OFF, 0, "ms42"); assert(has(s, ">MS42 ") && has(s, ">21<"));
+  std::vector<uint8_t> m5(54); m5[18] = 75; m5[19] = 60; m5[21] = 70; m5[22] = 92; m5[23] = 184; m5[28] = 147;
+  s = show(m5, 0, "m52"); assert(has(s, ">M5.2 ") && has(s, ">3000<") && has(s, ">13.9<")); s = show(m5, 1, "m52_engine"); assert(has(s, "Load ms") && has(s, ">3.50<") && !has(s, "Ignition"));
+  { LinkMsg a = p.msg, b = p.msg; b.len = 34; Ui<Svg> w(g); w.draw(&a); g.reset(); w.draw(&b); assert(has(g.s, ">MS42 ")); }
   // pairing code: valid, and the light blinks exactly that code
   uint32_t seed = 7; auto rnd = [&] { seed = seed * 1664525u + 1013904223u; return seed ^ (seed >> 15); };
   for (int n = 0; n < 200; n++) {
@@ -120,6 +149,6 @@ int main(int argc, char** argv) {
   assert(small(sm, true, false, true, 0) == "R 3420" && small(sm, true, false, true, 2000) == "T 90C" && small(sm, true, false, true, 4000) == "V 14.0" && small(sm, true, false, true, 6000) == "R 3420");
   assert(small(sm, true, false, false, 6000) == "NO BT");
   sm.data[10] = 0; assert(small(sm, true, false, true, 2000) == "T --"); sm.data[10] = 220; assert(small(sm, true, false, true, 2000) == "T 117C"); sm.data[10] = 20; assert(small(sm, true, false, true, 2000) == "T -33C");
-  sm.state = LINK_KLINE_FAULT; assert(small(sm, true, false, true, 0) == "K LINE"); sm.state = LINK_WRONG_ECU; assert(small(sm, true, false, true, 0) == "NOT 43"); sm.state = LINK_BAD_DATA; assert(small(sm, true, false, true, 0) == "BAD");
+  sm.state = LINK_KLINE_FAULT; assert(small(sm, true, false, true, 0) == "K LINE"); sm.state = LINK_WRONG_ECU; assert(small(sm, true, false, true, 0) == "ECU ??"); sm.state = LINK_BAD_DATA; assert(small(sm, true, false, true, 0) == "BAD");
   puts("all checks passed");
 }
