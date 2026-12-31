@@ -102,6 +102,22 @@
   #helpText .warn { border:1px solid #d0b062; background:#fffbe9; border-radius:4px; padding:6px 10px; }
   #helpText table { border-collapse:collapse; margin:4px 0 8px; }
   #helpText td, #helpText th { border:1px solid #aca899; padding:3px 8px; text-align:left; vertical-align:top; background:#fff; }
+  @media (max-width:700px) {   /* phones: tabs above the content, and controls big enough to touch */
+    body { padding:8px; font-size:14px; }
+    .app { flex-direction:column; align-items:stretch; }
+    .sidebar { flex:none; position:static; flex-direction:row; flex-wrap:wrap; gap:4px; }
+    .sidebar .ecuType { flex:1 0 100%; margin-bottom:2px; }
+    .tab-btn { width:auto; flex:1 0 auto; text-align:center; }
+    button, input[type=file] { font-size:14px; min-height:40px; }
+    select, input[type=text], textarea { font-size:16px; min-height:40px; max-width:100%; }   /* under 16px the browser zooms in on focus */
+    input[type=checkbox] { width:20px !important; height:20px; vertical-align:middle; }
+    #tuneTree button { min-height:36px; font-size:13px; }
+    #tuneBar .grp { white-space:normal; }
+    #mapGrid input { min-height:30px; font-size:13px; }
+    #helpText { font-size:14px; }
+    #helpText table { display:block; overflow-x:auto; }
+    .note, legend { overflow-wrap:anywhere; }
+  }
 </style>
 </head>
 <body>
@@ -176,7 +192,7 @@
         <ol style="margin:4px 0 0 18px;padding:0">
         <li>Keep an untouched backup of the ECU's original: read it twice and compare the hashes.</li>
         <li>Practise on a spare DME with the same hardware number before the one in your car.</li>
-        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
+        <li>Use a stable 12 V supply or battery charger, ignition on, engine off, and stop the laptop or phone sleeping. An interrupted write can leave the ECU unable to start or to talk.</li>
         <li>Write 512 KB files read over OBD only with OBD software. Writing one in boot mode permanently deletes the ECU's unique keys.</li>
         <li>Leave the bootloader area and the ISN alone. That area is one-time programmable, and a changed ISN can desync the EWS so the ECU has to be virginized.</li>
         <li>Check that the software ID and hardware number match your ECU, and that all checksums are OK.</li>
@@ -271,11 +287,11 @@
     </section>
     <section class="tab" id="tab-kline">
       <fieldset>
-      <legend>K-line ident (desktop Chrome / Edge)</legend>
+      <legend>K-line ident (Chrome or Edge on a computer, Chrome on Android)</legend>
       <button id="connect">Connect Cable</button>
       <button id="ident" disabled>Read Ident</button>
       <button id="disconnect" disabled>Disconnect</button>
-      <p class="note">Needs an FTDI K-line cable and an HTTPS page (GitHub Pages is fine).</p>
+      <p class="note">Needs an FTDI K-line cable and an HTTPS page (GitHub Pages is fine). <b>Android phone:</b> plug the cable into a USB OTG adapter, press Connect Cable, pick the cable and allow access. Phone support is new and hasn't been tried on a real ECU yet, so start with Read Ident. iPhones and iPads can't do this.</p>
     </fieldset>
       <fieldset>
       <legend>Live data (commands documented on ms4x.net Logger.S and in the DS2 Arduino library)</legend>
@@ -409,7 +425,16 @@
           <li><b>Write it to the ECU</b>, on a spare first.</li>
           <li><b>Test, then repeat</b> with one small change at a time.</li>
         </ol>
-        <p>Use desktop Chrome or Edge if you want to use a cable. For files alone, any current browser will do. Your files never leave your computer.</p>
+        <p>To use a cable, open the page in Chrome or Edge on a computer, or in Chrome on an Android phone. For files alone, any current browser will do. Your files never leave your device.</p>
+
+        <h2>Using an Android phone</h2>
+        <ol>
+          <li><b>Connect.</b> Plug the K-line cable into a USB OTG adapter and the adapter into the phone. The cable needs an FTDI chip; on a phone, CH340, CP210x and Prolific cables don't work.</li>
+          <li><b>Allow access.</b> Open this page in Chrome. In the K-line tab, press "Connect Cable", pick the cable and allow access. If the list is empty, look for an "OTG" switch in the phone's settings and try another adapter.</li>
+          <li><b>Start with "Read Ident".</b> If that works, read a backup in the Flash tab and check it.</li>
+          <li><b>Keep this page open and on screen</b> until a read or write has finished. The page keeps the screen on, but switching apps or taking a call can still interrupt it.</li>
+        </ol>
+        <p class="warn"><b>The phone connection hasn't been tried on a real ECU yet.</b> Write from a computer until you have read the same ECU from the phone and the file matched. The EEPROM programmer needs a computer.</p>
         <p class="warn"><b>No file edited here has been run on a real ECU yet.</b> The page changes numbers and corrects checksums. It doesn't know what is safe for your engine: too much ignition advance or too lean a mixture can destroy it.</p>
 
         <h2>Tuning a file</h2>
@@ -586,12 +611,150 @@ function status(msg) { $("status").textContent = msg; }
 
 let port = null;
 
+// ---------- FTDI cable over WebUSB (Android) ----------
+// Chrome on Android has WebUSB, but its Web Serial lists USB cables only on phones set up to expose them as serial
+// ports. This drives the cable's FTDI chip directly and offers the parts of a Web Serial port the page uses: open,
+// close, readable, writable. Requests, divisors and status bits follow Linux's ftdi_sio driver.
+function ftdiDivisor(version, baud) {                  // -> [wValue, high bits]
+  const frac = [0, 3, 2, 4, 1, 5, 6, 7], fast = version >= 0x700 && version !== 0x1000 && baud >= 1200;   // the H chips have a 120 MHz clock
+  const d8 = fast ? Math.round(120e6 * 8 / (baud * 10)) : Math.round(48e6 / (2 * baud));
+  let d = (d8 >> 3) | (frac[d8 & 7] << 14);
+  if (d === 1) d = 0; else if (d === 0x4001) d = 1;
+  if (fast) d |= 0x20000;
+  return [d & 0xFFFF, d >>> 16];
+}
+class FtdiUsbPort {
+  constructor(device) {
+    this.device = device; this.onlost = null;
+    this.version = (device.deviceVersionMajor << 8) | (device.deviceVersionMinor << 4) | device.deviceVersionSubminor;
+    this.channel = [0x200, 0x400, 0x600].includes(this.version) ? 0 : 1;   // the older single-port chips don't number their port
+    this._reset();
+  }
+  _reset() { this._rx = this._rxCtl = this._tx = this._pump = null; this._open = this._lost = this._skip = false; }
+  async _set(request, value, high = 0) {
+    const index = this.channel ? (high << 8) | this.channel : high;
+    const r = await this.device.controlTransferOut({ requestType: "vendor", recipient: "device", request, value, index });
+    if (r.status !== "ok") throw new Error("the cable refused a setting (" + request + ")");
+  }
+  async open({ baudRate, dataBits = 8, parity = "none", stopBits = 1 }) {
+    const d = this.device;
+    if (this._open) throw new Error("the cable is already open");
+    this._reset();
+    await d.open();
+    try {
+      if (!d.configuration) await d.selectConfiguration(1);
+      const itf = d.configuration.interfaces[0], eps = itf.alternate.endpoints;
+      this._in = eps.find(e => e.direction === "in" && e.type === "bulk"); this._out = eps.find(e => e.direction === "out" && e.type === "bulk");
+      if (!this._in || !this._out) throw new Error("this cable has no serial port");
+      try { await d.claimInterface(itf.interfaceNumber); }
+      catch (e) { throw new Error("the phone won't hand over the cable. Close other apps that use it, unplug it, plug it in again and retry (" + e.message + ")"); }
+      await this._set(0, 0);                                                                        // reset the chip
+      const [value, high] = ftdiDivisor(this.version, baudRate);
+      await this._set(3, value, high);
+      await this._set(4, dataBits | ({ none: 0, odd: 1, even: 2 }[parity] << 8) | ((stopBits === 2 ? 2 : 0) << 11));
+      await this._set(2, 0);                                                                        // no flow control
+      await this._set(1, 0x0101); await this._set(1, 0x0202);                                       // DTR and RTS on, as a desktop serial port has them
+      await this._set(9, 4);                                                                        // hand over received bytes after 4 ms (default 16)
+      await this._set(0, 1); await this._set(0, 2);                                                 // empty both buffers
+    } catch (e) { try { await d.close(); } catch (_) {} throw e; }
+    this._open = true;
+    this._pump = this._receive();
+  }
+  // Reads all the time, like a serial driver. Every USB packet starts with two status bytes; the second flags line errors.
+  async _receive() {
+    const size = this._in.packetSize;
+    while (this._open) {
+      let r;
+      try { r = await this.device.transferIn(this._in.endpointNumber, size * 8); if (r.status === "stall") await this.device.clearHalt("in", this._in.endpointNumber); }
+      catch (e) { if (this._open) this._drop(); return; }
+      if (!r.data) continue;
+      const u = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength), bytes = []; let bad = 0;
+      for (let i = 0; i + 2 < u.length; i += size) { bad |= u[i + 1] & 0x1E; bytes.push(...u.subarray(i + 2, i + size)); }
+      if (!bytes.length || !this._open || this._skip) continue;
+      this.readable;                                   // make sure there is a stream to put them in
+      if (bad) {                                       // a desktop port also ends the stream here; the next access starts a new one
+        this._rxCtl.error(new Error("garbled byte on the K-line (" + (bad & 4 ? "parity" : bad & 8 ? "framing" : bad & 2 ? "overrun" : "break") + ")"));
+        this._rx = null; this._skip = true;            // the rest of that reply must not be taken for the next one
+      } else this._rxCtl.enqueue(Uint8Array.from(bytes));
+    }
+  }
+  _gone() { return new Error("the cable was unplugged or lost power. Press Disconnect, then connect it again"); }
+  _drop() {
+    this._lost = true; this._open = false;
+    if (this._rx) this._rxCtl.error(this._gone());
+    this.device.close().catch(() => {});
+    if (this.onlost) this.onlost();
+  }
+  _check() { if (this._lost) throw this._gone(); if (!this._open) throw new Error("the cable is not open"); }
+  get readable() {
+    this._check();
+    if (!this._rx) this._rx = new ReadableStream({ start: c => { this._rxCtl = c; } });
+    return this._rx;
+  }
+  get writable() {
+    this._check();
+    if (!this._tx) this._tx = new WritableStream({ write: async chunk => {
+      this._skip = false;
+      try {
+        const r = await this.device.transferOut(this._out.endpointNumber, chunk);
+        if (r.status !== "ok" || r.bytesWritten !== chunk.length) throw new Error("the cable did not take the whole message");
+      } catch (e) { this._tx = null; throw this._lost ? this._gone() : e; }
+    } });
+    return this._tx;
+  }
+  async close() {
+    if (!this._open) return;
+    this._open = false;
+    await this._pump;                                  // ends within a few ms: the chip answers even with nothing to report
+    if (this._rx) this._rxCtl.close();
+    this._rx = this._tx = null;
+    await this.device.close();
+  }
+}
+const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// "Desktop site" makes an Android phone call itself Linux, so a touch-first Linux counts as a phone too.
+const isAndroid = /Android/.test(navigator.userAgent) || (/Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches);
+async function pickUsbCable() {
+  let d;
+  try { d = await navigator.usb.requestDevice({ filters: [0x0403, 0x1A86, 0x10C4, 0x067B].map(vendorId => ({ vendorId })) }); }
+  catch (e) {
+    if (e.name !== "NotFoundError") throw e;
+    throw new Error("no cable chosen. If the list was empty, the phone doesn't see the cable: check the OTG adapter, look for an OTG switch in the phone's settings, and make sure the cable has an FTDI chip.");
+  }
+  if (d.vendorId !== 0x0403) throw new Error(`this cable has a ${{ 0x1A86: "CH340", 0x10C4: "CP210x", 0x067B: "Prolific" }[d.vendorId]} chip. On a phone only FTDI cables work; use this one on a computer.`);
+  return new FtdiUsbPort(d);
+}
+// Keep the phone's screen on while the cable is connected: Android slows down and then freezes a page it can't show.
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (!on) { const w = wakeLock; wakeLock = null; if (w) await w.release(); }
+    else if (navigator.wakeLock) { const w = await navigator.wakeLock.request("screen"); if (port && !wakeLock) wakeLock = w; else await w.release(); }
+    else say("This browser can't keep the screen on. Set the phone's screen timeout to its longest value.");
+  } catch (e) { say("Couldn't keep the screen on (" + e.message + "). Turn battery saver off, or set a long screen timeout."); }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!(port instanceof FtdiUsbPort)) return;
+  if (document.visibilityState === "hidden") { wakeLock = null; if (flBusy) say("WARNING: the page went into the background while the cable was busy. Keep it on screen."); }
+  else keepAwake(true);
+});
+
 // ---------- K-line ----------
 $("connect").onclick = async () => {
-  if (!("serial" in navigator)) { say("Web Serial is not supported here. Use desktop Chrome or Edge."); return; }
+  const viaUsb = isAndroid && "usb" in navigator;
+  if (!viaUsb && !("serial" in navigator)) {
+    say(isAppleMobile ? "iPhones and iPads don't let a web page use a USB cable. Use an Android phone or a computer."
+      : isAndroid ? "This browser can't use a USB cable. Open the page in Chrome." : "Web Serial is not supported here. Use Chrome or Edge on a computer, or Chrome on an Android phone.");
+    return;
+  }
   try {
-    port = await navigator.serial.requestPort();
-    await port.open({ baudRate: 9600, dataBits: 8, parity: "even", stopBits: 1 });
+    const p = viaUsb ? await pickUsbCable() : await navigator.serial.requestPort();
+    await p.open({ baudRate: 9600, dataBits: 8, parity: "even", stopBits: 1 });
+    port = p;
+    if (viaUsb) {
+      p.onlost = () => { say("The cable was unplugged or lost power."); if (!flBusy && port === p) $("disconnect").onclick(); };
+      keepAwake(true);
+    }
     $("connect").disabled = true;
     $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = false;
     say("Cable connected (9600 8E1).");
@@ -602,7 +765,7 @@ $("connect").onclick = async () => {
 $("disconnect").onclick = async () => {
   await liveStop();
   try { await port.close(); } catch (e) {}
-  port = null;
+  port = null; keepAwake(false);
   $("connect").disabled = false;
   $("ident").disabled = $("disconnect").disabled = $("cSend").disabled = $("lvId").disabled = $("lvGen").disabled = $("lvStart").disabled = $("lvAll").disabled = $("fsRead").disabled = $("fsClear").disabled = true;
   status("Disconnected"); flRefresh();
@@ -4023,6 +4186,7 @@ async function flRun() {
 
   say(WRITE_CHECKLIST);
   if (!ask(`WRITE TO ${drv.name}\n\nScope: ${rtxt}\nProtected regions will not be touched.\n\n${WRITE_CHECKLIST}\n\nThis can permanently brick the ECU if anything is wrong, and it has not been proven on your ECU. Proceed?`)) { say("Cancelled."); return; }
+  if (port instanceof FtdiUsbPort && !ask("You are writing from a phone. This has not been proven on a real ECU.\n\nA loose OTG plug, a phone call, an empty battery or switching apps can stop the write halfway and leave the ECU unable to start.\n\nFirst read this ECU from the phone and check that the file is right. Then charge the phone, turn on Do Not Disturb and keep this page on screen.\n\nWrite from the phone anyway?")) { say("Cancelled. Nothing was written."); return; }
 
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
   const ds2 = drv.transport === "ds2-obd";
@@ -4650,6 +4814,7 @@ async function eeSend(cmd, payload = [], timeout = 3000) {
 
 // ---- connect ---------------------------------------------------------------
 $id("eeConnect") && ($id("eeConnect").onclick = async () => {
+  if (isAndroid || !("serial" in navigator)) { say("The EEPROM programmer needs Chrome or Edge on a computer."); return; }
   try {
     eePort = await navigator.serial.requestPort();
     await eePort.open({ baudRate: 115200 });
