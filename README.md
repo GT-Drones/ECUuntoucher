@@ -124,7 +124,7 @@ The MS43 test uses the OBD method, over the same K-line, with the DME lying on t
 
 **Step-by-step instructions** are in the page's [Help tab](https://gt-drones.github.io/ECUuntoucher/#help) and at the front of the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf). In short:
 
-Use desktop Chrome or Edge for anything with a cable; the rest works in any current browser. Each time the page opens, you accept the disclaimer and privacy statement first.
+For anything with a cable, use Chrome or Edge on a computer. The K-line cable also works in Chrome on an Android phone, through a USB OTG adapter, if it has an FTDI chip. That is new and hasn't been tried on a real ECU yet, so read before you write. iPhones can't use the cable. The rest works in any current browser. Each time the page opens, you accept the disclaimer and privacy statement first.
 
 Pick your ECU at the top left. The tabs that don't apply to it disappear: K-line is for MS41, MS42, MS43 and M5.2; Patches is for MS41, MS42 and MS43; Flash and EEPROM are for those plus MS45 and M5.2.
 

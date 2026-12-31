@@ -38,7 +38,7 @@ const GUIDES = {
     ["#eeArm", "Confirm that you have a verified backup of this chip."],
     ["#eeWrite", "Write & verify: writes the file you chose and reads every byte back."]]],
   kline: ["K-line — diagnostics over a cable", [
-    ["#connect", "Connect a USB K-line cable, in desktop Chrome or Edge."],
+    ["#connect", "Connect a USB K-line cable, in Chrome or Edge on a computer or Chrome on an Android phone."],
     ["#ident", "Read Ident: shows which ECU is on the other end."],
     ["#lvGen", "Read general values: battery voltage. “All values” is experimental."],
     ["#fsRead", "Read or clear the fault memory. Experimental, not yet tested on a car."]]]
