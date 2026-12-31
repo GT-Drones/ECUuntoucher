@@ -2,7 +2,7 @@
 #pragma once
 #include "ds2.h"
 
-static const uint8_t LINK_CHANNEL = 1;
+static const char LINK_SERVICE[] = "6a1d0001-7c3e-4b52-9f0e-3d5e8a2c4b43", LINK_VALUE[] = "6a1d0002-7c3e-4b52-9f0e-3d5e8a2c4b43";
 enum LinkState : uint8_t { LINK_LIVE, LINK_NO_ECU, LINK_KLINE_FAULT, LINK_WRONG_ECU, LINK_BAD_DATA };
 
 struct __attribute__((packed)) LinkMsg {

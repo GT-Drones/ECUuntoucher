@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Screen power from a fuse tap</title>
+<style>@page{size:A4 landscape;margin:0}body{margin:0;width:1120px;height:790px;font-family:Inter,Arial,sans-serif;color:#111;background:#fff}svg{display:block}
+.h{font-size:28px;font-weight:700}.s{font-size:15px;fill:#444}.b{font-size:17px;font-weight:700}.t{font-size:14px}.box{fill:#fff;stroke:#111;stroke-width:2}</style>
+<svg width="1120" height="790" viewBox="0 0 1120 790">
+<text class="h" x="30" y="48">Screen power from a fuse tap</text><text class="s" x="30" y="74">For the 5 inch ESP32-8048S050C. It runs on 5 V: never connect the car's 12 V to the screen.</text>
+<line x1="30" x2="1090" y1="90" y2="90" stroke="#111" stroke-width="2"/>
+<g fill="none" stroke-width="6"><path d="M250 240H400" stroke="#c81e1e"/><path d="M610 240H690" stroke="#c81e1e"/><path d="M690 350H290" stroke="#222"/><path d="M890 290H950" stroke="#1d5fbf"/></g>
+<rect class="box" x="30" y="130" width="220" height="190" rx="8"/><text class="b" x="46" y="160">1 Fuse box</text>
+<text class="t" x="46" y="188">Pick a fuse that has 12 V</text><text class="t" x="46" y="208">with the key on and 0 V</text><text class="t" x="46" y="228">with the key off.</text><text class="t" x="46" y="260">Not airbag, ABS, engine,</text><text class="t" x="46" y="280">fuel pump or lights.</text>
+<rect class="box" x="400" y="130" width="210" height="190" rx="8"/><text class="b" x="416" y="160">2 Fuse tap</text>
+<text class="t" x="416" y="188">Lower slot: the original</text><text class="t" x="416" y="208">fuse, same rating.</text><text class="t" x="416" y="240">Upper slot: 2 A fuse</text><text class="t" x="416" y="260">for the screen.</text><text class="t" x="416" y="292">Same fuse size as yours.</text>
+<rect class="box" x="690" y="130" width="200" height="250" rx="8"/><text class="b" x="706" y="160">3 Converter</text>
+<text class="t" x="706" y="188">12 V to 5 V, 3 A, for cars,</text><text class="t" x="706" y="208">with a USB-C plug.</text><text class="t" x="706" y="246">red: 12 V in</text><text class="t" x="706" y="295">USB-C: 5 V out</text><text class="t" x="706" y="355">black: ground</text>
+<rect class="box" x="950" y="230" width="140" height="120" rx="8"/><text class="b" x="966" y="262">4 Screen</text><text class="t" x="966" y="290">USB-C socket</text><text class="t" x="966" y="312">5 V only</text>
+<circle cx="270" cy="350" r="20" fill="#fff" stroke="#222" stroke-width="5"/><text class="t" x="60" y="346">Ground: a bolt into bare</text><text class="t" x="60" y="366">body metal, near the box</text>
+<text class="t" x="262" y="228" fill="#c81e1e">plugs into the slot</text><text class="t" x="620" y="228" fill="#c81e1e">12 V</text><text class="t" x="896" y="278" fill="#1d5fbf">5 V</text>
+<line x1="30" x2="1090" y1="410" y2="410" stroke="#bbb"/>
+<text class="b" x="30" y="444">Fit it in this order</text>
+<g class="t"><text x="30" y="472">1. Find the slot's live side: pull the fuse with the key off, turn the key on, and measure. One contact has 12 V. Key off again.</text>
+<text x="30" y="497">2. Push the tap in with its wire on the side that is NOT live, so each circuit has its own fuse. If the tap's instructions differ, follow them.</text>
+<text x="30" y="522">3. Connect the converter's red wire to the tap and its black wire to the ground bolt. Leave the screen unplugged.</text>
+<text x="30" y="547">4. Key on: measure 5 V at the converter's output. Key off: it must drop to 0 V. If it stays on, choose another slot.</text>
+<text x="30" y="572">5. Plug in the screen. Tie the cable clear of the steering column, pedals and airbags.</text></g>
+<rect x="30" y="600" width="1060" height="160" rx="8" fill="#f3f3f3" stroke="#888"/>
+<text class="b" x="50" y="630">Then pair the two units, once</text>
+<g class="t"><text x="50" y="658">1. Plug the OBD unit in. Its green light flickers for a second, then blinks a six-digit code: 3 blinks, a pause, 1 blink means 3, 1.</text>
+<text x="50" y="683">2. Type the code on the screen. A wrong code is thrown away and the light shows a new one.</text>
+<text x="50" y="708">3. From then on they connect by themselves, and the OBD unit refuses every other device.</text>
+<text x="50" y="738">To pair a different screen: hold the BOOT button on the OBD unit's XIAO for 3 seconds. On the old screen, tap Pair again twice.</text></g>
+</svg></html>

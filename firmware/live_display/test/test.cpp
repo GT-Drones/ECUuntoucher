@@ -7,6 +7,7 @@
 #include <vector>
 #include "../poller.h"
 #include "../ui.h"
+#include "../pairing.h"
 
 // The reply Kurt's 7519308 gave on the bench (findings/23).
 static const uint8_t REAL[41] = {0,0,0,0,0,0xc0,0xcc,0,0,0,0,0,0,0xb0,0,0,0,0,0x19,0x9a,0xb0,0x78,0x76,0x80,0,0x80,0,0,0,0,0,0,0,7,0,7,0,0,0x2f,0x61,0x75};
@@ -88,5 +89,28 @@ int main(int argc, char** argv) {
   assert(g.s.find("width='800' height='480'") != std::string::npos && g.s.find("No signal") != std::string::npos);
   LinkMsg off = p.msg; off.state = LINK_NO_ECU; g.reset(); ui.draw(&off); assert(g.s.find("Ignition off?") != std::string::npos);
   memcpy(hot.data, REAL, 41); Ui<Svg> ui2(g); g.reset(); ui2.draw(&hot); assert(g.s.find(">--<") != std::string::npos && g.s.find("-48") == std::string::npos);
+  // pairing code: valid, and the light blinks exactly that code
+  uint32_t seed = 7; auto rnd = [&] { seed = seed * 1664525u + 1013904223u; return seed ^ (seed >> 15); };
+  for (int n = 0; n < 200; n++) {
+    uint32_t code = codeNew(rnd), got = 0; assert(codeOk(code));
+    int blinks = 0; bool was = false; uint32_t dark = 0;
+    for (uint32_t t = 1010; ; t += 10) {                                             // from the end of the flicker to the next one
+      bool on = codeLight(code, t);
+      if (on && !was) { if (dark > 1000 && blinks) { got = got * 10 + blinks; blinks = 0; } if (got >= 100000) break; blinks++; }
+      dark = on ? 0 : dark + 10; was = on;
+    }
+    assert(got == code);
+  }
+  assert(!codeOk(12345) && !codeOk(120456) && !codeOk(1234567));
+
+  // pairing screen
+  Ui<Svg> u(g); g.reset(); u.draw(nullptr, PAIR_ASK); save("pair");
+  auto press = [&](int d) { int i = d ? d - 1 : 9; u.tap(445 + i % 3 * 118, 35 + i / 3 * 108); u.draw(nullptr, PAIR_ASK); };
+  for (int k : {4, 7, 9, 0, 1, 9, 2}) press(k);
+  assert(!u.typed); g.reset(); press(6); assert(u.typed == 471926);
+  u.tap(445, 35); u.typed = 0; g.reset(); u.draw(nullptr, PAIR_BUSY); u.tap(445, 35); u.draw(nullptr, PAIR_WRONG); assert(!u.typed && g.s.find("didn't work") != std::string::npos);
+  // forgetting needs two taps, on the button, and only without a signal
+  u.draw(nullptr); u.tap(400, 430); assert(!u.wantsForget); u.draw(nullptr); u.tap(100, 430); assert(!u.wantsForget); u.tap(400, 430); assert(u.wantsForget);
+  u.wantsForget = false; u.draw(&off); u.tap(400, 430); u.tap(400, 430); assert(!u.wantsForget);
   puts("all checks passed");
 }

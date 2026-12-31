@@ -1,27 +1,17 @@
 // Wireless live display for a BMW MS43 (E46 / E39 / E53 / Z3, M54 engine).
 // One sketch for both boards. Pick the board in the Arduino IDE and upload; the role follows from the board:
-//   "XIAO_ESP32C3"        -> OBD unit: reads the ECU over the K-line and broadcasts the values (ESP-NOW, no router or phone)
+//   "XIAO_ESP32C3"        -> OBD unit: reads the ECU over the K-line and sends the values over encrypted Bluetooth
 //   "ESP32S3 Dev Module"  -> screen: Sunton ESP32-8048S050C, 5 inch 800x480 capacitive touch; needs the LovyanGFX library.
 //                            Also set Tools > Flash Size: 16MB and Tools > PSRAM: OPI PSRAM.
-// The OBD unit can only send the two read requests in ds2.h. It never writes to the ECU, and it ignores all radio traffic.
+// The OBD unit can only send the two read requests in ds2.h. It never writes to the ECU, and nothing sent to it by radio reaches the car.
+// Both boards need the NimBLE-Arduino library, version 2. How the link is secured: docs/live_display/README.md
 #include <Arduino.h>
-#include <WiFi.h>
-#include <esp_now.h>
-#include <esp_wifi.h>
 #include "poller.h"
-
-static const uint8_t EVERYONE[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-
-static bool radioStart() {
-  WiFi.mode(WIFI_STA);
-  WiFi.disconnect();
-  esp_wifi_set_channel(LINK_CHANNEL, WIFI_SECOND_CHAN_NONE);
-  return esp_now_init() == ESP_OK;
-}
 
 #if CONFIG_IDF_TARGET_ESP32C3
 // ================================ OBD unit ================================
-static const int PIN_VSENSE = 3, PIN_RX = 4, PIN_TX = 5, PIN_LED = 10;   // XIAO D1, D2, D3, D10
+#include "radio_obd.h"
+static const int PIN_VSENSE = 3, PIN_RX = 4, PIN_TX = 5, PIN_LED = 10, PIN_BOOT = 9;   // XIAO D1, D2, D3, D10, BOOT button
 static const float DIVIDER = (100.0f + 10.0f) / 10.0f, DIODE_V = 0.3f;     // R3, R4, and the drop across D2
 static const float RUNNING_V = 13.2f;                                     // above this the alternator is charging
 static const uint32_t AWAKE_MS = 5 * 60 * 1000UL;                         // give up after this long without an ECU
@@ -37,6 +27,7 @@ struct KLine {
   }
 } kline;
 static Poller poller;
+static ObdRadio radio;
 static uint32_t lastAnswer = 0;
 
 static float supply() {
@@ -62,29 +53,41 @@ void setup() {
   wasLow = false;
   Serial.begin(115200);
   Serial1.begin(9600, SERIAL_8E1, PIN_RX, PIN_TX);
-  if (!radioStart()) { delay(1000); ESP.restart(); }
-  esp_now_peer_info_t peer = {};
-  memcpy(peer.peer_addr, EVERYONE, 6);
-  peer.channel = LINK_CHANNEL;
-  esp_now_add_peer(&peer);
+  pinMode(PIN_BOOT, INPUT_PULLUP);
+  radio.start();
   lastAnswer = millis();
 }
 
 void loop() {
+  uint32_t now = millis();
+  static uint32_t bootHeld = 0;                                     // hold BOOT for 3 seconds to forget the paired screen
+  if (digitalRead(PIN_BOOT)) bootHeld = 0;
+  else if (!bootHeld) bootHeld = now;
+  else if (now - bootHeld > 3000) { ObdRadio::forget(); ESP.restart(); }
+  radio.run();
+  if (now - lastAnswer > AWAKE_MS) sleepNow();
+
+  if (!radio.paired()) {                                            // blink the code; the car isn't read until a screen is paired
+    static uint32_t shown = 0, since = 0;
+    if (shown != radio.code()) { shown = radio.code(); since = now; Serial.printf("Pairing code: %06lu\n", (unsigned long)shown); }
+    digitalWrite(PIN_LED, !radio.lockedOut() && codeLight(shown, now - since));
+    delay(5);
+    return;
+  }
   poller.step(kline);
   LinkMsg& m = poller.msg;
   m.supplyMv = supply() * 1000;
-  esp_now_send(EVERYONE, (const uint8_t*)&m, sizeof m);
-  digitalWrite(PIN_LED, m.state == LINK_LIVE ? HIGH : (millis() / 250) % 2);   // steady = live data, blinking = no ECU
-  if (m.state == LINK_LIVE) { lastAnswer = millis(); delay(15); }
-  else delay(poller.known ? 15 : 400);
-  if (millis() - lastAnswer > AWAKE_MS) sleepNow();
+  radio.send(m);
+  bool live = m.state == LINK_LIVE;
+  digitalWrite(PIN_LED, live && radio.secure ? HIGH : live ? now / 100 % 10 == 0 : now / 250 % 2);   // steady: all good; short flash: no screen; blinking: no ECU
+  if (live) lastAnswer = now;
+  delay(live || poller.known ? 15 : 200);
 }
 
 #elif CONFIG_IDF_TARGET_ESP32S3
 // ================================= Screen =================================
 #include <lgfx_user/LGFX_Sunton_ESP32-8048S050.h>      // this board's pins and timing, from the library
-#include "ui.h"
+#include "radio_screen.h"
 static LGFX lcd;
 
 struct Gfx {
@@ -107,32 +110,13 @@ struct Gfx {
 } gfx;
 static Ui<Gfx> ui(gfx);
 
-static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
-static LinkMsg inbox;
-static uint32_t inboxAt = 0;
-static bool inboxAny = false;
-static uint8_t sender[6];
+static ScreenRadio radio;
 
-static void received(const uint8_t* mac, const uint8_t* d, int n) {
-  if (!linkValid(d, n)) return;
-  uint32_t now = millis();
-  portENTER_CRITICAL(&lock);
-  // Follow one OBD unit; change to another only after ten seconds of silence.
-  if (!inboxAny || !memcmp(mac, sender, 6) || now - inboxAt > 10000) {
-    memcpy(sender, mac, 6); memcpy(&inbox, d, sizeof inbox); inboxAt = now; inboxAny = true;
-  }
-  portEXIT_CRITICAL(&lock);
-}
 void setup() {
   Serial.begin(115200);
   if (!psramFound()) Serial.println("No PSRAM: set Tools > PSRAM to OPI PSRAM and upload again.");
   lcd.init(); lcd.setRotation(0); lcd.setBrightness(255);
-  if (!radioStart()) { delay(1000); ESP.restart(); }
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)      // the ESP32 board package 3.x changed this callback
-  esp_now_register_recv_cb([](const esp_now_recv_info_t* info, const uint8_t* d, int n) { received(info->src_addr, d, n); });
-#else
-  esp_now_register_recv_cb([](const uint8_t* mac, const uint8_t* d, int n) { received(mac, d, n); });
-#endif
+  radio.start();
 }
 
 void loop() {
@@ -143,12 +127,12 @@ void loop() {
     down = true; lastTouch = millis();
   } else if (millis() - lastTouch > 80) down = false;
 
+  if (ui.wantsForget) { ui.wantsForget = false; radio.forget(); }
+  if (ui.typed) { radio.pairWith(ui.typed); ui.typed = 0; }
+
   LinkMsg m;
-  portENTER_CRITICAL(&lock);
-  bool fresh = inboxAny && millis() - inboxAt < 1500;                      // older than this counts as no signal
-  if (fresh) m = inbox;
-  portEXIT_CRITICAL(&lock);
-  ui.draw(fresh ? &m : nullptr);
+  bool fresh = radio.latest(m);
+  ui.draw(fresh ? &m : nullptr, radio.view());
   delay(10);
 }
 #else
