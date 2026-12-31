@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the wireless display's two circuits (KiCad 7 or later) to docs/live_display/kicad:
-obd_unit.kicad_sch, and screen_power.kicad_sch, the 12 V input board of the 5 inch screen.
+obd_unit.kicad_sch, obd_dongle.kicad_sch (the same circuit with the OBD plug soldered to the board), and screen_power.kicad_sch, the 12 V input board of the 5 inch screen.
 
     python tools/build_live_display_schematic.py [folder with KiCad's symbol libraries]
 """
@@ -191,6 +191,10 @@ def finish(title, rev):
 
 
 finish("Wireless MS43 live display: OBD unit", 3)
+one = open(os.path.join(OUT, "obd_unit.kicad_sch"), encoding="utf-8").read()
+for a, b in (("obd_unit:OBD_Cable", "obd_dongle:OBD_Plug"), ("cable to OBD-II plug", "OBD-II plug, on the board"), ("obd_unit", "obd_dongle"), ("OBD unit", "one-piece OBD unit"), ('(rev "3")', '(rev "1")')):
+    assert a in one, a; one = one.replace(a, b)
+with open(os.path.join(OUT, "obd_dongle.kicad_sch"), "w", encoding="utf-8", newline="\n") as f: f.write(one)
 
 # ================ 12 V input board for the 5 inch screen: the same supply as the OBD unit's ================
 NAME, NS = "screen_power", uuid.uuid5(NS, "screen_power")

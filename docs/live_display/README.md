@@ -43,6 +43,18 @@ The OBD unit has its own small black and white screen, one line of six character
 
 U3 pins, by the names printed on it: `5V` from the diode D3, `GND`, `3V3` to U2 pin 3 and R2, `D2` from U2 pin 1, `D3` to U2 pin 4, `D1` from the R3/R4 divider, `D10` to R5, `D4` to the OLED's SDA, `D5` to its SCL.
 
+## One-piece version: the plug on the board
+
+![One-piece OBD unit](one_piece_obd_unit.png)
+
+The same circuit and firmware on a 44 x 44 mm board with the OBD plug soldered to its edge, so there is no cable. Order files start with `obd_dongle` ([schematic](obd_dongle_schematic.pdf)). Order either this one or the cable version, not both.
+
+- **Plug (J1):** an OBD-II male plug, 16 pin, 90 degree, for a circuit board, 12 V type: Jiatel CR-PG001 or the same shape. Not the "reverse" type, whose rows are swapped. **Buy the plug first and check that its pins fit a 1:1 paper print of the board.** The holes are two rows of 8, 4.00 mm apart, with 3.00 mm between the rows.
+- **Before powering it**, check with a meter that the plug's pin 16 reaches F1, pin 7 reaches U2 pin 6, and pins 4 and 5 reach GND.
+- **Small screen (J2):** it stands over the small parts on a 4-way socket 8.5 mm high. Solder and test everything else first.
+- **It needs a case** that holds the plug's body, so that pulling the unit out doesn't strain the solder joints.
+- It sticks out about 45 mm from the OBD socket. Check that your foot can't catch it.
+
 ## Screen input board circuit
 
 ![Schematic](screen_power_schematic.png)

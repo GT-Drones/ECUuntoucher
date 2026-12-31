@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays out and routes a board of the live display from its schematic, checks it, and writes the order files.
 
-    python tools/build_live_display_pcb.py obd_unit        # or screen_power; needs KiCad 7 and the Python that KiCad installs (pcbnew)
+    python tools/build_live_display_pcb.py obd_unit        # or obd_dongle, or screen_power; needs KiCad 7 and the Python that KiCad installs (pcbnew)
 """
 import csv, heapq, math, os, re, subprocess, sys, tempfile, zipfile
 import pcbnew
@@ -11,12 +11,19 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "docs", "live_display", "kicad")
 ORDER = os.path.normpath(os.path.join(OUT, "..", "order"))
 LIB = "/usr/share/kicad/footprints"
 NAME = sys.argv[1] if len(sys.argv) > 1 else "obd_unit"
-OBD = NAME == "obd_unit"
-W, H = (80, 48) if OBD else (68, 28)             # board size, mm
+DONGLE = NAME == "obd_dongle"                    # the OBD plug is soldered to the board
+OBD = NAME == "obd_unit" or DONGLE
+W, H = (44, 44) if DONGLE else (80, 48) if OBD else (68, 28)             # board size, mm
 mm = lambda x, y: VECTOR2I(FromMM(x), FromMM(y))
 
 # ref: x, y, rotation, reference text offset
 PLACE = {
+    "J1": (1.9, 8, 90, (4.6, -2.4)), "F1": (11, 40.5, 0, (0, 0)), "D2": (18.4, 40.5, 180, (0, -2.75)), "D1": (11.6, 35.5, 180, (0, 0)), "U2": (12, 28, 180, (0, 0)),
+    "C4": (9.9, 31.95, 0, (-2.6, 0)), "C5": (13.9, 31.95, 0, (2.8, -1.7)), "R1": (18.8, 33.5, 90, (0, 0)), "R2": (18.8, 26.5, 0, (0, -1.7)),
+    "R3": (10, 21.5, 0, (0, -1.7)), "R4": (14.6, 21.5, 0, (0, -1.7)), "C6": (19.2, 21.5, 0, (0, -1.7)), "J2": (10.19, 4.5, 90, (3.8, -2.4)),
+    "U1": (26.6, 40.4, 0, (2.5, -3)), "C1": (27.8, 29.3, 0, (0, 0)), "C2": (26, 23.2, 0, (0, 1.7)), "C3": (37.4, 38.6, 90, (0, -3.2)), "D3": (41.3, 30, 270, (-2.6, 0)),
+    "R5": (33.4, 23.4, 90, (0, 2.6)), "D4": (36.6, 23.4, 90, (0, 3.1)), "U3": (33.5, 11, 270, (-8, 0)),
+} if DONGLE else {
     "J1": (10, 11.3, 0, (0, -3.2)), "F1": (18.5, 6.5, 0, (0, -2.9)), "D1": (18.5, 13.5, 90, (0, 4.6)), "D2": (25.9, 6.5, 180, (0, -2.4)),
     "C1": (34.4, 7, 0, (0, -4.4)), "C2": (35.5, 13.2, 0, (0, 1.7)), "U1": (43, 9.2, 0, (2.5, 3.2)), "C3": (53.5, 9, 90, (0, 3.1)), "D3": (59, 5, 180, (0, -2.4)),
     "R1": (20.5, 24, 90, (-2.4, 0)), "U2": (33, 24, 180, (0, -3.5)), "C4": (27.5, 28.5, 0, (0, 1.8)), "C5": (38.8, 28.5, 0, (0, 1.8)),
@@ -33,7 +40,7 @@ POWER = {"VPROT": 0.6, "+5V": 0.7, "5V_MCU": 0.7}
 
 
 def make_xiao():
-    fp = pcbnew.FOOTPRINT(None); fp.SetFPID(pcbnew.LIB_ID("obd_unit", "XIAO_Sockets"))
+    fp = pcbnew.FOOTPRINT(None); fp.SetFPID(pcbnew.LIB_ID(NAME, "XIAO_Sockets"))
     for i in range(14):                          # USB at the top, pin 1 (D0) top left, 14 (5V) top right
         x, y = (-7.62, -7.62 + 2.54 * i) if i < 7 else (7.62, 7.62 - 2.54 * (i - 7))
         pad(fp, str(i + 1), x, y, 1.7, 1.0, square=i == 0)
@@ -48,6 +55,15 @@ def make_cable():
     for i, n in enumerate(("16", "7", "4", "5")):  # pads carry the OBD pin numbers
         pad(fp, n, 0, 3.81 * i, 2.6, 1.3, square=i == 0)
     rect(fp, -1.75, -1.75, 1.75, 13.2, pcbnew.F_SilkS); rect(fp, -2, -2, 2, 13.45, pcbnew.F_CrtYd)
+    return fp
+
+
+def make_plug():
+    """OBD-II male plug, 90 degree PCB type: 2 rows of 8, 4.00 mm apart, rows 3.00 mm apart (Jiatel CR-PG001 drawing; Macchina's CCBDM20 has the same holes).
+    The plug points to -y. Pins 1-8 are the row nearer the plug; its rear face is 2.25 mm in front of them, just off the board."""
+    fp = pcbnew.FOOTPRINT(None); fp.SetFPID(pcbnew.LIB_ID(NAME, "OBD_Plug"))
+    for i in range(16): pad(fp, str(i + 1), -4 * (i % 8), 3 * (i // 8), 2.3, 1.45, square=i == 0)
+    rect(fp, -34.13, -22.25, 6.13, -2.25, pcbnew.F_Fab); rect(fp, -34.4, -22.5, 6.4, -2, pcbnew.F_CrtYd)
     return fp
 
 
@@ -93,7 +109,7 @@ ds.m_CopperEdgeClearance = FromMM(0.3); ds.m_MinClearance = FromMM(0.2); ds.m_Tr
 items = {}
 for name in sorted({n for n in nets.values()}):
     items[name] = pcbnew.NETINFO_ITEM(board, name); board.Add(items[name])
-mine = {"XIAO_Sockets": make_xiao, "OBD_Cable": make_cable} if OBD else {"Car_Cable": make_car}
+mine = {"XIAO_Sockets": make_xiao, **({"OBD_Plug": make_plug} if DONGLE else {"OBD_Cable": make_cable})} if OBD else {"Car_Cable": make_car}
 for ref, (value, fpname) in comps.items():
     lib, name = fpname.split(":")
     fp = mine[name]() if lib == NAME else pcbnew.FootprintLoad(f"{LIB}/{lib}.pretty", name)
@@ -109,9 +125,9 @@ for ref, (value, fpname) in comps.items():
 def edge(x1, y1, x2, y2):
     s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_SEGMENT); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(FromMM(0.1)); s.SetStart(mm(x1, y1)); s.SetEnd(mm(x2, y2)); board.Add(s)
 for a in ((0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0)): edge(*a)
-HOLES = [(3.5, 3.5), (W - 3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5), (4, 13 if OBD else 10.5), (4, 21 if OBD else 17.5)]     # four M3 corners, two for a cable tie
+HOLES = [(2.7, 2.7), (2.7, H - 2.7)] if DONGLE else [(3.5, 3.5), (W - 3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5), (4, 13 if OBD else 10.5), (4, 21 if OBD else 17.5)]     # four M3 corners, two for a cable tie
 for i, (x, y) in enumerate(HOLES):
-    fp = pcbnew.FootprintLoad(f"{LIB}/MountingHole.pretty", "MountingHole_3.2mm_M3")
+    fp = pcbnew.FootprintLoad(f"{LIB}/MountingHole.pretty", "MountingHole_2.2mm_M2" if DONGLE else "MountingHole_3.2mm_M3")
     fp.SetReference(f"H{i+1}"); fp.Reference().SetVisible(False); fp.Value().SetVisible(False); board.Add(fp); fp.SetPosition(mm(x, y))
     fp.SetAttributes(pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_EXCLUDE_FROM_BOM)
 
@@ -120,7 +136,14 @@ def text(t, x, y, size=1.0, just=pcbnew.GR_TEXT_H_ALIGN_CENTER, layer=pcbnew.F_S
     if layer == pcbnew.B_SilkS: s.SetMirrored(True)
     board.Add(s)
 L = pcbnew.GR_TEXT_H_ALIGN_LEFT
-if OBD:
+if DONGLE:
+    text("1", 1.9, 5.9, 0.8); text("8", 1.9, 38.2, 0.8); text("16", 4.9, 38.2, 0.8)
+    for i, t in enumerate(("GND", "3V3", "SCL", "SDA")): text(t, 10.19 + 2.54 * i, 7, 0.8)
+    text("OLED above", 14, 11.5, 1); text("match pin names", 14, 13.5, 0.9)
+    text("USB", 41.6, 11, 1); text("OBD DONGLE", 33, 10, 1); text("rev 1", 33, 12, 1)
+    s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_RECT); s.SetLayer(pcbnew.F_Fab); s.SetWidth(FromMM(0.1)); s.SetStart(mm(8, 3)); s.SetEnd(mm(20, 41)); board.Add(s)
+    text("MS43 live display", 25, 24, 1.3, layer=pcbnew.B_SilkS); text("one-piece OBD unit rev 1", 25, 26.5, 1.1, layer=pcbnew.B_SilkS)
+elif OBD:
     for i, (n, t) in enumerate((("16", "+12V"), ("7", "K"), ("4", "GND"), ("5", "GND"))): text(t, 12.1, 11.3 + 3.81 * i, 0.8, L); text(n, 7.4, 11.3 + 3.81 * i, 0.9)
     text("USB", 77.3, 17, 1); text("OBD UNIT rev 3", 62, 31.2, 1.1)
     for i, t in enumerate(("GND", "VCC 3.3V", "SCL", "SDA")): text(t, 11.7, 44.81 - 2.54 * i, 0.9, L)
@@ -156,7 +179,7 @@ def blocked(net, half, isvia=False):
         ls = [l for l, k in ((0, pcbnew.F_Cu), (1, pcbnew.B_Cu)) if p.IsOnLayer(k)] or [0, 1]
         mark(ls if not own else (0, 1), x1 - r, y1 - r, x2 + r, y2 + r, lambda x, y: math.hypot(max(x1 - x, 0, x - x2), max(y1 - y, 0, y - y2)) < r)
     for i, (x, y) in enumerate(HOLES):             # keep signals out from under the corner screw heads
-        k = (3.3 if i < 4 else 2.0) + half; mark((0, 1), x - k, y - k, x + k, y + k, lambda a, b: math.hypot(a - x, b - y) < k)
+        k = (2.2 if DONGLE else 3.3 if i < 4 else 2.0) + half; mark((0, 1), x - k, y - k, x + k, y + k, lambda a, b: math.hypot(a - x, b - y) < k)
     r = half + CLR
     for n, x1, y1, x2, y2, h, ls in done:
         if n == net: continue
@@ -263,6 +286,7 @@ with tempfile.TemporaryDirectory() as t:
 PARTS = {"F1": "Littelfuse 1812L050/60MR", "D1": "SMBJ22A (one-way type, not CA)", "D2": "SS16, SMA package", "D3": "SS14, SMA package", "C1": "47 uF 50 V electrolytic, 6.3 x 7.7 mm SMD", "C2": "100 nF 50 V X7R 0805", "C4": "100 nF 50 V X7R 0805",
          "C5": "100 nF 50 V X7R 0805", "C6": "100 nF 50 V X7R 0805", "C3": "22 uF 16 V X5R 1206", "U1": "Traco TSR 1-2450", "U2": "ST L9637D013TR (SO-8)", "U3": "Seeed XIAO ESP32C3, on two 7-way 2.54 mm sockets", "R1": "510 ohm 0.75 W 2010", "R2": "10 k 1% 0805",
          "R3": "100 k 1% 0805", "R4": "10 k 1% 0805", "R5": "1 k 0805", "D4": "green LED 0805", "J1": "4-wire cable to a male OBD-II plug, soldered in", "J2": "0.91 inch 128x32 OLED module, SSD1306, I2C, 4 pins: GND VCC SCL SDA"}
+if DONGLE: PARTS["J1"] = "OBD-II male plug, 16 pin, 90 degree, PCB type, 12 V: Jiatel CR-PG001 or the same shape"; PARTS["J2"] += ", on a 4-way 2.54 mm socket 8.5 mm high"
 if not OBD: PARTS = {**{k: PARTS[k] for k in ("F1", "D1", "D2", "C1", "C2", "C3", "U1")}, "R1": PARTS["R5"], "D3": PARTS["D4"], "J1": "2-wire cable from the fuse tap and ground, soldered in", "J2": "4-pin 2.54 mm header"}
 rows = {}
 for r in sorted(PARTS, key=lambda r: (r[0], int(r[1:]))): rows.setdefault((PARTS[r], comps[r][1].split(":")[1], r in BYHAND), []).append(r)
