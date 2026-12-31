@@ -1,0 +1,54 @@
+partdown 3
+part "OBD case, bottom" {
+  material "ASA" (density: 1070 kg/m3)
+  color "#30343b"
+  made by print(walls: 4, infill: 40)
+  or made by print(walls: 4, infill: 40), material "PETG", warning "A closed car in the sun can get hot enough to soften PETG."
+
+  param fit = 0.2 mm in 0.05..0.4 mm "Gap around the plug's neck"
+  param wall = 2.2 mm in 1.8..3 mm "Side wall"
+  // The board's bottom face is z = 0, its plug edge is x = 0, and the plug points to -x.
+  let gap = 0.5 mm
+  let split_z = 8 mm
+  let floor_z = -3.2 mm
+  let bottom_z = -5.2 mm
+  let roof_z = 18.5 mm
+  let top_z = 21 mm
+  let x0 = -4.1 mm
+  let x1 = 44 mm + gap + wall
+  let y0 = -gap - wall
+  let y1 = 44 mm + gap + wall
+
+  sketch outline_plan on xy(bottom_z) { outline = rect(x1 - x0, y1 - y0, center: [(x0 + x1) / 2, (y0 + y1) / 2], corner: 4 mm) }
+  body = extrude(outline_plan, split_z - bottom_z)
+  low_edge = chamfer(edges(body.bottom, body.sides), 1.2 mm)
+  // Finger grooves on both sides.
+  sketch grip_plan on xy(split_z) { grooves = repeat(circle(d: 2.4 mm), at: row(from: [14 mm, y0 - 0.5 mm], to: [38 mm, y0 - 0.5 mm], count: 7)) + repeat(circle(d: 2.4 mm), at: row(from: [14 mm, y1 + 0.5 mm], to: [38 mm, y1 + 0.5 mm], count: 7)) }
+  grips = cut(grip_plan)
+  // Room for the board and the plug's solder tails.
+  sketch room_plan on xy(split_z) { room = rect(44.2 mm + gap, 44 mm + 2 * gap, center: [(43.8 mm + gap) / 2, 22 mm], corner: 0.3 mm) }
+  room = cut(room_plan, depth: split_z - floor_z)
+  // The plug's rear flange drops in here.
+  sketch flange_plan on xy(split_z) { flange = rect(4 mm, 38.2 mm, center: [-0.5 mm, 22 mm]) }
+  flange_room = cut(flange_plan, depth: split_z + 0.97 mm)
+  // why: this 1.6 mm wall sits in the plug's own groove, so pulling the case out pulls the plug and not the solder joints.
+  sketch neck_plan on yz(-2 mm) { neck = rect(33.6 mm + 2 * fit, 20 mm, center: [22 mm, 0.92 mm - fit + 10 mm]) }
+  neck = cut(neck_plan, depth: 5 mm)
+  // Posts under the two board holes, with a screw from below.
+  let holes = [[2.75 mm, 2.75 mm], [2.75 mm, 41.35 mm]]
+  sketch post_plan on xy(floor_z - 0.5 mm) { posts = repeat(rect(5.5 mm, 6.5 mm, corner: 1 mm), at: [[2.75 mm, 2.5 mm], [2.75 mm, 41.5 mm]]) }
+  posts = extrude(post_plan, -floor_z + 0.5 mm)
+  screws = hole(body.bottom, at: [[2.75 mm, -2.75 mm], [2.75 mm, -41.35 mm]], d: 2.4 mm, counterbore_d: 4.4 mm, counterbore_depth: 2 mm)
+  // Ledge under the board's rear edge.
+  sketch ledge_plan on xy(floor_z - 0.5 mm) { ledge = rect(2.2 mm, 20 mm, center: [43.9 mm, 32 mm]) }
+  ledge = extrude(ledge_plan, -floor_z + 0.5 mm)
+  // Slots that the lid's two rear hooks catch.
+  sketch slot_plan on yz(x1) { slots = rect(6.3 mm, 2.6 mm, center: [23.5 mm, 4.5 mm]) + rect(8.8 mm, 2.6 mm, center: [37.5 mm, 4.5 mm]) }
+  hook_slots = cut(slot_plan, depth: wall + 0.3 mm)
+  // Air for the 5 V converter.
+  sketch vent_plan on xy(floor_z) { vents = repeat(slot(from: [0, 14 mm], to: [0, 30 mm], width: 2 mm), at: row(from: [16 mm, 0], to: [36 mm, 0], count: 5)) }
+  vents = cut(vent_plan)
+
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(body.bottom, at: [20 mm, -20 mm])
+}

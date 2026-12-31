@@ -1,0 +1,29 @@
+partdown 3
+assembly "Live display cases" {
+  use foot = part("foot.part")
+  use arm = part("arm.part")
+  use shell = part("shell.part")
+  use bezel = part("bezel.part")
+  use hood = part("hood.part")
+  use screen = part("screen.part")
+  use power = part("power.part")
+  use obd_tray = part("obd_tray.part")
+  use obd_lid = part("obd_lid.part")
+  use obd_board = part("obd_board.part")
+
+  // The foot sits on the dash. Loosen the M5 bolt to tilt the pod.
+  joint tilt = revolute(foot.pivot, arm.pivot, same_way: true, limit: -5..25 deg, at: 8 deg)
+  joint shell_bolts = fixed(arm.o, shell.o, same_way: true)
+  joint case_screws = fixed(shell.o, bezel.o, same_way: true)
+  joint hood_screws = fixed(bezel.o, hood.o, same_way: true)
+  joint screen_seat = fixed(bezel.o, screen.o, same_way: true)
+  joint power_seat = fixed(shell.o, power.o, same_way: true)
+
+  // The one-piece OBD unit, standing beside the pod.
+  frame obd_place = place(origin: [160 mm, -45 mm, 5.2 mm], z: [0, 0, 1], x: [0, 1, 0])
+  joint obd_seat = fixed(obd_place, obd_tray.o, same_way: true)
+  joint board_seat = fixed(obd_tray.o, obd_board.o, same_way: true)
+  joint lid_seat = fixed(obd_tray.o, obd_lid.o, same_way: true)
+
+  check no_collisions()
+}

@@ -1,0 +1,75 @@
+partdown 3
+part "OBD case, lid" {
+  material "ASA" (density: 1070 kg/m3)
+  color "#30343b"
+  made by print(walls: 4, infill: 40)
+  or made by print(walls: 4, infill: 40), material "PETG", warning "A closed car in the sun can get hot enough to soften PETG."
+
+  use tray = part("obd_tray.part")
+  let wall = tray.wall
+  let fit = tray.fit
+  // The board's bottom face is z = 0, its plug edge is x = 0, and the plug points to -x.
+  let gap = 0.5 mm
+  let split_z = 8 mm
+  let floor_z = -3.2 mm
+  let bottom_z = -5.2 mm
+  let roof_z = 18.5 mm
+  let top_z = 21 mm
+  let x0 = -4.1 mm
+  let x1 = 44 mm + gap + wall
+  let y0 = -gap - wall
+  let y1 = 44 mm + gap + wall
+
+  // rough: the lit area of 0.91 inch modules shifts a little by maker. Set this to the middle of yours.
+  param view_y = 23 mm in 19..26 mm "Middle of the little screen"
+
+  sketch outline_plan on xy(split_z) { outline = rect(x1 - x0, y1 - y0, center: [(x0 + x1) / 2, (y0 + y1) / 2], corner: 4 mm) }
+  body = extrude(outline_plan, top_z - split_z)
+  top_edge = chamfer(edges(body.top, body.sides), 1.2 mm)
+  sketch grip_plan on xy(split_z) { grooves = repeat(circle(d: 2.4 mm), at: row(from: [14 mm, y0 - 0.5 mm], to: [38 mm, y0 - 0.5 mm], count: 7)) + repeat(circle(d: 2.4 mm), at: row(from: [14 mm, y1 + 0.5 mm], to: [38 mm, y1 + 0.5 mm], count: 7)) }
+  grips = cut(grip_plan)
+  sketch room_plan on xy(roof_z) { room = rect(44.2 mm + gap, 44 mm + 2 * gap, center: [(43.8 mm + gap) / 2, 22 mm], corner: 0.3 mm) }
+  room = cut(room_plan, depth: roof_z - split_z + 1 mm)
+  sketch flange_plan on xy(16.8 mm) { flange = rect(4 mm, 38.2 mm, center: [-0.5 mm, 22 mm]) }
+  flange_room = cut(flange_plan, depth: 10 mm)
+  sketch neck_plan on yz(-2 mm) { neck = rect(33.6 mm + 2 * fit, 20 mm, center: [22 mm, 14.91 mm + fit - 10 mm]) }
+  neck = cut(neck_plan, depth: 5 mm)
+  // Posts that press the board down and take the two screws.
+  sketch post_plan on xy(1.7 mm) { posts = repeat(rect(5.5 mm, 6 mm, corner: 1 mm), at: [[2.75 mm, 2.75 mm], [2.75 mm, 41.25 mm]]) }
+  posts = extrude(post_plan, roof_z - 1.2 mm)
+  sketch rail_plan on xy(split_z) { rails = rect(6 mm, 2 mm, center: [2 mm, -0.6 mm]) + rect(6 mm, 2 mm, center: [2 mm, 44.6 mm]) }
+  post_webs = extrude(rail_plan, roof_z - split_z + 0.5 mm)
+  sketch pilot_plan on xy(13.7 mm) { pilots = repeat(circle(d: 1.7 mm), at: [[2.75 mm, 2.75 mm], [2.75 mm, 41.35 mm]]) }
+  pilots = cut(pilot_plan, depth: 13 mm)
+  // A strip that keeps the two side walls in line.
+  sketch lip_plan on xy(split_z - 1.8 mm) { lip = rect(32 mm, 1.2 mm, center: [25 mm, 0.3 mm]) }
+  lip = extrude(lip_plan, 5 mm)
+  sketch lip_web_plan on xy(split_z) { web = rect(32 mm, 1.5 mm, center: [25 mm, -0.4 mm]) }
+  lip_web = extrude(lip_web_plan, 3 mm)
+
+  // Two hooks at the rear.
+  sketch leg_plan on xy(3.4 mm) { legs = rect(1.6 mm, 5.5 mm, center: [43.45 mm, 23.5 mm]) + rect(1.6 mm, 8 mm, center: [43.45 mm, 37.5 mm]) }
+  legs = extrude(leg_plan, 8 mm)
+  sketch leg_web_plan on xy(split_z) { webs = rect(2 mm, 5.5 mm, center: [44 mm, 23.5 mm]) + rect(2 mm, 8 mm, center: [44 mm, 37.5 mm]) }
+  leg_webs = extrude(leg_web_plan, 3.4 mm)
+  sketch nub_plan on xz(-20.75 mm) { nub = polygon([[44 mm, 3.4 mm], [45 mm, 3.4 mm], [46 mm, 4.4 mm], [46 mm, 5.4 mm], [44 mm, 5.4 mm]]) }
+  nub_a = extrude(nub_plan, 5.5 mm, down: true)
+  sketch nub_plan_b on xz(-33.5 mm) { nub = polygon([[44 mm, 3.4 mm], [45 mm, 3.4 mm], [46 mm, 4.4 mm], [46 mm, 5.4 mm], [44 mm, 5.4 mm]]) }
+  nub_b = extrude(nub_plan_b, 8 mm, down: true)
+
+  // Hooded window over the little screen.
+  sketch shroud_plan on xy(14.3 mm) { shroud = rect(12.4 mm, 33 mm, center: [14 mm, view_y], corner: 1 mm) }
+  shroud = extrude(shroud_plan, roof_z - 14.3 mm + 0.5 mm)
+  sketch view_low on xy(14.3 mm) { view = rect(8 mm, 28 mm, center: [14 mm, view_y], corner: 1 mm) }
+  sketch view_high on xy(top_z) { view = rect(11 mm, 32 mm, center: [14 mm, view_y], corner: 1 mm) }
+  view = cut(loft: [view_low, view_high])
+  // Small hole to see the green power light.
+  sketch led_plan on xy(top_z) { led = circle(d: 3 mm, center: [36.65 mm, 23.45 mm]) }
+  led_hole = cut(led_plan, depth: 4 mm)
+  // USB-C for loading firmware.
+  sketch usb_plan on yz(x1) { usb = rect(13 mm, 7.6 mm, center: [11.05 mm, 15.2 mm], corner: 2.5 mm) }
+  usb_hole = cut(usb_plan, depth: wall + 0.5 mm)
+
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(body.top, at: [20 mm, 5 mm])
+}

@@ -1,0 +1,27 @@
+partdown 3
+part "5 inch screen ESP32-8048S050C" {
+  bought
+  mass 150 g
+  color "#d9b400"
+  use bezel = part("bezel.part")
+  let y = bezel.board_y
+  // Board and holes from the maker's drawing.
+  sketch board_plan on xz(-y) {
+    edge = rect(137 mm, 84 mm, corner: 3 mm)
+    holes = repeat(circle(d: 3.2 mm), at: grid(center: [0, 0], count: [2, 2], step: [130 mm, 77 mm]))
+    board = edge - holes
+  }
+  board = extrude(board_plan, 1.6 mm, down: true)
+  // Glass 121 x 76 mm.
+  sketch glass_plan on xz(-y) { glass = rect(121 mm, 76 mm, corner: 1 mm) }
+  glass = extrude(glass_plan, bezel.glass_h)
+  color glass.front "#101318"
+  // rough: outlines of the USB-C socket, power socket and radio module on the back.
+  sketch usb_plan on xz(-y - 1.5 mm) { usb = rect(8 mm, 9 mm, center: [-65.5 mm, 0]) }
+  usb = extrude(usb_plan, 3.3 mm, down: true)
+  sketch power_plan on xz(-y - 1.5 mm) { power = rect(5 mm, 8 mm, center: [-66 mm, -18 mm]) }
+  power = extrude(power_plan, 4 mm, down: true)
+  sketch radio_plan on xz(-y - 1.5 mm) { radio = rect(25.5 mm, 18 mm, center: [55.7 mm, 7 mm]) }
+  radio = extrude(radio_plan, 3.2 mm, down: true)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

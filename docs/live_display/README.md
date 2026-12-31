@@ -185,3 +185,7 @@ The three tabs along the bottom change the page. **Dim** lowers the brightness f
 ## Check the code on a PC
 
 `g++ -std=c++17 -o live_test firmware/live_display/test/test.cpp && ./live_test .`
+
+## Cases
+
+Printable cases for the OBD unit and a tilting dash pod for the screen are in [cases/](cases/README.md).

@@ -1,0 +1,63 @@
+partdown 3
+part "Rear shell" {
+  material "ASA" (density: 1070 kg/m3)
+  color "#30343b"
+  made by print(walls: 4, infill: 30)
+  or made by print(walls: 4, infill: 30), material "PETG", warning "A closed car in the sun can get hot enough to soften PETG."
+  use bezel = part("bezel.part")
+  param room = 28 mm in 26..40 mm "Depth behind the bezel"
+  param back = 3 mm in 2.5..5 mm "Back thickness"
+  let w = bezel.width
+  let h = bezel.height
+  let y0 = bezel.depth
+  let y1 = y0 + room
+
+  // Outer box, open toward the bezel.
+  sketch outline_plan on xz(-y0) { outline = rect(w, h, corner: 10 mm) }
+  body = extrude(outline_plan, room, down: true)
+  back_edge = chamfer(edges(body.back, body.sides), 3 mm)
+  sketch cavity_plan on xz(-y0) { cavity = rect(w - 2 * bezel.wall, h - 2 * bezel.wall, corner: 7.5 mm) }
+  cavity = cut(cavity_plan, depth: room - back)
+
+  // Screw columns in line with the bezel's corner bosses. M3 x 12 from behind.
+  let corners = grid(center: [0, 0], count: [2, 2], step: [w - 15 mm, h - 15 mm])
+  sketch column_plan on xz(-y0) { columns = repeat(circle(d: 9.4 mm), at: corners) }
+  columns = extrude(column_plan, room - 0.5 mm, down: true)
+  sketch screw_plan on xz(-y0) { screws = repeat(circle(d: 3.4 mm), at: corners) }
+  screw_holes = cut(screw_plan, depth: room)
+  sketch head_plan on xz(-y0) { heads = repeat(circle(d: 6.6 mm), at: corners) }
+  head_bores = cut(head_plan, from: 5 mm, depth: room)
+
+  // Standoffs for the 12 V input board, 61 x 21 mm pattern. Its parts face the screen.
+  let power = grid(center: [5 mm, 22 mm], count: [2, 2], step: [61 mm, 21 mm])
+  sketch stand_plan on xz(-y1 + back + 5 mm) { stands = repeat(circle(d: 7 mm), at: power) }
+  power_stands = extrude(stand_plan, 5.5 mm, down: true)
+  sketch stand_pilot_plan on xz(-y1 + back + 5 mm) { pilots = repeat(circle(d: 2.6 mm), at: power) }
+  power_pilots = cut(stand_pilot_plan, depth: 6.5 mm)
+
+  // Four M4 bolts hold the tilt arm, or bolt the pod to a flat panel. The nuts drop in from inside.
+  let mounts = grid(center: [0, -19 mm], count: [2, 2], step: [56 mm, 26 mm])
+  sketch nut_boss_plan on xz(-y1 + back + 3.5 mm) { bosses = repeat(circle(d: 13 mm), at: mounts) }
+  nut_bosses = extrude(nut_boss_plan, 4 mm, down: true)
+  sketch mount_plan on xz(-y1 + back + 3.5 mm) { holes = repeat(circle(d: 4.4 mm), at: mounts) }
+  mount_holes = cut(mount_plan)
+  sketch nut_plan on xz(-y1 + back + 3.5 mm) { nuts = repeat(ngon(6, across: 7.3 mm), at: mounts) }
+  nut_pockets = cut(nut_plan, depth: 3.3 mm)
+
+  // The 12 V cable comes out here.
+  sketch cable_plan on xz(-y0) { cable = circle(d: 7.5 mm, center: [56 mm, 22 mm]) }
+  cable_hole = cut(cable_plan)
+
+  // Air in at the bottom, out at the back.
+  sketch back_vent_plan on xz(-y0) { vents = repeat(slot(from: [0, 12 mm], to: [0, 32 mm], width: 2.6 mm), at: row(from: [-62 mm, 0], to: [-38 mm, 0], count: 5)) }
+  back_vents = cut(back_vent_plan)
+  sketch floor_vent_plan on xy(-h / 2 + bezel.wall + 0.5 mm) { vents = repeat(slot(from: [0, y0 + 7 mm], to: [0, y0 + 18 mm], width: 2.6 mm), at: row(from: [-30 mm, 0], to: [30 mm, 0], count: 9)) }
+  floor_vents = cut(floor_vent_plan, depth: 4 mm)
+
+  // The other half of the USB-C opening.
+  sketch usb_plan on yz(-w / 2 + bezel.wall + 1 mm) { usb = rect(11 mm, 14 mm, center: [bezel.board_y + 3.5 mm, 0]) }
+  usb_notch = cut(usb_plan, depth: bezel.wall + 2 mm)
+
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(body.back, at: [0, 0])
+}

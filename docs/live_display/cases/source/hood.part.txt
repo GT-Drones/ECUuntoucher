@@ -1,0 +1,32 @@
+partdown 3
+part "Sun hood" {
+  material "ASA" (density: 1070 kg/m3)
+  color "#1d1f24"
+  made by print(walls: 3, infill: 30)
+  or made by print(walls: 3, infill: 30), material "PETG", warning "A closed car in the sun can get hot enough to soften PETG."
+  use bezel = part("bezel.part")
+  param reach = 34 mm in 15..50 mm "How far it shades"
+  param thick = 2.4 mm in 2..4 mm "Thickness"
+  param gap = 0.3 mm in 0.1..0.6 mm "Gap to the bezel"
+  let wi = bezel.width + 2 * gap
+  let hi = bezel.height + 2 * gap
+  let grip = bezel.depth - 1 mm
+
+  // A sleeve over the bezel's top and sides.
+  sketch sleeve_plan on xz(-grip) {
+    outer = rect(wi + 2 * thick, hi + 2 * thick, corner: 10.3 mm + thick)
+    inner = rect(wi, hi, corner: 10.3 mm)
+    sleeve = outer - inner
+  }
+  sleeve = extrude(sleeve_plan, grip + reach)
+  // Sweeps the sides back so the view from beside is open.
+  sketch sweep_plan on yz { waste = path([-reach - 5 mm, 34 mm], line([-reach, 34 mm]), spline([[-12 mm, 14 mm], [grip - 3 mm, 8 mm], [grip + 0.01 mm, 8 mm]]), line([grip + 5 mm, 8 mm]), line([grip + 5 mm, -70 mm]), line([-reach - 5 mm, -70 mm])) }
+  side_sweep = cut(sweep_plan)
+
+  // One M3 screw each side.
+  sketch screw_plan on yz { screw = circle(d: 3.4 mm, center: [bezel.wall + 3.5 mm, 22 mm]) }
+  screw_holes = cut(screw_plan)
+
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(sleeve.back, at: [0, 0])
+}
