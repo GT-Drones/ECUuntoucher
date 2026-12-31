@@ -1,0 +1,22 @@
+// The radio message from the OBD unit to the screen. The raw ECU reply is sent as it is; the screen does the maths.
+#pragma once
+#include "ds2.h"
+
+static const uint8_t LINK_CHANNEL = 1;
+enum LinkState : uint8_t { LINK_LIVE, LINK_NO_ECU, LINK_KLINE_FAULT, LINK_WRONG_ECU, LINK_BAD_DATA };
+
+struct __attribute__((packed)) LinkMsg {
+  char magic[4];            // "BLD1"; change the number if this struct changes
+  uint8_t state;            // LinkState
+  uint8_t len;              // bytes used in data
+  uint16_t supplyMv;        // voltage at the OBD plug, measured by the OBD unit
+  char ecu[8];              // part number, zero-terminated
+  uint8_t data[MS43_LEN];
+};
+
+inline void linkInit(LinkMsg& m) { memset(&m, 0, sizeof m); memcpy(m.magic, "BLD1", 4); m.state = LINK_NO_ECU; }
+inline bool linkValid(const uint8_t* d, int n) {
+  if (n != (int)sizeof(LinkMsg) || memcmp(d, "BLD1", 4)) return false;
+  const LinkMsg* m = (const LinkMsg*)d;
+  return m->state <= LINK_BAD_DATA && m->ecu[7] == 0 && (m->state != LINK_LIVE || m->len == MS43_LEN);
+}

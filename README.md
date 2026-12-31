@@ -195,6 +195,8 @@ All six are also in the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf), after
 
 ![EEPROM tab](docs/ui/eeprom_guide.png)
 
+**Wireless live display**, a separate screen for live MS43 values: [circuit, firmware and build notes](docs/live_display/README.md). Not built or tested on a car yet.
+
 **K-line**, for live diagnostics:
 
 ![K-line tab](docs/ui/kline_guide.png)
