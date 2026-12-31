@@ -168,6 +168,7 @@ The Tuning tab works like other map editors: a tree of maps on the left, and a g
 - **Show** switches between your values, the original values and the difference. Changed cells are bold and underlined.
 - **Undo and Redo** cover every step, "Discard edits" included.
 - **List all changes** shows each map, constant and switch that differs from the file you loaded. Read it before you save.
+- **MS43 performance preset:** "Apply preset" sets timing, full-load fuel, throttle response, VANOS, manual rev limits and coolant target to the values of a tuned 3.0 (M54B30), as one step you can undo. Tick the box to apply it now and to each MS43 file you open. It refuses files whose fuel and airflow maps aren't the factory 3.0 ones, such as a 2.2 or 2.5. The values are in `tunes/`, made by `tools/build_ms43_preset.js`. Not proven on an engine by this project.
 - **Tune file:** a small `.json` with only your changes. It loads only onto the same software and definition, and only if every original value matches, so a tune for one engine variant isn't put on another. It is not a flashable file.
 
 The ECU stores whole steps, so a small change can round to nothing. The page says when that happens. It also warns about values outside a definition's limits, and about MS43 monitoring (`_mon`) values, whose second sum it can't recompute.
@@ -484,7 +485,8 @@ This is a last resort for a DME that no longer answers on the K-line, not a norm
 | `patches/ms43_patches.json`, `patches/ms42_patches.json` | EWS-bypass and checksum-bypass patch templates (blank, version-locked) |
 | [`BENCH_TEST_MS43.md`](BENCH_TEST_MS43.md) | the bench test for cable writing (MS43 full flash now proven on a real ECU; MS45 still untested) |
 | `findings/` | how everything was worked out, with scripts to repeat the checks |
-| `tools/` | scripts and data that build the map definitions, and `check_basic_maps.js`, which checks that the page and the Python tool agree on the Basic maps. The page doesn't use them |
+| `tunes/` | the values of the MS43 performance preset. Keep it beside `index.html` |
+| `tools/` | scripts and data that build the map definitions, `build_ms43_preset.js`, which makes the MS43 preset, and `check_basic_maps.js`, which checks that the page and the Python tool agree on the Basic maps. The page doesn't use them |
 | `firmware/`, `docs/` | EEPROM programmer firmware, wiring, printable parts and screenshots |
 
 To run the page on your own computer, serve the folder over HTTP, for example with `python -m http.server`. Opened as a plain file, it can't load the built-in definitions and sample dumps.
