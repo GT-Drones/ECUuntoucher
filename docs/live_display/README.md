@@ -101,6 +101,15 @@ Two separate boards, both two layers: the OBD unit (80 x 48 mm) and the screen i
 
 Order the minimum quantity first, and pass test 1 below before you use one in a car.
 
+### Cheapest way: two separate orders at JLCPCB
+
+Order `obd_dongle` (44 x 44 mm) and `screen_power` (68 x 28 mm) as two items in one cart, 5 of each, with **Economic** assembly on the top side. Both boards meet its size and one-side limits, and it avoids the Standard service fees that the snap-apart board needs (checked January 2027).
+
+- For each board upload `_gerbers.zip`, `_jlcpcb_bom.csv` and `_placement.csv`. The JLCPCB lists carry its own part numbers and leave out everything you solder yourself. They are made by `tools/build_live_display_jlc_bom.py`.
+- **Check stock on every line.** The 47 uF capacitor (C1) is the one most likely to be out. Any 47 uF 50 V part 6.3 mm wide and 7.7 mm high will do.
+- **D2 is an SS210 in these lists,** not an SS16: same SMA case, 100 V instead of 60 V, and no loading fee.
+- **Cheaper converter (not tested):** YLPTEC K7805M-1000R3, LCSC C5369649, 7-36 V in, 5 V 1 A out, 11.6 x 8 x 10.4 mm, same three pins as the Traco. Don't buy the 17.5 mm high version some makers sell. Try one on a 12 V supply before soldering the rest.
+
 ### Both boards on one snap-apart board
 
 ![Snap-apart board, front and back](both_boards_panel.png)
