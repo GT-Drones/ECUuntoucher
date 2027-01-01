@@ -105,6 +105,8 @@ Order the minimum quantity first, and pass test 1 below before you use one in a 
 
 ![Snap-apart board, front and back](both_boards_panel.png)
 
+![Everything fitted](everything_fitted.png)
+
 The one-piece OBD unit and the screen input board on one 80 x 91 mm board. Files start with `both_boards_panel` in [`order/`](order), made and checked by `tools/build_live_display_panel.py`. One panel makes one full set.
 
 - **Order it as** a customer-made panel, 2 different designs, 80 x 91 mm, 1.6 mm thick, with V-cut. The four V-cut lines are in the outline file and run straight across. They stick out past the board on purpose, so type the size in if the site reads it wrong. Ask the maker to confirm the V-cuts and the two milled slots before production.
