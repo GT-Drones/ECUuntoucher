@@ -25,6 +25,7 @@ A web page for inspecting, comparing and editing BMW engine computer (DME) files
 - [Binary patches](#binary-patches)
 - [Python tool](#python-tool)
 - [EEPROM programmer](#eeprom-programmer)
+- [Wireless live display](#wireless-live-display)
 - [Bootloader recovery for a dead DME](#bootloader-recovery-for-a-dead-dme)
 - [Files in this repository](#files-in-this-repository)
 - [Diagnostic trace attempt](#diagnostic-trace-attempt)
@@ -464,6 +465,14 @@ Supported chips: M95040, M95080, M95160, M95320, 95P08, 24C02 and 24C04. The 93C
 - **All at once:** [`GT_jig_kit_plate.stl`](docs/models/print_plate/GT_jig_kit_plate.stl) holds the probe holders and both clamshells on one 177 × 88 mm plate. Delete what you don't need.
 - **Changing a part:** edit the values at the top of a `gen_*.py` file and run it (needs `trimesh` and `manifold3d`). The raised GT logo comes from the scripts in `docs/models/branding/`.
 
+## Wireless live display
+
+A separate build, not part of the web page. A small unit plugs into the OBD socket, reads the live values from an MS41, MS42, MS43 or M5.2 over the K-line, and sends them over encrypted Bluetooth to a 5-inch screen — no phone, router or laptop. It works out which of the four ECUs it is plugged into from the length of the reply. The OBD unit can also carry a one-line OLED of its own.
+
+Everything to build one is in [`docs/live_display/`](docs/live_display/README.md): the circuit, the board order files (gerbers, BOMs and placement for JLCPCB), printable cases, and the wiring. The firmware is in [`firmware/live_display/`](firmware/live_display/), one sketch for both boards.
+
+> 🟡 **The firmware compiles for both boards and passes a test against a simulated ECU. No board has been made, and nothing here has run on a real ECU yet.** The link is read-only — even a paired screen cannot send anything to the car — and it can only issue the "who are you" and "general values" requests. See the [build notes](docs/live_display/README.md) for the full circuit, the order steps, pairing and the test order.
+
 ## Bootloader recovery for a dead DME
 
 This is a last resort for a DME that no longer answers on the K-line, not a normal way to read or write. It skips the DME's own software and talks to the loader built into its SAK-C167CR-LM processor. **The toolbox doesn't do this.** These notes are from documentation and have not been tried here:
@@ -489,7 +498,8 @@ This is a last resort for a DME that no longer answers on the K-line, not a norm
 | `findings/` | how everything was worked out, with scripts to repeat the checks |
 | `tunes/` | the values of the MS43 performance preset. Keep it beside `index.html` |
 | `tools/` | scripts and data that build the map definitions, `build_ms43_preset.js`, which makes the MS43 preset, and `check_basic_maps.js`, which checks that the page and the Python tool agree on the Basic maps. The page doesn't use them |
-| `firmware/`, `docs/` | EEPROM programmer firmware, wiring, printable parts and screenshots |
+| `firmware/` | `eeprom_programmer/` for the bench EEPROM programmer, and `live_display/` for the wireless live display |
+| `docs/` | wiring, printable parts and screenshots, and the wireless live display (circuit, boards and cases) under `docs/live_display/` |
 
 To run the page on your own computer, serve the folder over HTTP, for example with `python -m http.server`. Opened as a plain file, it can't load the built-in definitions and sample dumps.
 
@@ -509,6 +519,7 @@ To run the page on your own computer, serve the folder over HTTP, for example wi
 | [`21`](findings/21_more_definitions.md) | MS42, MS43, MS45, MSS52 and further MS41 definitions |
 | [`22`](findings/22_EWS_delete.md) | EWS (immobiliser) delete: per-ECU status, evidence, what each still needs |
 | [`23`](findings/23_MS43_live_layout.md) | MS43 live-data reply (`12 0B 03`): which byte is which value, and how the layout is detected |
+| [`24`](findings/24_MS43_fault_memory.md) | MS43 fault memory: how the reply is framed, the fault table, and what each number means |
 | [`25`](findings/25_MS41_live_layout.md) | MS41 live-data reply: layout, and why the temperatures need the ECU's own sensor table |
 
 ## Diagnostic trace attempt

@@ -1,9 +1,13 @@
 # Privacy statement
 
-**BMW DME Toolbox** — last updated 2025.
+**BMW DME Toolbox** — last updated December 2026.
 
-This project is a single static web page. It is designed to run entirely on your
-own device, and it is built so that your files never leave your computer.
+The toolbox is a single static web page. It is designed to run entirely on your
+own device, and it is built so that your files never leave your computer. The
+companion hardware in this repository — the bench EEPROM programmer and the
+wireless live display — likewise keeps everything local: it talks only to the
+chip or ECU in front of it, and the live display's Bluetooth link is encrypted
+and reaches only the one screen you pair it with. Nothing is sent off-device.
 
 ## What the tool does with your data
 
