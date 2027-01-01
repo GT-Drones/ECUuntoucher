@@ -35,15 +35,15 @@ part "OBD case, bottom" {
   sketch neck_plan on yz(-2 mm) { neck = rect(33.6 mm + 2 * fit, 20 mm, center: [22 mm, 0.92 mm - fit + 10 mm]) }
   neck = cut(neck_plan, depth: 5 mm)
   // Posts under the two board holes, with a screw from below.
-  let holes = [[2.75 mm, 2.75 mm], [2.75 mm, 41.35 mm]]
+  let holes = [[2.7 mm, 2.7 mm], [2.7 mm, 41.3 mm]]
   sketch post_plan on xy(floor_z - 0.5 mm) { posts = repeat(rect(5.5 mm, 6.5 mm, corner: 1 mm), at: [[2.75 mm, 2.5 mm], [2.75 mm, 41.5 mm]]) }
   posts = extrude(post_plan, -floor_z + 0.5 mm)
-  screws = hole(body.bottom, at: [[2.75 mm, -2.75 mm], [2.75 mm, -41.35 mm]], d: 2.4 mm, counterbore_d: 4.4 mm, counterbore_depth: 2 mm)
+  screws = hole(body.bottom, at: [[2.7 mm, -2.7 mm], [2.7 mm, -41.3 mm]], d: 2.4 mm, counterbore_d: 4.4 mm, counterbore_depth: 2 mm)
   // Ledge under the board's rear edge.
-  sketch ledge_plan on xy(floor_z - 0.5 mm) { ledge = rect(2.2 mm, 20 mm, center: [43.9 mm, 32 mm]) }
+  sketch ledge_plan on xy(floor_z - 0.5 mm) { ledge = rect(2.2 mm, 20 mm, center: [43.9 mm, 12 mm]) }
   ledge = extrude(ledge_plan, -floor_z + 0.5 mm)
   // Slots that the lid's two rear hooks catch.
-  sketch slot_plan on yz(x1) { slots = rect(6.3 mm, 2.6 mm, center: [23.5 mm, 4.5 mm]) + rect(8.8 mm, 2.6 mm, center: [37.5 mm, 4.5 mm]) }
+  sketch slot_plan on yz(x1) { slots = rect(6.3 mm, 2.6 mm, center: [20.5 mm, 4.5 mm]) + rect(8.8 mm, 2.6 mm, center: [6.5 mm, 4.5 mm]) }
   hook_slots = cut(slot_plan, depth: wall + 0.3 mm)
   // Air for the 5 V converter.
   sketch vent_plan on xy(floor_z) { vents = repeat(slot(from: [0, 14 mm], to: [0, 30 mm], width: 2 mm), at: row(from: [16 mm, 0], to: [36 mm, 0], count: 5)) }

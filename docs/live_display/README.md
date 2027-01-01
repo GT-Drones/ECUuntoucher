@@ -132,6 +132,8 @@ The one-piece OBD unit and the screen input board on one 80 x 91 mm board. Files
 
 ## Load the firmware
 
+![Screens for the four engine computers](screens_four_ecus.png)
+
 Everything is in [`firmware/live_display`](../../firmware/live_display). It is one sketch for both boards; the board you select decides which half is built.
 
 1. Arduino IDE, Boards Manager: install **esp32 by Espressif, version 2.0.17**, the generation this was compiled with. The code allows for 3.x, but that is untested.

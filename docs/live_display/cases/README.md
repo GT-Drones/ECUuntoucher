@@ -6,6 +6,12 @@ real boards. `source/` holds the part files of the 3D design.
 
 ![Cases](cases.png)
 
+**Changed on 1 January 2027:** the first OBD case was drawn with its board mirrored, which put the USB opening, the light hole and the hooks on the wrong side. Don't use `obd_case_*.stl` or `print_ASA_other_parts.3mf` from before that date. The screen pod parts did not change.
+
+![Screen pod, pulled apart](exploded_pod.png)
+
+![OBD unit, pulled apart](exploded_obd.png)
+
 ## Print
 
 | File | Plastic | Walls, infill | Grams |
@@ -48,7 +54,7 @@ Keep it clear of airbags (the passenger airbag usually opens through the dash to
 ## Measure these first
 
 - **Screen glass height above its board**: drawn as 5 mm. The maker's drawing does not give it (`glass_h` in `bezel`).
-- **Middle of the little screen's lit area**: drawn 23 mm from the board edge (`view_y` in `obd_lid`).
+- **Middle of the little screen's lit area**: drawn 23 mm from the board edge at its pin end, which is `view_y` = 21 mm in `obd_lid`.
 - **OBD plug**: drawn from the maker's drawing. A plug from another maker may have a different groove.
 
 ## What was checked

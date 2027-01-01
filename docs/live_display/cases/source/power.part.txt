@@ -12,9 +12,9 @@ part "12 V input board" {
   }
   board = extrude(board_plan, 1.6 mm)
   // rough: the two tall parts, the converter and the input capacitor. The board is turned, so the car cable end is on the right.
-  sketch parts_plan on xz(-y + 1.5 mm) { converter = rect(11.7 mm, 7.6 mm, center: [-7 mm, 28.6 mm]) }
+  sketch parts_plan on xz(-y + 1.5 mm) { converter = rect(11.7 mm, 7.6 mm, center: [-6.5 mm, 15.5 mm]) }
   converter = extrude(parts_plan, 10.3 mm)
-  sketch cap_plan on xz(-y + 1.5 mm) { cap = circle(d: 8 mm, center: [4.6 mm, 29 mm]) }
+  sketch cap_plan on xz(-y + 1.5 mm) { cap = circle(d: 8 mm, center: [4.6 mm, 15 mm]) }
   cap = extrude(cap_plan, 10.3 mm)
   frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }
