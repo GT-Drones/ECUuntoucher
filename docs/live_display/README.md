@@ -101,6 +101,18 @@ Two separate boards, both two layers: the OBD unit (80 x 48 mm) and the screen i
 
 Order the minimum quantity first, and pass test 1 below before you use one in a car.
 
+### Both boards on one snap-apart board
+
+![Snap-apart board, front and back](both_boards_panel.png)
+
+The one-piece OBD unit and the screen input board on one 80 x 91 mm board. Files start with `both_boards_panel` in [`order/`](order), made and checked by `tools/build_live_display_panel.py`. One panel makes one full set.
+
+- **Order it as** a customer-made panel, 2 different designs, 80 x 91 mm, 1.6 mm thick, with V-cut. The four V-cut lines are in the outline file and run straight across. They stick out past the board on purpose, so type the size in if the site reads it wrong. Ask the maker to confirm the V-cuts and the two milled slots before production.
+- **If they fit the small parts,** upload the panel's own `_bom.csv` and `_placement.csv`. JLCPCB only assembles V-cut panels under its Standard service, not Economic (checked January 2027).
+- **Part names:** the screen input board's parts have 100 added, so its C1 is C101 on the panel and C1 on its schematic.
+- **Snap first, then solder the tall parts** (both TSR converters, the XIAO sockets, the OLED, J102) and the OBD plug. Bend each score over a table edge, close to the line, and don't bend the part of the board that carries components.
+- File the snapped edges smooth. The printed OBD case leaves 0.5 mm around the board.
+
 ## Load the firmware
 
 Everything is in [`firmware/live_display`](../../firmware/live_display). It is one sketch for both boards; the board you select decides which half is built.

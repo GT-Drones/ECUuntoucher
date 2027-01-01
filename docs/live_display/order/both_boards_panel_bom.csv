@@ -1,0 +1,20 @@
+Comment,Designator,Footprint,Fitted by
+"47 uF 50 V electrolytic, 6.3 x 7.7 mm SMD","C1,C101",CP_Elec_6.3x7.7,board house or you
+100 nF 50 V X7R 0805,"C2,C4,C5,C6,C102",C_0805_2012Metric,board house or you
+22 uF 16 V X5R 1206,"C3,C103",C_1206_3216Metric,board house or you
+"SMBJ22A (one-way type, not CA)","D1,D101",D_SMB,board house or you
+"SS16, SMA package","D2,D102",D_SMA,board house or you
+"SS14, SMA package",D3,D_SMA,board house or you
+green LED 0805,"D4,D103",LED_0805_2012Metric,board house or you
+Littelfuse 1812L050/60MR,"F1,F101",Fuse_1812_4532Metric,board house or you
+"OBD-II male plug, 16 pin, 90 degree, PCB type, 12 V: Jiatel CR-PG001 or the same shape",J1,OBD_Plug,you
+"0.91 inch 128x32 OLED module, SSD1306, I2C, 4 pins: GND VCC SCL SDA, on a 4-way 2.54 mm socket 8.5 mm high",J2,PinSocket_1x04_P2.54mm_Vertical,you
+510 ohm 0.75 W 2010,R1,R_2010_5025Metric,board house or you
+10 k 1% 0805,"R2,R4",R_0805_2012Metric,board house or you
+100 k 1% 0805,R3,R_0805_2012Metric,board house or you
+1 k 0805,"R5,R101",R_0805_2012Metric,board house or you
+Traco TSR 1-2450,"U1,U101",Converter_DCDC_TRACO_TSR-1_THT,you
+ST L9637D013TR (SO-8),U2,SOIC-8_3.9x4.9mm_P1.27mm,board house or you
+"Seeed XIAO ESP32C3, on two 7-way 2.54 mm sockets",U3,XIAO_Sockets,you
+"2-wire cable from the fuse tap and ground, soldered in",J101,Car_Cable,you
+4-pin 2.54 mm header,J102,PinHeader_1x04_P2.54mm_Vertical,you
