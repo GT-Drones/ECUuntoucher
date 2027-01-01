@@ -1,0 +1,36 @@
+partdown 3
+part "Dash foot" {
+  // why: ASA is only marginal here at 80 C, by an extrapolated creep estimate. PC keeps far more strength on a hot dash.
+  material "PC"
+  color "#30343b"
+  made by print(walls: 6, infill: 40)
+  or made by print(walls: 6, infill: 40), material "ASA", warning "Marginal on a dash that reaches 80 °C. Polycarbonate is the better choice."
+  use arm = part("arm.part")
+  param rise = 44 mm in 42..70 mm "Pivot height"
+  param base_w = 104 mm in 80..140 mm "Base width"
+  param base_l = 104 mm in 80..120 mm "Base length"
+  param ear = 10 mm in 6..12 mm "Ear thickness"
+  let inner = arm.lug_w / 2 + 0.3 mm
+
+  // Flat base, for screws or strong double-sided tape. It reaches forward under the pod.
+  sketch base_plan on xy { base = rect(base_w, base_l, center: [0, -base_l / 2 + 34 mm], corner: 14 mm) }
+  base = extrude(base_plan, 5 mm)
+  base_edge = chamfer(edges(base.top, base.sides), 2 mm)
+
+  // Two ears clamp the tilt arm.
+  sketch ear_plan on yz(inner) { ear_shape = polygon([[-22 mm, 2 mm], [26 mm, 2 mm], [16 mm, rise], [12 mm, rise + 13 mm], [-12 mm, rise + 13 mm], [-16 mm, rise]], corner: [0, 0, 6 mm, 6 mm, 6 mm, 6 mm]) }
+  ears = extrude(ear_plan, ear)
+  ear_left = mirror(ears, across: yz)
+  ear_roots = fillet(edges(base.top, ears + ear_left, concave), 5 mm)
+
+  // One M5 x 50 bolt with washers and a locking nut.
+  sketch pivot_plan on yz { pivot = circle(d: 5.3 mm, center: [0, rise]) }
+  pivot_hole = cut(pivot_plan)
+
+  // Countersunk holes for 4 mm screws.
+  screws = hole(base.top, at: [[-42 mm, 22 mm], [42 mm, 22 mm], [-42 mm, -58 mm], [42 mm, -58 mm]], d: 4.5 mm, countersink_d: 9 mm)
+
+  frame pivot = place(origin: [0, 0, rise], z: [-1, 0, 0], x: [0, 0, 1])
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(base.bottom, at: [0, 0])
+}

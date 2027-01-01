@@ -1,0 +1,59 @@
+partdown 3
+part "Screen bezel" {
+  material "ASA" (density: 1070 kg/m3)
+  color "#30343b"
+  made by print(walls: 4, infill: 30)
+  or made by print(walls: 4, infill: 30), material "PETG", warning "A closed car in the sun can get hot enough to soften PETG."
+
+  // rough: the maker's drawing gives no thickness. The LCD alone is 3 mm; measure board front to glass front on yours.
+  param glass_h = 5 mm in 3.5..8 mm "Glass height above the board"
+  param width = 170 mm in 168..190 mm "Width"
+  param height = 92 mm in 92..110 mm "Height"
+  param wall = 2.5 mm in 2..4 mm "Wall thickness"
+  param window_w = 117 mm in 109..119 mm "Window width"
+  param window_h = 72 mm in 66..74 mm "Window height"
+  // Room for a 0.5 mm foam strip between lip and glass.
+  let board_y = wall + 0.5 mm + glass_h
+  let depth = board_y + 4 mm
+
+  // The outer tray, front face at y = 0.
+  sketch outline_plan on xz { outline = rect(width, height, corner: 10 mm) }
+  body = extrude(outline_plan, depth, down: true)
+  // Takes the sharp edge off the front.
+  front_edge = chamfer(edges(body.front, body.sides), 1.2 mm)
+  sketch cavity_plan on xz { cavity = rect(width - 2 * wall, height - 2 * wall, corner: 7.5 mm) }
+  cavity = cut(cavity_plan, from: wall, depth: depth)
+  // The lip covers 2 mm of the glass edge all round, so the picture stays clear.
+  sketch window_plan on xz { window = rect(window_w, window_h, corner: 3 mm) }
+  window = cut(window_plan, depth: wall)
+  window_bevel = chamfer(edges(body.front, window.walls), 1.5 mm)
+
+  // Four posts carry the screen's board by its own holes (130 x 77 mm, maker's drawing).
+  let posts = grid(center: [0, 0], count: [2, 2], step: [130 mm, 77 mm])
+  sketch post_plan on xz(-wall + 0.5 mm) { posts_ = repeat(circle(d: 7 mm), at: posts) }
+  board_posts = extrude(post_plan, board_y - wall + 0.5 mm, down: true)
+  sketch post_pilot_plan on xz { pilots = repeat(circle(d: 2.6 mm), at: posts) }
+  board_pilots = cut(post_pilot_plan, from: 1 mm, depth: board_y)
+
+  // Corner bosses take the four case screws.
+  let corners = grid(center: [0, 0], count: [2, 2], step: [width - 15 mm, height - 15 mm])
+  sketch boss_plan on xz(-wall + 0.5 mm) { bosses = repeat(circle(d: 9 mm), at: corners) }
+  case_bosses = extrude(boss_plan, depth - wall + 0.5 mm, down: true)
+  sketch boss_pilot_plan on xz { pilots = repeat(circle(d: 2.6 mm), at: corners) }
+  case_pilots = cut(boss_pilot_plan, from: depth - 8.5 mm, depth: 9 mm)
+
+  // Side bosses take the hood screws.
+  sketch hood_boss_plan on yz(width / 2 - 1 mm) { boss = circle(d: 8 mm, center: [wall + 3.5 mm, 22 mm]) }
+  hood_boss = extrude(hood_boss_plan, 9 mm, down: true)
+  hood_boss_left = mirror(hood_boss, across: yz)
+  sketch hood_pilot_plan on yz(width / 2) { pilot = circle(d: 2.6 mm, center: [wall + 3.5 mm, 22 mm]) }
+  hood_pilot = cut(hood_pilot_plan, depth: 9 mm)
+  hood_pilot_left = mirror(hood_pilot, across: yz)
+
+  // Lets a USB-C cable reach the screen for loading firmware.
+  sketch usb_plan on yz(-width / 2 + wall + 1 mm) { usb = rect(11 mm, 14 mm, center: [board_y + 3.5 mm, 0]) }
+  usb_notch = cut(usb_plan, depth: wall + 2 mm)
+
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(body.front, at: [0, 0])
+}

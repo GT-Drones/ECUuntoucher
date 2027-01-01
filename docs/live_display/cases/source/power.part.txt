@@ -1,0 +1,20 @@
+partdown 3
+part "12 V input board" {
+  bought
+  mass 20 g
+  color "#1c6b3e"
+  use shell = part("shell.part")
+  let y = shell.y1 - shell.back - 5 mm
+  sketch board_plan on xz(-y) {
+    edge = rect(68 mm, 28 mm, center: [5 mm, 22 mm])
+    holes = repeat(circle(d: 3.2 mm), at: shell.power)
+    board = edge - holes
+  }
+  board = extrude(board_plan, 1.6 mm)
+  // rough: the two tall parts, the converter and the input capacitor. The board is turned, so the car cable end is on the right.
+  sketch parts_plan on xz(-y + 1.5 mm) { converter = rect(11.7 mm, 7.6 mm, center: [-6.5 mm, 15.5 mm]) }
+  converter = extrude(parts_plan, 10.3 mm)
+  sketch cap_plan on xz(-y + 1.5 mm) { cap = circle(d: 8 mm, center: [4.6 mm, 15 mm]) }
+  cap = extrude(cap_plan, 10.3 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -195,6 +195,8 @@ All six are also in the [PDF guide](docs/ui/BMW_ECU_Toolbox_UI_guide.pdf), after
 
 ![EEPROM tab](docs/ui/eeprom_guide.png)
 
+**Wireless live display**, a separate screen for live values from an MS41, MS42, MS43 or M5.2: [circuit, firmware and build notes](docs/live_display/README.md). Not built or tested on a car yet.
+
 **K-line**, for live diagnostics:
 
 ![K-line tab](docs/ui/kline_guide.png)
@@ -507,6 +509,7 @@ To run the page on your own computer, serve the folder over HTTP, for example wi
 | [`21`](findings/21_more_definitions.md) | MS42, MS43, MS45, MSS52 and further MS41 definitions |
 | [`22`](findings/22_EWS_delete.md) | EWS (immobiliser) delete: per-ECU status, evidence, what each still needs |
 | [`23`](findings/23_MS43_live_layout.md) | MS43 live-data reply (`12 0B 03`): which byte is which value, and how the layout is detected |
+| [`25`](findings/25_MS41_live_layout.md) | MS41 live-data reply: layout, and why the temperatures need the ECU's own sensor table |
 
 ## Diagnostic trace attempt
 

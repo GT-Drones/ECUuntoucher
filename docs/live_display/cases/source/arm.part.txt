@@ -1,0 +1,33 @@
+partdown 3
+part "Tilt arm" {
+  // why: ASA is only marginal here at 80 C, by an extrapolated creep estimate. PC keeps far more strength on a hot dash.
+  material "PC"
+  color "#e0662f"
+  made by print(walls: 6, infill: 50)
+  or made by print(walls: 6, infill: 50), material "ASA", warning "Marginal on a dash that reaches 80 °C. Polycarbonate is the better choice."
+  use shell = part("shell.part")
+  let y1 = shell.y1
+  param pivot_out = 31 mm in 30..40 mm "Pivot distance behind the pod"
+  param lug_w = 14 mm in 10..20 mm "Lug width"
+
+  // Plate that bolts to the four rear holes.
+  sketch plate_plan on xz(-y1) { plate = rect(72 mm, 42 mm, center: [0, -19 mm], corner: 8 mm) }
+  plate = extrude(plate_plan, 5 mm, down: true)
+  plate_edge = chamfer(edges(plate.back, plate.sides), 1.5 mm)
+  // The lug that the foot clamps.
+  sketch lug_plan on yz {
+    eye = circle(d: 30 mm, center: [y1 + pivot_out, -19 mm])
+    neck = rect(pivot_out - 2 mm, 30 mm, center: [y1 + 2 mm + (pivot_out - 2 mm) / 2, -19 mm])
+    outline = eye + neck
+  }
+  lug = extrude(lug_plan, lug_w, both: true)
+  lug_root = fillet(edges(plate.back, lug, concave), 3 mm)
+  sketch pivot_plan on yz { pivot = circle(d: 5.3 mm, center: [y1 + pivot_out, -19 mm]) }
+  pivot_hole = cut(pivot_plan)
+  sketch bolt_plan on xz(-y1) { bolts = repeat(circle(d: 4.4 mm), at: shell.mounts) }
+  bolt_holes = cut(bolt_plan)
+
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pivot = place(origin: [0, y1 + pivot_out, -19 mm], z: [-1, 0, 0], x: [0, 0, 1])
+  frame print_bed = place(plate.front, at: [0, 0])
+}
