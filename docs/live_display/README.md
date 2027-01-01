@@ -110,6 +110,12 @@ Order `obd_dongle` (44 x 44 mm) and `screen_power` (68 x 28 mm) as two items in 
 - **D2 is an SS210 in these lists,** not an SS16: same SMA case, 100 V instead of 60 V, and no loading fee.
 - **Cheaper converter (not tested):** YLPTEC K7805M-1000R3, LCSC C5369649, 7-36 V in, 5 V 1 A out, 11.6 x 8 x 10.4 mm, same three pins as the Traco. Don't buy the 17.5 mm high version some makers sell. Try one on a 12 V supply before soldering the rest.
 
+![The two separate boards](separate_boards.png)
+
+**Cheaper screen (not tested):** Elecrow DLE06050B, 5 inch, US$29.90 in January 2027. On paper it matches the Sunton ESP32-8048S050C: 800 x 480, GT911 touch, 16 MB flash and 8 MB PSRAM, 137 x 84 mm board, mounting holes 130 x 77 mm. Its wiki lists the same pins, apart from one line (DE shown as IO46, which clashes with its own blue row), so load the firmware on one before buying more. Elecrow only documents 5 V in through USB-C. Check its 4-pin UART0 socket with a meter for a 5 V pin; if there is none, feed the USB-C socket from J2's 5V and GND instead.
+
+![One full set with that screen and the cheaper converter](one_full_set.png)
+
 ### Both boards on one snap-apart board
 
 ![Snap-apart board, front and back](both_boards_panel.png)
