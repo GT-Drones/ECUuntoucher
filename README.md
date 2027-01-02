@@ -105,7 +105,7 @@ The MS43 test uses the OBD method, over the same K-line, with the DME lying on t
 **OBD**
 - **MS43:** program and calibration. First in line, and the one the bench test is for.
 - **MS45:** calibration only. Program and boot need a BDM programmer on the bench.
-- **M5.2 (M44):** calibration only, with 12 V on the DME's programming pin. Never run on a real DME. ([findings/26](findings/26_M52_flash.md))
+- **M5.2 (M44):** calibration only, with 12 V on the DME's programming pin. Login and voltage test have run on a real DME, an erase or write never has. ([findings/26](findings/26_M52_flash.md))
 
 **Bench for now, OBD possible later**
 - **MS42:** the most likely next one. It uses the same flash routine as the MS43, and other tools already flash it this way.
