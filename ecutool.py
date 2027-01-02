@@ -33,6 +33,13 @@ matching the page's EEPROM programmer.
 import argparse, gzip, hashlib, json, os, re, stat, struct, subprocess, sys
 import xml.etree.ElementTree as ET
 
+
+def data_dir():
+    """Where the bundled data (xdf/, tunes/, patches/) lives: the PyInstaller bundle
+    directory when frozen into an .exe, otherwise the folder holding this script."""
+    return getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+
+
 PROFILES = {
     "MS43": {"cars": "E46/E39 M54, Z3/Z4", "proto": "ds2", "addr": 0x12,
              "programmer": "ch341a_spi", "chip": None, "notes": "C167 MCU"},
@@ -1361,7 +1368,7 @@ BASIC_MS4X = [
 
 def ms4x_definition(cal_ver):
     """The built-in map definition for an MS42 or MS43 software number: (index entry, XML root)."""
-    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xdf")
+    folder = os.path.join(data_dir(), "xdf")
     try:
         with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
             entry = next((e for e in json.load(f) if e.get("ms4x") == cal_ver), None)
@@ -1449,7 +1456,7 @@ def cmd_maps(a):
 # the calibration checksum, then writes a new file. This never talks to an ECU. Map cells are resolved from
 # the same built-in XDF definitions and the same addressing rules as the web page (see buildModel/cellAddr/xl
 # in index.html): the output is byte-for-byte identical to the page's "Apply preset".
-PRESET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tunes")
+PRESET_DIR = os.path.join(data_dir(), "tunes")
 PRESET_INDEX = {"MS43": "ms43_m54b30_performance.json", "M5.2": "m52_40008106_performance.json"}
 
 
@@ -1523,7 +1530,7 @@ def _resolve_map(root, base, seg, seg_on, deflsb, m):
 
 def _preset_defs(d, v):
     """Candidate (entry, root, base, seg, seg_on, deflsb) definitions for this file's family."""
-    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xdf")
+    folder = os.path.join(data_dir(), "xdf")
     try:
         with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
             idx = json.load(f)
