@@ -243,7 +243,7 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 - **Maps:** hardware 40 and 34 (Europe) with 185 named items, and 23 (USA) with 156. Another 49 maps in each are unidentified raw values. About a third of the names say "Likely, not certain". ([maps](findings/11_M52_maps.md))
 - **Version lock:** a `0261203667` file only fits a 667 DME. The US `0261203668` has other addresses, and cross-flashing bricks it.
 - **Reading over the cable:** the Flash tab can read it at 9600 baud, the only speed its DS2 code sets, and checks the checksums. It reads a second time only what they don't cover. Decoded from the DME's own code; a full read hasn't been confirmed on one yet. Two areas are left as `FF`, so it isn't a complete chip image. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
-- **Writing over the cable:** the Flash tab can write the calibration. Decoded from the DME's boot ROM and tested on that ROM in an emulator, never on a real DME. It needs 12 V on the programming pin (60) and tests for it before erasing. ([findings/26](findings/26_M52_flash.md))
+- **Writing over the cable:** the Flash tab can write the calibration. Decoded from the DME's boot ROM and tested on that ROM in an emulator, never on a real DME. It needs 12 V on the programming pin (60) and tests for it before erasing. "Check programming voltage" runs only that test, with no file and no erase. ([findings/26](findings/26_M52_flash.md))
 - **Memory:** BMW's bulletin for the M44, M52 and M62 describes a soldered-in flash that can be rewritten about 13 times. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
 
 ### S54, MSS52 and MSS50

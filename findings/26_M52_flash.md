@@ -38,7 +38,8 @@ The writer therefore writes `0xBC42-0xBC81` and `0x8000-0x8033` last, after read
 ## Programming voltage
 The ROM does not make the voltage itself: it switches it on with an output pin (`0x2617`, both `07` paths use the external
 mode) and the flash controller reports if it is missing. That gives a harmless test, used before every erase: write a word
-that already has that value and look at the status.
+that already has that value and look at the status. "Check programming voltage" in the Flash tab runs only that test, on a blank
+word, with no file and no erase, and then sends `07 0F` to switch the voltage off again.
 
 - The bench pinout photo labels a pin "Progr. VPP".
 - BMW's [1998 Z3 wiring manual](https://www.porterbility.co.uk/Files/PDF/e36z3_98.pdf) connects pin 18 of the round plug to DME
@@ -57,7 +58,7 @@ Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
 ## Test
 `node findings/26_M52_flash_scripts/verify_m52_write.js` (needs playwright) runs the page's writer against `m52_ecu_sim.js`, which
 executes the real ROM and program code. Cases: normal write, 2 % of telegrams corrupted, voltage lost halfway,
-power cut at 10 points followed by a second write, and four refusals (no voltage, wrong checksum, other program, other ROM).
+power cut at 10 points followed by a second write, four refusals (no voltage, wrong checksum, other program, other ROM), and the voltage check on its own.
 `cut:N` cuts the power at flash operation N; about 60 more points were run that way.
 
 What the emulator assumes, because it is hardware and not code: the meaning of the flash controller status bits, the serial
