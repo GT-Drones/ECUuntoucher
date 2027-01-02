@@ -71,6 +71,7 @@
       if (!this.vppOn()) { this.stat = this.quiet ? 0x80 : 0x88; this.pend = null; return; }
       this.stat = 0; this.busyTill = this.us + this.eraseMs * 1000; this.pend = v & 0xC0; this.armErase = 0;
       if (this.hit()) { this.fillErase(0.5); this.pend = null; }
+      this.bad = this.badErase && this.badErase[0] === this.pend;   // badErase: [block bits, part of the block that gets erased]: ends with the error bit
     }
     fillErase(part) {
       const f = this.flash, b = this.pend;
@@ -81,7 +82,7 @@
     }
     settle() {
       if (this.stat & 0x80 || this.us < this.busyTill || !this.busyTill) return;
-      if (this.pend !== null) { if (this.hit()) return; this.fillErase(1); this.pend = null; }
+      if (this.pend !== null) { if (this.hit()) return; if (!this.bad || this.badErase[1]) this.fillErase(this.bad ? this.badErase[1] : 1); this.pend = null; if (this.bad) { this.stat = 0xA0; this.busyTill = 0; this.bad = false; return; } }
       this.stat = 0x80; this.busyTill = 0;
     }
     // ---- CPU helpers

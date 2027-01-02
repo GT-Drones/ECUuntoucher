@@ -609,7 +609,7 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, "0")).join(" ");
 
-function say(msg) { $("tuneMsg").textContent = msg.trim(); $("log").textContent += msg + "\n"; $("log").scrollTop = 1e9; }
+function say(msg) { $("tuneMsg").textContent = msg.trim(); $("log").textContent += new Date().toTimeString().slice(0, 8) + "  " + msg + "\n"; $("log").scrollTop = 1e9; }
 function status(msg) { $("status").textContent = msg; }
 
 let port = null;
@@ -4330,12 +4330,22 @@ async function m52Run(drv) {
     for (let round = 0; ; round++) {
       status("Erasing"); say("Erasing the calibration. This can take up to a minute. Do not touch the ignition or the cable...");
       erased = true;
-      let st = await m52Flash(0x06, M52_CAL, 0, [], 90000);
+      let t0 = Date.now(), st = await m52Flash(0x06, M52_CAL, 0, [], 90000);
       if (st === "login") {                            // it refuses a second erase until the first one has been closed with 0F
-        await m52Flash(0x0F, M52_CAL, 0, [], 5000); await m52Login(drv); st = await m52Flash(0x06, M52_CAL, 0, [], 90000);
+        await m52Flash(0x0F, M52_CAL, 0, [], 5000); await m52Login(drv); t0 = Date.now(); st = await m52Flash(0x06, M52_CAL, 0, [], 90000);
       }
-      if (st === 6) throw new M52VoltageError();
-      if (st !== 1) say(`  the DME answered: ${M52_STATUS[st] || (st === "login" ? "refused" : "no valid reply")}. Reading the area to see what happened...`);
+      const why = M52_STATUS[st] || (st === "login" ? "refused" : st === null ? "no valid reply" : "status " + st);
+      say(`  ${st === 1 ? "erased" : "the DME answered: " + why}. It took ${((Date.now() - t0) / 1000).toFixed(1)} s. Received: ${m52Raw.length ? hex(m52Raw) : "nothing"}`);
+      if (st !== 1) {
+        say("  Reading the area to see what happened...");
+        const now = await m52Read(drv, M52_CAL, 0x4000), n = now.reduce((c, v, i) => c + (v !== ecu[M52_CAL + i] ? 1 : 0), 0), ff = now.reduce((c, v) => c + (v === 0xFF ? 1 : 0), 0);
+        say(n ? `  ${n} of 16384 bytes differ from the backup; ${ff} are blank (FF).` : "  it still reads exactly as in the backup.");
+        if (!n && st !== null) erased = false;
+        if (st === 6) throw new M52VoltageError();
+        // The DME said itself that it failed: don't repeat the erase unasked. If the area is blank enough anyway (only the
+        // DME's own copy-back of its id block failed), the file can still go in.
+        if (st !== null && !t.want.every((v, i) => (now[i] & v) === v)) throw new Error("the erase failed (" + why + ")");
+      }
       flAbort = false; say("Writing and reading back...");
       if (await m52Fill(drv, t.want, M52_MAIN) && await m52Fill(drv, t.want, M52_LAST)) break;
       if (round === 1) throw new Error("the calibration did not read back correctly after two erases");
@@ -4354,7 +4364,7 @@ async function m52Run(drv) {
     say("WRITE ERROR: " + e.message);
     if (e instanceof M52VoltageError) say(M52_VOLTAGE_HELP);
     if (!erased) say(healthy ? "Nothing was erased. The DME still has its old calibration. Turn the ignition off for 10 seconds before trying again." : "Nothing was erased this time, but the calibration is still incomplete from before. Turn the ignition off for 10 seconds, then try again.");
-    else say(`The calibration may be incomplete, so the engine will not start yet. The program is untouched. Leave the cable and the 12 V supply on${e instanceof M52VoltageError ? ", fix the programming voltage" : ""} and press "Write to ECU" again with the same file. If the power has gone off, switch it back on: the DME should wait in programming mode.`);
+    else say(`The calibration may be incomplete, so the engine will not start yet. The program is untouched. Leave the cable and the 12 V supply on and save this log${e instanceof M52VoltageError ? ", fix the programming voltage" : ""} and press "Write to ECU" again with the same file. If the power has gone off, switch it back on: the DME should wait in programming mode.`);
     status("Write failed");
   } finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
 }
