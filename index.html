@@ -4167,6 +4167,9 @@ async function ecuMatchesDriver(drv, writing) {
 // looks at (0x8000-0x8033 and 0xBC42-0xBC81) are written last, after everything else has been read back.
 const M52_CAL = 0x8000, M52_KEEP = 0xBD14, M52_MAIN = [[0x8034, 0xBC41], [0xBC82, 0xBFFF]], M52_LAST = [[0xBC42, 0xBC81], [0x8000, 0x8033]];
 const M52_STATUS = { 2: "the DME refused the address or the flash did not respond", 3: "the flash did not take the data", 4: "the flash timed out or did not read back", 6: "no programming voltage at the DME", 7: "the DME wants its program area rewritten first", 8: "the DME wants its calibration area rewritten first", 0xF: "the calibration is incomplete" };
+// After a reply the M5.2 needs about 36 ms of silence (25 ms to see that the line is idle, plus its 10 ms loop). A command sent
+// sooner is ignored without any reply. How long the USB cable takes decides whether that happens, so always wait.
+const m52Transact = async (frame, timeoutMs) => { await sleep(60); return ds2Transact(frame, timeoutMs); };
 const m52At = a => [(a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF];
 const m52Read = (drv, a, n) => ds2ReadChecked(drv.ds2Read, a, n);
 class M52VoltageError extends Error { constructor() { super("no programming voltage: the flash did not take the test word or the DME reported it missing"); } }
@@ -4195,32 +4198,32 @@ async function m52Login(drv) {
   let nonce = 3, key;
   for (;; nonce++) { const s = await m52Read(drv, 0x403D + nonce, 4); key = [0, 1, 2, 3].map(i => (s[i] + c[i] + d[i]) & 0xFF); if (key[0] !== 0x42 || key[1] !== 0x4D || key[2] !== 0x57) break; }
   for (let t = 0; ; t++) {                             // refused until the DME has been on for a while
-    const r = await ds2Transact(ds2Frame(0x12, [0x90, 0x42, 0x4D, 0x57, nonce]));
+    const r = await m52Transact(ds2Frame(0x12, [0x90, 0x42, 0x4D, 0x57, nonce]));
     const p = ds2Parse(r);
     if (p.ok && p.payload.length === 1) return;        // still logged in from before
     if (r[0] === 0x12 && r[2] === 0xA0) {
       // In programming mode the DME can stop one byte short of the end of this reply. It then loses the next
       // byte it receives, sending what was left instead, and one more after that. So give it bytes to lose, not the start
       // of the key, until nothing more comes back.
-      if (!p.ok) for (let i = 0; i < 40; i++) { await sleep(60); if (!(await ds2Transact(Uint8Array.of(0x00), 400)).length) break; }
+      if (!p.ok) for (let i = 0; i < 40; i++) { await sleep(60); if (!(await m52Transact(Uint8Array.of(0x00), 400)).length) break; }
       await sleep(60);
       break;
     }
     if (t === 60) throw new Error("the DME refused the login request. Turn the ignition off for 10 seconds, turn it on again and retry");
     if (!t) say("  waiting until the DME accepts a login (up to a minute)..."); await sleep(1000);
   }
-  if (!ds2Parse(await ds2Transact(ds2Frame(0x12, [0x90, ...key]))).ok) throw new Error("the DME did not accept the login key");
+  if (!ds2Parse(await m52Transact(ds2Frame(0x12, [0x90, ...key]))).ok) throw new Error("the DME did not accept the login key");
 }
 // One 07 command. Returns the status byte, null if no valid reply came, or "login" if the DME refused the command.
 let m52Raw = [];                                     // the last reply as it came, for the log
 async function m52Flash(sub, a, n, data, timeoutMs) {
-  m52Raw = await ds2Transact(ds2Frame(0x12, [0x07, sub, ...m52At(a), n, ...data]), timeoutMs);
+  m52Raw = await m52Transact(ds2Frame(0x12, [0x07, sub, ...m52At(a), n, ...data]), timeoutMs);
   const p = ds2Parse(m52Raw);
   if (!p.ok) return p.ack === 0xA2 ? "login" : null;
   return p.payload.length === 6 && p.payload[0] === sub ? p.payload[5] : null;
 }
 async function m52Program(drv, a, data) {
-  for (let t = 0; t < 4; t++) {
+  for (let t = 0; t < 8; t++) {
     const st = await m52Flash(0x02, a, data.length, data);
     if (st === 1) return;
     if (st === 6) throw new M52VoltageError();
@@ -4339,10 +4342,10 @@ async function m52Run(drv) {
       say("  some bytes need another erase; starting over.");
     }
     say("  all 16 KB read back correctly.");
-    status("Final check"); const fin = await m52Flash(0x0F, M52_CAL, 0, [], 5000);
+    status("Final check"); let fin = null; for (let t = 0; t < 4 && fin === null; t++) fin = await m52Flash(0x0F, M52_CAL, 0, [], 5000);
     if (fin !== 1) throw new Error("the DME's final check failed: " + (M52_STATUS[fin] || (fin === null ? "no valid reply" : "status " + fin)));
     // 0A is the DME's own checksum test: the first reply is "working on it", a repeat gives the result (0 = all correct)
-    let own = null; for (let i = 0; i < 12 && own === null; i++) { const q = ds2Parse(await ds2Transact(ds2Frame(0x12, [0x0A]), 5000)); if (q.ok && q.payload.length === 1) own = q.payload[0]; else await sleep(1000); }
+    let own = null; for (let i = 0; i < 12 && own === null; i++) { const q = ds2Parse(await m52Transact(ds2Frame(0x12, [0x0A]), 5000)); if (q.ok && q.payload.length === 1) own = q.payload[0]; else await sleep(1000); }
     if (own) throw new Error("the DME's own checksum test reports an error (" + h16(own) + ")");
     say(own === 0 ? "  the DME's own checksum test is all correct." : "  the DME did not answer its checksum test, but the read-back was correct.");
     say("Calibration written. Remove the programming voltage, turn the ignition off for 10 seconds, then on. Read the fault memory and live values before you start the engine.");
@@ -4602,7 +4605,7 @@ async function ds2ReadChecked(rd, addr, len) {
   for (let off = 0; off < len;) {
     if (flAbort) throw new Error("aborted");
     const n = m52ReadSize(Math.min(rd.chunks[step], len - off)), a = addr + off;
-    const p = ds2Parse(await ds2Transact(ds2Frame(rd.addr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n])));
+    const p = ds2Parse(await m52Transact(ds2Frame(rd.addr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n])));
     if (p.ok && p.payload.length === n) { out.set(p.payload, off); off += n; tries = 0; status(`Reading ${off}/${len}`); continue; }
     const why = p.ok ? `${p.payload.length} data bytes instead of ${n}` : p.why, refused = p.ack !== undefined && !p.ok;
     if (refused || ++tries === 3) {
