@@ -939,7 +939,7 @@ def cmd_inspect(a):
                   + ("   [the ECU's own calibration check is switched OFF in this file]" if swoff else ""))
         print("  Only the calibration CRC-32 and MO3 are checked here. The RSA signature (0x174) and the")
         print("  program/boot checksums are not: see findings/17. Any map edit invalidates the signature,")
-        print("  so a corrected file only suits flash paths that do not verify it (the open MS45 flasher).")
+        print("  so a corrected file only suits flash paths that do not verify it.")
         return
     if v["family"] in ("BMS43", "BMS46"):
         print(f"{v['family']} (BMW M43)  software {v['cal_ver']}" + (f"  BMW no. {v['ident']}" if v["ident"] else "")
@@ -956,7 +956,7 @@ def cmd_inspect(a):
         print("Bosch Motronic EPROM image: this 64 KB file holds the same 32 KB read twice. Cut it in half and use the first 32 KB.")
         return
     if not v["ident"]:
-        print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS4x dump.")
+        print("No MS42/MS43 ident string at 0x3F80, so this is not a recognised 512 KB MS42 or MS43 dump.")
         print("(Older-DME and other files: use the web page's map viewer; this tool has no checksum rules for them.)")
         return
     print("Ident:", v["ident"])
@@ -1014,7 +1014,7 @@ def ms45_checksum(a, d):
         print(f"Note: the ECU's own calibration check is switched off in this file (byte 0x{off - 0x1D:X} = 0xA5).")
     print("Corrected: " + "; ".join(changed))
     print("The RSA signature at calibration 0x174 is NOT recomputed (needs BMW's private key) and is now "
-          "stale. This file only suits flash paths that do not verify the signature (the open MS45 flasher). "
+          "stale. This file only suits flash paths that do not verify the signature. "
           "Program/boot checksums live outside the calibration and are untouched. See findings/17.")
     if os.path.abspath(a.out) == os.path.abspath(a.file):
         sys.exit("--out must differ from the input; originals are never overwritten.")
@@ -1486,10 +1486,10 @@ class Ds2:
         return req, head + rest
 
 
-# Battery byte position (payload offset) per BMW part number, from ms4x.net Logger.S.
+# Battery byte position (payload offset) per BMW part number. Source: CREDITS.md.
 LIVE_BAT_OFFSET = {"1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20,
                    "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22}
-BAT_MUL = 0.1015625   # ms4x.net Logger.S; the Arduino DS2 library uses 0.1
+BAT_MUL = 0.1015625   # some sources use 0.1; see CREDITS.md
 # [name, payload byte, bytes (2 = big-endian 16-bit), factor, offset, unit]
 # from the MS420DS0 diagnostic job layout (MS42: 34 data bytes, battery at 20).
 LIVE_MS42 = [
@@ -1557,7 +1557,7 @@ LIVE_MS43 = [
     ('UBATT', 40, 1, 0.10196078, 0.0, 'V'),
 ]
 # Each family's 12 0B 03 reply has a fixed payload length, set by its firmware, so the reply itself says
-# which layout it uses. bat is the byte ms4x.net documents as battery voltage; on the MS43 that is the
+# which layout it uses. bat is the byte documented as battery voltage; on the MS43 that is the
 # ignition-switched supply (KL15), and the battery voltage behind the main relay (UBATT) is byte 40.
 LIVE_LAYOUTS = [{"name": "MS42", "len": 34, "bat": 20, "values": LIVE_MS42},
                 {"name": "MS43", "len": 41, "bat": 22, "values": LIVE_MS43}]
@@ -1632,11 +1632,11 @@ def cmd_live(a):
 
 def load_fault_texts(prg):
     """Fault location number -> text, read at run time from your own BMW .prg (e.g. MS420DS0.prg).
-    Needs decoderPrg.py from BimmerDaten (GPL-3.0) next to this file or on PYTHONPATH; nothing from BMW is bundled."""
+    Needs decoderPrg.py (CREDITS.md says where to get it) next to this file or on PYTHONPATH; nothing from BMW is bundled."""
     try:
         import decoderPrg
     except ImportError:
-        sys.exit("--prg needs decoderPrg.py from the BimmerDaten project (GPL-3.0) in the same folder as ecutool.py.")
+        sys.exit("--prg needs decoderPrg.py in the same folder as ecutool.py. CREDITS.md says where to get it.")
     p = decoderPrg.parse_prg(prg)
     t = next((x for x in p.tables if x.name.upper() == "FORTTEXTE"), None)
     if not t:

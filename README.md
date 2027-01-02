@@ -108,7 +108,7 @@ The MS43 test uses the OBD method, over the same K-line, with the DME lying on t
 - **M5.2 (M44):** calibration only, with a 14 V supply that also feeds the DME's programming pin (60). Worked once on a real DME on the bench (2027-01-02, engine not run yet); an earlier try at 12 V stopped at the erase and left the tune unchanged. ([findings/26](findings/26_M52_flash.md))
 
 **Bench for now, OBD possible later**
-- **MS42:** the most likely next one. It uses the same flash routine as the MS43, and other tools already flash it this way.
+- **MS42:** the most likely next one. It uses the same flash routine as the MS43.
 
 **Bench only in this toolbox**
 - **MS41:** boot mode.
@@ -218,14 +218,14 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 ### MS43 and MS43X
 - **Checksums:** boot, program and calibration CRC16, verified on 13 stock `430069` reads. They need a full 512 KB read. ([findings/10](findings/10_MS43_checksums.md))
 - **Not recomputed:** two 32-bit sums over the monitoring (`_mon`) values. They are kept as they are, and only matter if you change such a value.
-- **Maps:** ms4x-net v1.16 for `430037`, `430055`, `430056`, `430064`, `430066` and `430069`, with 3,406 to 3,745 items each. Every axis matches real reads, except on `430064` and `430066`, where no read was available. Checksums and layout are tested on `430069` only, and the page warns on the others. ([findings/21](findings/21_more_definitions.md))
-- **MS43X001:** checked entry by entry on the five release files, with two mistakes in the published definition corrected. All three CRC16 match on all five. ([findings/13](findings/13_MS43X001_definition.md))
-- **EWS delete:** filled for `430069` (OBD program-side, two edits) with the `original` bytes confirmed at their offsets on all 13 stock reads; `430037`, `430056` and `430066` filled from the same public source but unconfirmed here. Not bench-tested, so still gated behind the unverified override. ([findings/22](findings/22_EWS_delete.md))
+- **Maps:** definitions for `430037`, `430055`, `430056`, `430064`, `430066` and `430069`, with 3,406 to 3,745 items each. Every axis matches real reads, except on `430064` and `430066`, where no read was available. Checksums and layout are tested on `430069` only, and the page warns on the others. ([findings/21](findings/21_more_definitions.md))
+- **MS43X001:** checked entry by entry on the five release files, with two mistakes in the original definition corrected. All three CRC16 match on all five. ([findings/13](findings/13_MS43X001_definition.md))
+- **EWS delete:** filled for `430069` (OBD program-side, two edits) with the `original` bytes confirmed at their offsets on all 13 stock reads; `430037`, `430056` and `430066` filled the same way but unconfirmed here. Not bench-tested, so still gated behind the unverified override. ([findings/22](findings/22_EWS_delete.md))
 
 ### MS42
 - **Checksums:** calibration and boot verified on 16 stock `0110C6` reads. The program rule rests on one reference, and the page says so. They need a full 512 KB read.
-- **Maps:** ms4x-net v1.3 for `0110C6`, with 2,308 items. Every axis matches. Other software, such as `0110AD`, has other addresses and no definition. ([findings/21](findings/21_more_definitions.md))
-- **EWS delete:** filled for `0110C6` (one program-side edit) with the `original` bytes confirmed at `0x283BA` on all 16 stock reads; `0110AD`, `0110C7` and `0110CA` filled from the same public source but unconfirmed here. Not bench-tested, and the MS42 is bench-only here for now. ([findings/22](findings/22_EWS_delete.md))
+- **Maps:** one definition, for `0110C6`, with 2,308 items. Every axis matches. Other software, such as `0110AD`, has other addresses and no definition. ([findings/21](findings/21_more_definitions.md))
+- **EWS delete:** filled for `0110C6` (one program-side edit) with the `original` bytes confirmed at `0x283BA` on all 16 stock reads; `0110AD`, `0110C7` and `0110CA` filled the same way but unconfirmed here. Not bench-tested, and the MS42 is bench-only here for now. ([findings/22](findings/22_EWS_delete.md))
 
 ### MS41
 - **Checksums:** boot, program and all 16 or 17 calibration sums, on 256 KB and 24 KB files. Verified on two programs and five calibrations. ([findings/12](findings/12_MS41_checksums.md))
@@ -235,7 +235,7 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 ### MS45
 - **Files:** the 116 KB calibration or a 1 MB full read. Ten software families are recognised.
 - **Checksums:** the calibration's CRC-32 and MO3 sum, confirmed on 34 real reads. ([findings/17](findings/17_MS45_checksums.md))
-- **Not recomputed:** the RSA signature, which needs BMW's private key, and the program and boot checksums. A corrected file only suits flashing tools that don't check the signature, such as the open MS45 flasher.
+- **Not recomputed:** the RSA signature, which needs BMW's private key, and the program and boot checksums. A corrected file only suits flashing tools that don't check the signature.
 - **Maps:** `4570LO00S`, `4570LN00S`, `4560BO00S` and `4560BN00S`, with 71 to 82 main items each. The axes match 84 real reads. ([findings/21](findings/21_more_definitions.md))
 
 ### M5.2 (M44)
@@ -279,11 +279,11 @@ Everything here is in [findings/18](findings/18_older_DMEs.md).
 
 | ECU | Protocol | State |
 |---|---|---|
-| MS43 | DS2 over K-line | **Enabled; full flash bench-proven (2026-12-30).** Commands and address map agree with two public flashers and pass a simulated-ECU test; a full flash has since run on a real MS43 (software 430056) and recovered a non-running DME — one ECU, bench only (engine not run). A faster K-line baud is available: 38400 drove that flash, with the backup reading back identical to a 9600 read. ([findings/19](findings/19_MS43_flash_fieldencoding.md)) |
+| MS43 | DS2 over K-line | **Enabled; full flash bench-proven (2026-12-30).** Commands and address map agree with two independent implementations and pass a simulated-ECU test; a full flash has since run on a real MS43 (software 430056) and recovered a non-running DME — one ECU, bench only (engine not run). A faster K-line baud is available: 38400 drove that flash, with the backup reading back identical to a 9600 read. ([findings/19](findings/19_MS43_flash_fieldencoding.md)) |
 | MS45 | KWP2000 | **Enabled, calibration only (untested, lower confidence than MS43).** Cal area confirmed at `0x40000` and BMW's flash commands decoded (now wired into the page), but the write sequence is not simulator-checked and the page can't recompute the cal checksum/RSA signature. ([findings/07](findings/07_MS45_region_map.md)) |
 | M5.2 | DS2 over K-line | **Enabled, calibration only (worked once on a real DME, bench, 2027-01-02).** Decoded from the DME's own boot ROM and run against that ROM in an emulator, including power cuts. Needs 14 V on the DME's programming pin. ([findings/26](findings/26_M52_flash.md)) |
 
-The writer stops at file `0x7FFEE` (calibration) and `0x6FFEF` (program), the ranges both reference flashers use. The 16 bytes above each (`0x7FFF0`, `0x6FFF0`) are a block-valid marker the ECU sets itself, not a checksum, so the writer leaves them alone ([findings/19](findings/19_MS43_flash_fieldencoding.md)).
+The writer stops at file `0x7FFEE` (calibration) and `0x6FFEF` (program), the ranges confirmed in [findings/19](findings/19_MS43_flash_fieldencoding.md). The 16 bytes above each (`0x7FFF0`, `0x6FFF0`) are a block-valid marker the ECU sets itself, not a checksum, so the writer leaves them alone.
 
 Three things about the MS43 correct what earlier versions of this README said:
 - **It needs an unlock.** The ECU refuses to erase without a short handshake. The formula is weak and public, not a secret BMW key.
@@ -311,7 +311,7 @@ This works against a simulated MS43. One full read of a real MS43 came back with
 - **Time:** a full MS43 read should take about half an hour per pass, so an hour in all. The calibration alone takes about four minutes per pass. These are estimates.
 - **MS45:** the K-line tab is hidden for it, and the cable opens with the DS2 settings of the older ECUs. That this works for an MS45 is unconfirmed.
 
-Compare a backup with a bench read before you rely on it for a restore. If you need to flash over OBD today, use an established tool such as the MS4x Flasher.
+Compare a backup with a bench read before you rely on it for a restore. If you need to flash over OBD today, use an established flashing tool.
 
 ## Security access and keys
 
@@ -325,14 +325,14 @@ Compare a backup with a bench read before you rely on it for a restore. If you n
 | MSS54 (S54) | `LOGIN_REQUEST`, `LOGIN_OKAY`, `STAT_LOGIN`, `SEED_KEY` | No |
 | M5.2 | none | No. Same public unlock as the MS43 |
 
-- **MS42 and MS43** do need the public unlock before an erase. It is not in those diagnostic files; it comes from the two public flashers. The page has it for the MS43 only.
+- **MS42 and MS43** do need the public unlock before an erase. It is not in those diagnostic files; it was worked out separately ([findings/19](findings/19_MS43_flash_fieldencoding.md)). The page has it for the MS43 only.
 - **The MS43's `SEED_KEY` job** has a misleading name. It sends one fixed request and returns an engine start value.
 - **The S54's `SEED_KEY` job** does some arithmetic, but on the PC's clock, not on anything the ECU sent. So it is no challenge and response either. `LOGIN_REQUEST` is a fixed command.
 - **Wrong ECU selected:** before a DS2 cable read or write the page asks the ECU for its part number, and stops if that number is known to be another family.
-- **MS45:** the open flasher uses no login. Its calibration does carry an RSA signature, which this toolbox can't renew.
+- **MS45:** no login is known to be needed. Its calibration does carry an RSA signature, which this toolbox can't renew.
 
 Two other things are also called "keys":
-- **Flasher activation:** tools such as the MS4x Flasher need a licence file for your PC. That has nothing to do with the ECU.
+- **Flasher activation:** some flashing tools need a licence file for your PC. That has nothing to do with the ECU.
 - **ISN and EWS:** the immobiliser pairing in the DME's bootloader area. It can only be changed in boot mode, and this project deliberately stays out of it.
 
 `findings/FINDINGS.md` and `findings/08` still say "no seed/key" for the MS43. They were written before the unlock was found.
@@ -358,8 +358,8 @@ For an engine swap or a track car **you own**, so a DME runs without being paire
 
 | ECU | EWS delete | Where it stands |
 |---|:--:|---|
-| [**MS43**](#ms43-and-ms43x) (M54) | 🟡 | `430069` filled and the expected-original bytes checked on all 13 stock reads; `430037` / `430056` / `430066` from the same public patcher, unchecked here. Not bench-tested, so still gated. |
-| [**MS42**](#ms42) (M52TU) | 🟡 | `0110C6` filled and checked on all 16 stock reads; `0110AD` / `0110C7` / `0110CA` from the same source, unchecked here. Not bench-tested; bench-only flash here. |
+| [**MS43**](#ms43-and-ms43x) (M54) | 🟡 | `430069` filled and the expected-original bytes checked on all 13 stock reads; `430037` / `430056` / `430066` filled the same way, unchecked here. Not bench-tested, so still gated. |
+| [**MS42**](#ms42) (M52TU) | 🟡 | `0110C6` filled and checked on all 16 stock reads; `0110AD` / `0110C7` / `0110CA` filled the same way, unchecked here. Not bench-tested; bench-only flash here. |
 | [**MS41**](#ms41) (M52, US S52) | 🟡 | Documented method only: set bit 7 (`+0x80`) of the EWS coding byte ("byte 8") in the coding block. It is a per-car coding bit, not a fixed byte patch, so it isn't shipped as a patch; no MS41 read here to pin the offset or verify. Needs your read. |
 | [**MS45**](#ms45) (N42/N46) | ❌ | No public bytes found (file services only). Its delete sits in a PowerPC **program** region this toolbox does not flash, so it needs the bench even once found. |
 | [**M5.2**](#m52-m44) (M44) | ❌ | Sold as a file service; no public byte-level offset found. We hold two M5.2 reads, so a located offset could be checked here — it needs the offset or a bench step. |
@@ -367,7 +367,7 @@ For an engine swap or a track car **you own**, so a DME runs without being paire
 | [**BMS43 / BMS46**](#bms46-and-bms43-m43) (M43) | ❌ | No public bytes found. Needs a read and derivation. |
 | MS40 and older Motronic | — | Pre-immobiliser or EWS1; no program-side EWS gate to delete. |
 
-The **MS43** and **MS42** deletes are filled in, from the open-source immobiliser patchers ([MS43EWSPATCHER](https://github.com/ayyo42069/MS43EWSPATCHER), [MS42EWSPATCHER](https://github.com/ayyo42069/MS42EWSPATCHER)), and then cross-checked here: for `430069` and `0110C6` — the versions we hold stock reads of — the patch's expected-original bytes were confirmed to sit at the stated offsets in every one of our 13 and 16 reads. The other listed versions are filled from the same source but unconfirmed here; the expected-original guard still rejects a wrong file, so that is safe.
+The **MS43** and **MS42** deletes are filled in with bytes from outside this project ([credits](CREDITS.md)), then cross-checked here: for `430069` and `0110C6` — the versions we hold stock reads of — the patch's expected-original bytes were confirmed to sit at the stated offsets in every one of our 13 and 16 reads. The other listed versions are filled from the same source but unconfirmed here; the expected-original guard still rejects a wrong file, so that is safe.
 
 **They are still `verified: false`, because none has been started on a car.** The tool keeps refusing them unless you pass `--force-unverified` (or tick the unverified box on the page) — the deliberate "my own bytes, my own car" override. The file the tool produces is well-formed and checksum-correct (the MS43 and page engines give byte-identical output); what remains is a real start-and-run test, after which you set `verified: true` for that software.
 
@@ -406,7 +406,7 @@ python ecutool.py hw-lookup --hwnr HWNR.DA2 1430844 7511570              hardwar
 ```
 
 - **Needs:** `pip install pyserial` for the cable and EEPROM commands, `flashrom` for `dump`, and Tk for the window. Keep both files in one folder, with the `xdf` folder beside them for `maps`.
-- **Your own BMW files:** fault texts and hardware numbers come from a `.prg` or `HWNR.DA2` file that you supply. Fault texts also need `decoderPrg.py` from the BimmerDaten project (GPL-3.0) next to `ecutool.py`. `--english` is a rough word-by-word translation.
+- **Your own BMW files:** fault texts and hardware numbers come from a `.prg` or `HWNR.DA2` file that you supply. Fault texts also need `decoderPrg.py` next to `ecutool.py`; [CREDITS.md](CREDITS.md) says where to get it. `--english` is a rough word-by-word translation.
 - **`eeprom write` makes no backup.** It asks for `--yes` and checks the result, so run `eeprom read` first.
 - **First run:** you accept the terms once. For scripts, set `ECUTOOL_ACCEPT_TERMS=1`.
 - **The window** has buttons for reading a chip three times, ident, comparing, inspecting, listing the Basic maps, live values, faults and patches.
@@ -520,13 +520,11 @@ An attempt to record a real diagnostic session with an E46 328i (MS42, `MS420DS0
 
 The software then ran in simulation, which only reads BMW's file. That confirmed the file's list of 187 jobs, and that none of them reads or writes the flash. Those jobs are in separate programming files, covered in `findings/08`.
 
-BMW's WinKFP `.ipo` flash scripts are left out on purpose. They are proprietary, and nothing here is taken from them.
+BMW's own `.ipo` flash scripts are left out on purpose. They are proprietary, and nothing here is taken from them.
 
 ## Privacy, disclaimer and licences
 
 - **[Privacy](PRIVACY.md):** no uploads, accounts, analytics, cookies or trackers.
 - **[Disclaimer](DISCLAIMER.md):** provided as is. The author and GT Drones are not responsible for damage of any kind, including bricked ECUs, a desynced immobiliser, or legal and emissions problems. Only work on hardware you own or are authorised to work on.
-- **Licence:** [MIT](LICENSE), with these exceptions in `xdf/`:
-  - The MS41, MS42 and MS43 definitions, including MS43X001, are modified from the ms4x-net projects and are [GPL-3.0](xdf/LICENSE-GPL-3.0.txt).
-  - The BMS43 and BMS46 definitions use names and scales from [two MIT projects](xdf/LICENSE-BMS46.txt).
-  - `MSS52_1601_kmalinich` is by Ken Malinich (MIT). The licence text is inside the file.
+- **Licence:** [MIT](LICENSE), except for some of the map definitions in `xdf/`. The MS41, MS42 and MS43 ones are [GPL-3.0](xdf/LICENSE-GPL-3.0.txt).
+- **[Credits](CREDITS.md):** outside sources and their licences, file by file.

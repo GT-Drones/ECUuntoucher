@@ -2,8 +2,8 @@
   "format": "bmw-dme-patchset/1",
   "target": "Siemens MS43 (software 430037 / 430056 / 430066 / 430069)",
   "notes": [
-    "The EWS-delete offsets and bytes below were taken from the open-source MS43",
-    "immobiliser patcher (ayyo42069/MS43EWSPATCHER) and are cross-referenced in",
+    "The EWS-delete offsets and bytes below come from outside this project",
+    "(see CREDITS.md) and are cross-referenced in",
     "findings/22_EWS_delete.md. For 430069 the 'original' bytes were confirmed to",
     "match at the stated offset in all 13 stock 430069 reads we hold; for the other",
     "versions we had no stock read here, so their originals are unconfirmed by us -",
@@ -19,7 +19,7 @@
     "430056 now has TWO EWS-delete options, both confirmed against a genuine stock",
     "430056 (5WK90015) reference read now held in this project (not the tuned file",
     "the earlier note warned about): Method A (ews_bypass_430056) is the standard",
-    "public-patcher trampoline; Method B (ews_entry_patch_430056) writes the same",
+    "trampoline; Method B (ews_entry_patch_430056) writes the same",
     "stub in place at the immobiliser routine entry. Both start values + originals",
     "match the stock reference and both recompute to valid boot/program/cal CRC16.",
     "Method B was additionally confirmed present, byte-for-byte, in a captured",
@@ -63,7 +63,7 @@
       "applies_to": { "family": "MS43", "cal_ver": "430037" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS43EWSPATCHER. No stock 430037 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "comment_status": "No stock 430037 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
       "edits": [
         { "section": "program", "offset": "0x54E8C", "original": "DA 0B 5A 1C", "patched": "DA 0D 0C 35", "note": "Jump" },
         { "section": "program", "offset": "0x5350C", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B E6 39 6E 18 DB 00", "note": "Code stub" }
@@ -74,11 +74,11 @@
     {
       "id": "ews_bypass_430056",
       "name": "Immobilizer (EWS) Bypass - Method A, standard public EWS delete (430056)",
-      "description": "EWS delete for MS43 software 430056 (hardware 5WK90015 and 5WK90017; identical bytes). Method A: the standard public-patcher trampoline - redirect the EWS-check call to a stub written in free space. Recommended. Program-side, same method as 430069. Recomputes boot/program/cal CRC16. See findings/22_EWS_delete.md.",
+      "description": "EWS delete for MS43 software 430056 (hardware 5WK90015 and 5WK90017; identical bytes). Method A: the standard trampoline - redirect the EWS-check call to a stub written in free space. Recommended. Program-side, same method as 430069. Recomputes boot/program/cal CRC16. See findings/22_EWS_delete.md.",
       "applies_to": { "family": "MS43", "cal_ver": "430056" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS43EWSPATCHER. Both offsets hold their stock original bytes in the genuine stock 430056 (5WK90015) reference read now held in the project (ews_region_diff.py --verify), and applying it recomputes to valid boot/program/cal CRC16. Earlier only a TUNED 5WK90015 read was available; a true stock reference now confirms these originals. Still NOT bench-tested on a running DME here, so verified stays false - apply with --force-unverified and test on your own car.",
+      "comment_status": "Both offsets hold their stock original bytes in the genuine stock 430056 (5WK90015) reference read now held in the project (ews_region_diff.py --verify), and applying it recomputes to valid boot/program/cal CRC16. Earlier only a TUNED 5WK90015 read was available; a true stock reference now confirms these originals. Still NOT bench-tested on a running DME here, so verified stays false - apply with --force-unverified and test on your own car.",
       "edits": [
         { "section": "program", "offset": "0x57D76", "original": "DA 0B 40 20", "patched": "DA 0D B2 3B", "note": "Jump: redirect the EWS-check call to the stub below" },
         { "section": "program", "offset": "0x53BB2", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0B B8 3F 9E 19 DB 00", "note": "Code stub in free space: calls past the immobiliser gate and returns authorised" }
@@ -108,7 +108,7 @@
       "applies_to": { "family": "MS43", "cal_ver": "430066" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS43EWSPATCHER. No stock 430066 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "comment_status": "No stock 430066 read here, so the originals are UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
       "edits": [
         { "section": "program", "offset": "0x600D8", "original": "DA 0A 64 DD", "patched": "DA 0D F8 3B", "note": "Jump" },
         { "section": "program", "offset": "0x53BF8", "original": "00 00 FF FF FF FF FF FF", "patched": "DA 0A DC FC 0E 1A DB 00", "note": "Code stub" }

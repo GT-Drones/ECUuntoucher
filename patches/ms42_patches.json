@@ -2,8 +2,8 @@
   "format": "bmw-dme-patchset/1",
   "target": "Siemens MS42 (software 0110AD / 0110C6 / 0110C7 / 0110CA)",
   "notes": [
-    "The EWS-delete bytes below were taken from the open-source MS42 immobiliser",
-    "patcher (ayyo42069/MS42EWSPATCHER) and are cross-referenced in",
+    "The EWS-delete bytes below come from outside this project",
+    "(see CREDITS.md) and are cross-referenced in",
     "findings/22_EWS_delete.md. For 0110C6 the 'original' bytes were confirmed to",
     "match at 0x283BA in all 16 stock 0110C6 reads we hold; for 0110AD / 0110C7 /",
     "0110CA we had no stock read here, so their originals are unconfirmed by us.",
@@ -39,7 +39,7 @@
       "applies_to": { "family": "MS42", "cal_ver": "0110C7" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS42EWSPATCHER. No stock 0110C7 read here, so the original is UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "comment_status": "No stock 0110C7 read here, so the original is UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
       "edits": [
         { "section": "program", "offset": "0x283BA", "original": "88 90 88 60 8A 0E 02 F0 EA 00", "patched": "DA 07 C8 59 FE 0E 2E 0F DB 00", "note": "EWS trampoline" }
       ],
@@ -53,7 +53,7 @@
       "applies_to": { "family": "MS42", "cal_ver": "0110CA" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS42EWSPATCHER. No stock 0110CA read here, so the original is UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "comment_status": "No stock 0110CA read here, so the original is UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
       "edits": [
         { "section": "program", "offset": "0x283BA", "original": "88 90 88 60 8A 0F 02 10 EA 00", "patched": "DA 07 9C 5A 1E 0F 4E 0F DB 00", "note": "EWS trampoline" }
       ],
@@ -67,7 +67,7 @@
       "applies_to": { "family": "MS42", "cal_ver": "0110AD" },
       "verified": false,
       "touches_mon": false,
-      "comment_status": "From ayyo42069/MS42EWSPATCHER. No stock 0110AD read here, so the original is UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
+      "comment_status": "No stock 0110AD read here, so the original is UNCONFIRMED by us; the expected-original guard still protects you. Derived, not bench-tested.",
       "edits": [
         { "section": "program", "offset": "0x26A0C", "original": "88 90 88 60 8A 0D 02 80 EA 00", "patched": "DA 07 68 28 8E 0D BE 0D DB 00", "note": "EWS trampoline" }
       ],
