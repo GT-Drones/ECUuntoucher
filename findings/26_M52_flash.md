@@ -1,6 +1,6 @@
 # Bosch M5.2 (M44): writing the calibration over the cable
 
-**State: works on the DME's own code in an emulator. On a real DME only the login and the voltage test have run, never an erase or write.**
+**State: worked once on a real DME (0261203667, bench, 2027-01-02, 13.9 V) after one failed try at 12 V. The engine has not been run on it yet. Everything else here comes from the DME's own code in an emulator.**
 
 Decoded from the DME's boot ROM, which is in the USA full read at file `0x2000-0x3FFF` (80C196-family code). The EU reads
 don't contain that area, but the EU program calls the same ROM routines at the same addresses. The writer still checks it: it
@@ -61,8 +61,11 @@ and the test sees the difference. It does not measure how much margin the voltag
 (the test words were gone) and held no copy of the id block. The emulator gives the same picture if the erase of the spare page works but the flash
 reports an error at the end: the ROM then stops (`0x36BB`) before it touches `0x8000`. Status `2` on an erase is an error bit or no end after 30 s
 (`0x23B1`, `0x241C`). The supply was set to 12.0 V. BimmerTuningTools' [M5.2 bench pinout](https://www.bimmertuningtools.com/pinouts/m5-2/) asks for 14 V, "not 12 V", on pins 26, 56 and 60,
-so low voltage is the likely cause, not yet proven by a good erase. The page now refuses to write if the DME's own supply reading is outside 13.5-15 V.
+so low voltage was the likely cause. The page now refuses to write if the DME's own supply reading is outside 13.5-15 V.
 It also stops after such an answer, logs the time and raw reply, and compares the area with the backup.
+
+**Second real write, same DME, worked.** Supply 13.9 V by the DME's own reading, nothing else known to have changed on the DME side. The erase took 4.3 s (status `1`), writing and
+reading back 16 KB took 100 s, and the DME's own checksum test (`0A`) gave 0. The file changed 7 bytes: rev limits, gearbox setting and checksum.
 
 Not known: whether an M44 car has pin 18 wired, and the flash's own voltage limits.
 

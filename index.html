@@ -318,14 +318,14 @@
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
   <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED. A bad or interrupted write can permanently brick the ECU.</b> <b>MS43</b> full flash over DS2 has been <b>proven on a real ECU once</b> (software 430056, on the bench, 2026-12-30, at 38400 baud): it recovered a DME an earlier failed write had left non-running — both block-valid markers were set and the application answered afterwards (ECU id, general values and fault memory). That is <b>one ECU, bench only (engine not run)</b>; it is not a guarantee for yours. <b>MS45</b> (calibration only, over KWP2000) is still <b>decoded and simulator-only — not proven on real silicon</b>, and the page can't recompute its cal checksum/RSA signature (the image must already be correct). Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run).</p>
   <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42 and MS41 still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
-  <p class="note"><b>Bosch M5.2 (M44)</b> can have its <b>calibration</b> written (16&nbsp;KB, always at 9600 and always read back). The procedure comes from the DME's own boot ROM and works on that ROM running in an emulator. <b>It has not yet worked on a real DME:</b> the one try, at 12&nbsp;V, stopped at the erase and left the tune unchanged. The DME needs 14&nbsp;V, on its programming pin (60) too; the page checks the supply and tests the pin before it erases anything. If a write is cut off, the DME should wait in programming mode so you can write again (<code>findings/26</code>).</p>
+  <p class="note"><b>Bosch M5.2 (M44)</b> can have its <b>calibration</b> written (16&nbsp;KB, always at 9600 and always read back). The procedure comes from the DME's own boot ROM and works on that ROM running in an emulator. <b>It has worked once on a real DME, on the bench with a 14&nbsp;V supply (2027-01-02); the engine has not been run on it yet. An earlier try at 12&nbsp;V stopped at the erase and left the tune unchanged.</b> The DME needs 14&nbsp;V, on its programming pin (60) too; the page checks the supply and tests the pin before it erases anything. If a write is cut off, the DME should wait in programming mode so you can write again (<code>findings/26</code>).</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
       <option value="ms45">Siemens MS45 (late M54/N52, PPC) — OBD flash (cal, inert)</option>
       <option value="ms42">Siemens MS42 (M52TU) — bench</option>
       <option value="ms41">Siemens MS41 (M52) — bench</option>
-      <option value="m5.2">Bosch M5.2 (M44) — cable read, calibration write (untested)</option>
+      <option value="m5.2">Bosch M5.2 (M44) — cable read, calibration write (proven once, bench)</option>
     </select></div>
   <div style="margin-top:4px"><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
   <div style="margin-top:4px"><label>Scope:</label>
@@ -523,10 +523,10 @@
         <p>"Save tune file" stores only your changes. To continue, open the original .bin again and choose the tune file under "Load tune file". It loads only if the software, the definition and every original value match. You can't flash a tune file; use "Save edited file" for that.</p>
 
         <h2>Writing the file to the ECU</h2>
-        <p class="warn"><b>The MS43 full flash is bench-proven on one ECU; MS45 and other cases are untested, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
+        <p class="warn"><b>The MS43 full flash and the M5.2 calibration write are bench-proven on one ECU each; MS45 and other cases are untested, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
         <ul>
           <li><b>MS43</b> can be written over the cable, <b>MS45</b> only its calibration. Connect the cable in the K-line tab, then choose the file and "Calibration only" in the Flash tab, tick the box and press "Write to ECU". The page first reads a backup, and compares every byte after writing. For the MS45, the K-line tab is hidden, and connecting to one is unconfirmed.</li>
-          <li><b>M5.2:</b> the Flash tab can write the calibration over the cable. It needs a 14&nbsp;V supply, also on the DME's programming pin (60). The one try on a real DME, at 12&nbsp;V, stopped at the erase and left the tune unchanged.</li>
+          <li><b>M5.2:</b> the Flash tab can write the calibration over the cable. It needs a 14&nbsp;V supply, also on the DME's programming pin (60). It has worked once on a real DME, on the bench with a 14&nbsp;V supply (2027-01-02); the engine has not been run on it yet. An earlier try at 12&nbsp;V stopped at the erase and left the tune unchanged.</li>
           <li><b>MS42 and MS41:</b> the Flash tab checks the file, but you write it on the bench with other equipment.</li>
           <li><b>Other ECUs:</b> write the saved file on the bench, or program the memory chip. The README says which applies to yours.</li>
         </ul>
@@ -1835,7 +1835,7 @@ function reportVersion(v, d) {
   }
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
-    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. The Flash tab can write the calibration of a 128 KB file over the cable (findings/26). That has never been tried on a real DME.");
+    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. The Flash tab can write the calibration of a 128 KB file over the cable (findings/26). That has worked once on a real DME, on the bench.");
     return;
   }
   if (v.family === "MS45") {
@@ -2309,7 +2309,7 @@ function preWriteCheck(orig, out) {
     }
     if (out.length === M52_PARTIAL) warn.push("this is a 16 KB calibration-only read, so the program checksum is not in it and was not checked");
     warn.push("a 0261203667 (EU) image and a 0261203668 (USA) image are not interchangeable; match the hardware number on your DME");
-    warn.push("the M5.2 checksums match stock reads, but a corrected file has not yet been run on an ECU");
+    warn.push("one corrected M5.2 file has passed a real DME's own checksum test; the engine has not been run on it yet");
   } else if (v.family === "M1.7") {
     const [x] = csStatus(out);
     if (!x.layoutOk) warn.push("this part number has not been checked and its checksum does not fit the M1.x rule, so the checksum was not checked");
@@ -3863,7 +3863,7 @@ const FLASH_DRIVERS = {
     // running in an emulator (findings/26). rom = SHA-256 of CPU 0x2200-0x3FFF: the write goes ahead only if the
     // connected DME carries exactly that ROM.
     m52Write: { rom: "d78e3ec0a36242cac6ad61d6b01f316456f53cb0e0ea3079f81bc5440c6558bd" },
-    procedure: { verified: true, benchProven: false }
+    procedure: { verified: true, benchProven: { full: false, cal: true } }   // once, 2027-01-02, at 13.9 V. findings/26
   }
 };
 
@@ -4309,7 +4309,7 @@ async function m52Run(drv) {
   if ($("flMode").value !== "cal") { say('The M5.2 writer writes the calibration only. Set Scope to "Calibration only".'); return; }
   if (detectVersion(flFw).family !== "M5.2") { say("Write refused: this file is not recognised as an M5.2 image."); return; }
   say(wr);
-  if (!ask(`WRITE THE CALIBRATION OF ${drv.name}\n\n${wr}\n\nThis works on an emulated DME. It has not yet worked on a real one. It can leave the ECU unable to start. Proceed?`)) { say("Cancelled."); return; }
+  if (!ask(`WRITE THE CALIBRATION OF ${drv.name}\n\n${wr}\n\nThis has worked on one real DME, on the bench. It can leave the ECU unable to start. Proceed?`)) { say("Cancelled."); return; }
   if (port instanceof FtdiUsbPort && !ask("You are writing from a phone. This has not been proven on a real ECU.\n\nCharge the phone, turn on Do Not Disturb and keep this page on screen.\n\nWrite from the phone anyway?")) { say("Cancelled. Nothing was written."); return; }
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
   let erased = false, healthy = true;
