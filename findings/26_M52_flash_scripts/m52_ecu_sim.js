@@ -7,7 +7,8 @@
     constructor(image, bootRom, opt = {}) {          // image: 128 KB; bootRom: 8 KB from 0x2000
       this.flash = Uint8Array.from(image); this.boot = Uint8Array.from(bootRom);
       this.page = new Uint8Array(0x2000).fill(0xFF);  // the 8 KB area the boot ROM uses as scratch during an erase (selector 2)
-      this.vpp = opt.vpp !== false; this.quiet = !!opt.quiet;   // quiet: without the voltage the flash reports "done" and changes nothing
+      this.vpp = opt.vpp !== false; this.quiet = !!opt.quiet; this.gap = opt.gap === undefined ? 40 : opt.gap;   // gap: ms between a reply and the next command
+         // quiet: without the voltage the flash reports "done" and changes nothing
        this.eraseMs = opt.eraseMs || 2000;
       this.ops = { erase: [], program: 0, badProgram: 0 }; this.resets = 0; this.onTx = () => {};
       this.cutAt = null;                             // optional (ecu) => bool, checked on each flash operation: cut the power there
@@ -206,7 +207,7 @@
     // ---- test side: send one request, return the whole reply ([] if none)
     send(bytes, maxMs = 3000) {
       const out = []; if (this.off) return out;
-      this.onTx = b => out.push(b); this.run(40); this.rx = [...bytes]; this.rxAt = this.us + 1146;
+      this.onTx = b => out.push(b); this.run(this.gap); this.rx = [...bytes]; this.rxAt = this.us + 1146;
       const end = this.horizon = this.us + maxMs * 1000;
       while (this.us < end && !this.off) { this.step(); if (out.length > 1 && out.length >= out[1] && this.txB < 0) break; }
       return this.off ? [] : out;

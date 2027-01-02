@@ -54,12 +54,15 @@ The first version rewrote a word that was already `FF FF` and trusted the status
 
 **On a real DME (tuned 0261203667, 2027-01-02):** the ROM hash matched, the login was accepted, and the test gave status `1` with 12 V on
 pin 60. With pin 60 disconnected one try gave no valid reply and the next gave status `1` too, both with the first version of the test.
-Either the flash does not report a missing voltage for a word that needs no change, or this DME feeds the flash without pin 60. The
-new test tells these apart. It does not measure how much margin the voltage has.
+With the new test on the same DME: pin 60 off gave status `2` and the word stayed blank, pin 60 on and the word was written. So pin 60 is needed,
+and the test sees the difference. It does not measure how much margin the voltage has.
 
 Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
 
-## Two traps
+## Three traps
+- **Commands sent too soon get no answer.** On the real DME 2 of 5 voltage tests lost their first command, and the word was not written. In the
+  emulator the same code ignores a command that starts less than 30-36 ms after the last reply (25 ms idle check at `0x30A3`, run by the 10 ms loop).
+  How fast the USB cable is decides whether that happens. The page now waits 60 ms before every M5.2 command.
 - In programming mode a long reply can be cut off. It goes out in pieces of 36 bytes, and a flag left over from the first piece
   makes the 10 ms service loop stop the last piece if that takes longer. Reads therefore use sizes that leave 8 bytes or fewer in the last piece.
   The 46-byte id reply is on the limit. If it comes short, the DME also loses the next bytes it receives, so the writer sends
@@ -69,7 +72,7 @@ Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
 ## Test
 `node findings/26_M52_flash_scripts/verify_m52_write.js` (needs playwright) runs the page's writer against `m52_ecu_sim.js`, which
 executes the real ROM and program code. Cases: normal write, 2 % of telegrams corrupted, voltage lost halfway,
-power cut at 10 points followed by a second write, four refusals (no voltage, wrong checksum, other program, other ROM), and the voltage check on its own.
+power cut at 10 points followed by a second write, lost commands and lost replies for erase, write and final check, refusals (no voltage, wrong checksum, other program, other ROM), and the voltage check on its own.
 `cut:N` cuts the power at flash operation N; about 60 more points were run that way.
 
 What the emulator assumes, because it is hardware and not code: the meaning of the flash controller status bits, the serial
