@@ -37,9 +37,15 @@ The writer therefore writes `0xBC42-0xBC81` and `0x8000-0x8033` last, after read
 
 ## Programming voltage
 The ROM does not make the voltage itself: it switches it on with an output pin (`0x2617`, both `07` paths use the external
-mode) and the flash controller reports if it is missing. That gives a harmless test, used before every erase: write a word
-that already has that value and look at the status. "Check programming voltage" in the Flash tab runs only that test, on a blank
-word, with no file and no erase, and then sends `07 0F` to switch the voltage off again.
+mode).
+
+The test before every erase writes `A5 5A` into a blank word of the 8 KB spare page (selector `02`, last 1 KB) and reads it back with
+`06 00 02 <hi lo> <n>`. Only a changed word counts as "voltage is present". The ROM uses that page to hold the id block during an
+erase and clears it at the start of each one (`0x36B3`). No other use was found: the EU program never selects it. "Check
+programming voltage" in the Flash tab runs only that test, with no file and no erase, and then sends `07 0F`.
+
+The first version rewrote a word that was already `FF FF` and trusted the status. That can't tell: the ROM's own compare
+(`0x2512`) passes whatever the flash did, so the answer rests on two status bits.
 
 - The bench pinout photo labels a pin "Progr. VPP".
 - BMW's [1998 Z3 wiring manual](https://www.porterbility.co.uk/Files/PDF/e36z3_98.pdf) connects pin 18 of the round plug to DME
@@ -47,9 +53,9 @@ word, with no file and no erase, and then sends `07 0F` to switch the voltage of
 - For the MS41, [OpenMS41](https://sites.google.com/site/openms41/read-write-ms41/enable-write) bridges pin 14 (battery) to pin 18 to allow writing.
 
 **On a real DME (tuned 0261203667, 2027-01-02):** the ROM hash matched, the login was accepted, and the test gave status `1` with 12 V on
-pin 60. With pin 60 disconnected one try ended in no valid reply instead of status `6`. The ROM has no long wait on this path: it gives up
-after 14 polls of 20 us (`0x24DD-0x2501`) and every exit leads to a reply (`0x376D`). So that is either a lost reply or something
-the hardware does without the voltage. The test now tries three times and logs the raw reply. Anything but status `1` stops a write before the erase.
+pin 60. With pin 60 disconnected one try gave no valid reply and the next gave status `1` too, both with the first version of the test.
+Either the flash does not report a missing voltage for a word that needs no change, or this DME feeds the flash without pin 60. The
+new test tells these apart. It does not measure how much margin the voltage has.
 
 Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
 

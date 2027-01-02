@@ -7,7 +7,8 @@
     constructor(image, bootRom, opt = {}) {          // image: 128 KB; bootRom: 8 KB from 0x2000
       this.flash = Uint8Array.from(image); this.boot = Uint8Array.from(bootRom);
       this.page = new Uint8Array(0x2000).fill(0xFF);  // the 8 KB area the boot ROM uses as scratch during an erase (selector 2)
-      this.vpp = opt.vpp !== false; this.eraseMs = opt.eraseMs || 2000;
+      this.vpp = opt.vpp !== false; this.quiet = !!opt.quiet;   // quiet: without the voltage the flash reports "done" and changes nothing
+       this.eraseMs = opt.eraseMs || 2000;
       this.ops = { erase: [], program: 0, badProgram: 0 }; this.resets = 0; this.onTx = () => {};
       this.cutAt = null;                             // optional (ecu) => bool, checked on each flash operation: cut the power there
       this.powerOn();
@@ -58,7 +59,7 @@
     hit() { if (this.cutAt && this.cutAt(this)) this.off = true; return this.off; }
     prog(a, v) {
       if (this.cmd !== 1) return;
-      if (!this.vppOn()) { this.stat = 0x88; return; }
+      if (!this.vppOn()) { this.stat = this.quiet ? 0x80 : 0x88; return; }
       if (this.hit()) return;
       const m = a < 0x600 ? this.page : this.flash, i = a < 0x600 ? (this.ram[0xC1C] & 7) * 0x400 + a - 0x200 : this.faddr(a);
       if ((m[i] & v) !== v) this.ops.badProgram++;
@@ -66,7 +67,7 @@
       if (m === this.flash) (this.touched = this.touched || new Set()).add(i >> 14);
     }
     startErase(v) {
-      if (!this.vppOn()) { this.stat = 0x88; this.pend = null; return; }
+      if (!this.vppOn()) { this.stat = this.quiet ? 0x80 : 0x88; this.pend = null; return; }
       this.stat = 0; this.busyTill = this.us + this.eraseMs * 1000; this.pend = v & 0xC0; this.armErase = 0;
       if (this.hit()) { this.fillErase(0.5); this.pend = null; }
     }

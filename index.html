@@ -4167,9 +4167,9 @@ async function ecuMatchesDriver(drv, writing) {
 // looks at (0x8000-0x8033 and 0xBC42-0xBC81) are written last, after everything else has been read back.
 const M52_CAL = 0x8000, M52_KEEP = 0xBD14, M52_MAIN = [[0x8034, 0xBC41], [0xBC82, 0xBFFF]], M52_LAST = [[0xBC42, 0xBC81], [0x8000, 0x8033]];
 const M52_STATUS = { 2: "the DME refused the address or the flash did not respond", 3: "the flash did not take the data", 4: "the flash timed out or did not read back", 6: "no programming voltage at the DME", 7: "the DME wants its program area rewritten first", 8: "the DME wants its calibration area rewritten first", 0xF: "the calibration is incomplete" };
-const m52At = a => [0x00, (a >> 8) & 0xFF, a & 0xFF];
+const m52At = a => [(a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF];
 const m52Read = (drv, a, n) => ds2ReadChecked(drv.ds2Read, a, n);
-class M52VoltageError extends Error { constructor() { super("the DME reports no programming voltage"); } }
+class M52VoltageError extends Error { constructor() { super("no programming voltage: the flash did not take the test word or the DME reported it missing"); } }
 
 // The file's calibration as it should end up in this DME, or why it can't go in. ecu = a full read of the DME.
 function m52Target(file, ecu) {
@@ -4250,23 +4250,29 @@ async function m52Fill(drv, want, ranges) {
   return false;
 }
 const M52_VOLTAGE_HELP = "The DME needs 12 V on pin 60 (marked \"Progr. VPP\" on the bench pinout) while it is being written. On cars with the round 20-pin plug under the bonnet, BMW wires that pin to pin 18 of the plug, and 12 V is on pin 14. Add a 1 A fuse, connect it only for the write, and check the pins on your own car's diagram first.";
-// Write a word that is already there. It changes nothing, but the DME switches the programming voltage on and reports it.
-async function m52VoltTest(a, word) {
-  say("Testing the programming voltage (this changes nothing)...");
-  let v, lost = 0;
+// Does the flash really take data? Write one word and read it back. It goes into the 8 KB spare page (selector 2), which the
+// DME uses only to hold its id block during an erase and clears itself at the start of each one. Rewriting a word that is
+// already there proves nothing: a real DME answered "done" to that with pin 60 disconnected.
+async function m52VoltTest(drv) {
+  say("Testing the programming voltage (one word in the DME's spare flash page; the tune is not touched)...");
+  const page = 0x21C00, b = await m52Read(drv, page, 0x400), word = [0xA5, 0x5A]; let i = b.length - 2;
+  while (i >= 0 && (b[i] !== 0xFF || b[i + 1] !== 0xFF)) i -= 2;
+  if (i < 0) throw new Error("the spare flash page has no blank spot to test on");
+  let v, got, lost = 0;
   for (let t = 0; t < 3; t++) {                        // one bad reply can be the cable; three in a row are not
-    v = await m52Flash(0x02, a, 2, word);
-    if (v === 1 || v === 6) break;
-    say(`  try ${t + 1}: ${v === null ? "no valid reply" : v === "login" ? "refused" : "status " + v}. Received: ${m52Raw.length ? hex(m52Raw) : "nothing"}`);
+    v = await m52Flash(0x02, page + i, 2, word); const raw = m52Raw;
+    got = v === "login" ? [0xFF, 0xFF] : await m52Read(drv, page + i, 2);   // what the flash holds decides, not the status
+    if (got[0] === word[0] && got[1] === word[1]) { say("  voltage is present: the flash took the test word."); return; }
+    say(`  try ${t + 1}: ${v === null ? "no valid reply" : v === "login" ? "refused" : "status " + v}. Received: ${raw.length ? hex(raw) : "nothing"}. The test word reads ${hex(got)}`);
     if (v === null) lost++;
-    else if (v === "login" && lost) { say("  the DME restarted after the last try; logging in again..."); await m52Login(activeDriver()); }
+    else if (v === "login" && lost) { say("  the DME restarted after the last try; logging in again..."); await m52Login(drv); }
     else break;
     await sleep(500);
   }
-  if (v === 6) throw new M52VoltageError();
   if (v === "login") throw new Error("the DME refused to write. The engine must be off");
-  if (v !== 1) throw new Error("the voltage test failed: " + (M52_STATUS[v] || "no valid reply"));
-  say("  voltage is present.");
+  if (got[0] !== 0xFF || got[1] !== 0xFF) throw new Error("the flash took the test word only partly, so the programming voltage may be too low");
+  if (v === null) throw new Error("the voltage test failed: no valid reply, and the test word was not written");
+  throw new M52VoltageError();
 }
 // That test on its own. It never erases and needs no file.
 async function m52VoltCheck() {
@@ -4276,15 +4282,13 @@ async function m52VoltCheck() {
     status("Checking the DME"); say("Programming voltage check. Nothing is erased. Checking that this DME has the flash routine this page knows...");
     if (await sha256Bytes(await m52Read(drv, 0x2200, 0x1E00)) !== drv.m52Write.rom) throw new Error("this DME's built-in flash routine is not the one this page knows");
     say("  it matches.");
-    const a = 0xB842, b = await m52Read(drv, a, 0x400); let i = b.length - 2; while (i >= 0 && (b[i] !== 0xFF || b[i + 1] !== 0xFF)) i -= 2;   // only ever a blank word
-    if (i < 0) throw new Error("no blank spot was found to test on");
     status("Login"); say("Logging in..."); await m52Login(drv); say("  accepted.");
-    try { await m52VoltTest(a + i, [0xFF, 0xFF]); }
+    try { await m52VoltTest(drv); }
     finally { await m52Flash(0x0F, M52_CAL, 0, [], 5000).catch(() => {}); }   // switches the voltage off inside the DME
-    say("The programming voltage reaches the DME. Nothing was erased or changed. Remove the 12 V from the programming pin, then turn the ignition off for 10 seconds.");
+    say("The DME can program its flash like this. Nothing was erased and the tune was not touched. Remove the 12 V from the programming pin, then turn the ignition off for 10 seconds.");
     status("Voltage OK");
   } catch (e) {
-    say("VOLTAGE CHECK: " + e.message + ". Nothing was erased or changed.");
+    say("VOLTAGE CHECK: " + e.message + ". Nothing was erased and the tune was not touched.");
     if (e instanceof M52VoltageError) say(M52_VOLTAGE_HELP);
     say("Turn the ignition off for 10 seconds before trying again."); status(e instanceof M52VoltageError ? "No programming voltage" : "Check failed");
   } finally { flBusy = false; flRefresh(); }
@@ -4317,8 +4321,7 @@ async function m52Run(drv) {
     if (flAbort) throw new Error("aborted");
 
     status("Login"); say("Logging in..."); await m52Login(drv); say("  accepted.");
-    let p = 0xBC40; while (p > M52_CAL && (ecu[p] !== 0xFF || ecu[p + 1] !== 0xFF)) p -= 2;
-    await m52VoltTest(p, [ecu[p], ecu[p + 1]]); if (flAbort) throw new Error("aborted");
+    await m52VoltTest(drv); if (flAbort) throw new Error("aborted");
 
     $("flAbort").disabled = true;                      // stopping from here on would only leave it incomplete
     for (let round = 0; ; round++) {
