@@ -58,7 +58,7 @@ The last column says how the ECU gets flashed with *this toolbox's* files. It is
 | [MS43X001](#ms43-and-ms43x) | community firmware for the MS43 | ✅ | ✅ | ❌ | OBD, enabled (untested) |
 | [**MS45**](#ms45) | late M54: E46, E60, X3, Z4 | ✅ | ✅ calibration only | ❌ | OBD cal, enabled (untested) |
 | [**MS42**](#ms42) | M52TU: E46, E39, E38, Z3 | ✅ | ✅ | 🟡 | bench |
-| [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | ❌ | OBD, calibration only (untested; needs 12 V on the programming pin) |
+| [M5.2](#m52-m44) | M44: E36 318is / 318ti, Z3 1.9 | ✅ | ✅ | ❌ | OBD, calibration only (untested; needs 14 V, also on the programming pin) |
 | [MS41](#ms41) | M52: E36, E39, Z3; US E36 M3 (S52) | ✅ | ✅ | 🟡 | bench |
 | [MSS54, MSS54HP, CSL](#s54-mss52-and-mss50) | S54: E46 M3, M3 CSL, Z3 M, Z4 M | ✅ | ✅ not boot | ❌ | bench |
 | [MSS52](#s54-mss52-and-mss50) | S62: E39 M5, Z8 | 🟡 | ✅ not boot | ❌ | bench |
@@ -105,7 +105,7 @@ The MS43 test uses the OBD method, over the same K-line, with the DME lying on t
 **OBD**
 - **MS43:** program and calibration. First in line, and the one the bench test is for.
 - **MS45:** calibration only. Program and boot need a BDM programmer on the bench.
-- **M5.2 (M44):** calibration only, with 12 V on the DME's programming pin. Login and voltage test have run on a real DME, an erase or write never has. ([findings/26](findings/26_M52_flash.md))
+- **M5.2 (M44):** calibration only, with a 14 V supply that also feeds the DME's programming pin (60). One try on a real DME at 12 V stopped at the erase and left the tune unchanged. ([findings/26](findings/26_M52_flash.md))
 
 **Bench for now, OBD possible later**
 - **MS42:** the most likely next one. It uses the same flash routine as the MS43, and other tools already flash it this way.
@@ -243,7 +243,7 @@ The full evidence is in `findings/`. For all of them: the checksum rules match r
 - **Maps:** hardware 40 and 34 (Europe) with 185 named items, and 23 (USA) with 156. Another 49 maps in each are unidentified raw values. About a third of the names say "Likely, not certain". ([maps](findings/11_M52_maps.md))
 - **Version lock:** a `0261203667` file only fits a 667 DME. The US `0261203668` has other addresses, and cross-flashing bricks it.
 - **Reading over the cable:** the Flash tab can read it at 9600 baud, the only speed its DS2 code sets, and checks the checksums. It reads a second time only what they don't cover. Decoded from the DME's own code; a full read hasn't been confirmed on one yet. Two areas are left as `FF`, so it isn't a complete chip image. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
-- **Writing over the cable:** the Flash tab can write the calibration. Decoded from the DME's boot ROM and tested on that ROM in an emulator, never on a real DME. It needs 12 V on the programming pin (60) and tests for it before erasing. "Check programming voltage" runs only that test, with no file and no erase. ([findings/26](findings/26_M52_flash.md))
+- **Writing over the cable:** the Flash tab can write the calibration. Decoded from the DME's boot ROM and tested on that ROM in an emulator, never completed on a real DME. It needs a 14 V supply, also on the programming pin (60) and tests for it before erasing. "Check programming voltage" runs only that test, with no file and no erase. ([findings/26](findings/26_M52_flash.md))
 - **Memory:** BMW's bulletin for the M44, M52 and M62 describes a soldered-in flash that can be rewritten about 13 times. ([notes](findings/03_flash_DS2/M5_2_memory_and_kline_notes.md))
 
 ### S54, MSS52 and MSS50
@@ -281,7 +281,7 @@ Everything here is in [findings/18](findings/18_older_DMEs.md).
 |---|---|---|
 | MS43 | DS2 over K-line | **Enabled; full flash bench-proven (2026-12-30).** Commands and address map agree with two public flashers and pass a simulated-ECU test; a full flash has since run on a real MS43 (software 430056) and recovered a non-running DME — one ECU, bench only (engine not run). A faster K-line baud is available: 38400 drove that flash, with the backup reading back identical to a 9600 read. ([findings/19](findings/19_MS43_flash_fieldencoding.md)) |
 | MS45 | KWP2000 | **Enabled, calibration only (untested, lower confidence than MS43).** Cal area confirmed at `0x40000` and BMW's flash commands decoded (now wired into the page), but the write sequence is not simulator-checked and the page can't recompute the cal checksum/RSA signature. ([findings/07](findings/07_MS45_region_map.md)) |
-| M5.2 | DS2 over K-line | **Enabled, calibration only (never run on a real DME).** Decoded from the DME's own boot ROM and run against that ROM in an emulator, including power cuts. Needs 12 V on the DME's programming pin. ([findings/26](findings/26_M52_flash.md)) |
+| M5.2 | DS2 over K-line | **Enabled, calibration only (never run on a real DME).** Decoded from the DME's own boot ROM and run against that ROM in an emulator, including power cuts. Needs 14 V on the DME's programming pin. ([findings/26](findings/26_M52_flash.md)) |
 
 The writer stops at file `0x7FFEE` (calibration) and `0x6FFEF` (program), the ranges both reference flashers use. The 16 bytes above each (`0x7FFF0`, `0x6FFF0`) are a block-valid marker the ECU sets itself, not a checksum, so the writer leaves them alone ([findings/19](findings/19_MS43_flash_fieldencoding.md)).
 

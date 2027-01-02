@@ -60,9 +60,11 @@ and the test sees the difference. It does not measure how much margin the voltag
 **First real write, same DME, failed at the erase.** `07 06` ended with status `2` twice and nothing was written. Afterwards the spare page was blank
 (the test words were gone) and held no copy of the id block. The emulator gives the same picture if the erase of the spare page works but the flash
 reports an error at the end: the ROM then stops (`0x36BB`) before it touches `0x8000`. Status `2` on an erase is an error bit or no end after 30 s
-(`0x23B1`, `0x241C`). The cause is not known yet. The page now stops after such an answer, logs the time and raw reply, and compares the area with the backup.
+(`0x23B1`, `0x241C`). The supply was set to 12.0 V. BimmerTuningTools' [M5.2 bench pinout](https://www.bimmertuningtools.com/pinouts/m5-2/) asks for 14 V, "not 12 V", on pins 26, 56 and 60,
+so low voltage is the likely cause, not yet proven by a good erase. The page now refuses to write if the DME's own supply reading is outside 13.5-15 V.
+It also stops after such an answer, logs the time and raw reply, and compares the area with the backup.
 
-Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
+Not known: whether an M44 car has pin 18 wired, and the flash's own voltage limits.
 
 ## Three traps
 - **Commands sent too soon get no answer.** On the real DME 2 of 5 voltage tests lost their first command, and the word was not written. In the
