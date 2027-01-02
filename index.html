@@ -318,7 +318,7 @@
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
   <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED. A bad or interrupted write can permanently brick the ECU.</b> <b>MS43</b> full flash over DS2 has been <b>proven on a real ECU once</b> (software 430056, on the bench, 2026-12-30, at 38400 baud): it recovered a DME an earlier failed write had left non-running — both block-valid markers were set and the application answered afterwards (ECU id, general values and fault memory). That is <b>one ECU, bench only (engine not run)</b>; it is not a guarantee for yours. <b>MS45</b> (calibration only, over KWP2000) is still <b>decoded and simulator-only — not proven on real silicon</b>, and the page can't recompute its cal checksum/RSA signature (the image must already be correct). Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run).</p>
   <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42 and MS41 still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
-  <p class="note"><b>Bosch M5.2 (M44)</b> can have its <b>calibration</b> written (16&nbsp;KB, always at 9600 and always read back). The procedure comes from the DME's own boot ROM and works on that ROM running in an emulator. <b>It has never been run on a real DME.</b> The DME needs 12&nbsp;V on its programming pin (60); the page tests for it before it erases anything. If a write is cut off, the DME should wait in programming mode so you can write again (<code>findings/26</code>).</p>
+  <p class="note"><b>Bosch M5.2 (M44)</b> can have its <b>calibration</b> written (16&nbsp;KB, always at 9600 and always read back). The procedure comes from the DME's own boot ROM and works on that ROM running in an emulator. <b>It has not yet worked on a real DME:</b> the one try, at 12&nbsp;V, stopped at the erase and left the tune unchanged. The DME needs 14&nbsp;V, on its programming pin (60) too; the page checks the supply and tests the pin before it erases anything. If a write is cut off, the DME should wait in programming mode so you can write again (<code>findings/26</code>).</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
@@ -526,7 +526,7 @@
         <p class="warn"><b>The MS43 full flash is bench-proven on one ECU; MS45 and other cases are untested, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
         <ul>
           <li><b>MS43</b> can be written over the cable, <b>MS45</b> only its calibration. Connect the cable in the K-line tab, then choose the file and "Calibration only" in the Flash tab, tick the box and press "Write to ECU". The page first reads a backup, and compares every byte after writing. For the MS45, the K-line tab is hidden, and connecting to one is unconfirmed.</li>
-          <li><b>M5.2:</b> the Flash tab can write the calibration over the cable. It needs 12&nbsp;V on the DME's programming pin and has never been tried on a real DME.</li>
+          <li><b>M5.2:</b> the Flash tab can write the calibration over the cable. It needs a 14&nbsp;V supply, also on the DME's programming pin (60). The one try on a real DME, at 12&nbsp;V, stopped at the erase and left the tune unchanged.</li>
           <li><b>MS42 and MS41:</b> the Flash tab checks the file, but you write it on the bench with other equipment.</li>
           <li><b>Other ECUs:</b> write the saved file on the bench, or program the memory chip. The README says which applies to yours.</li>
         </ul>
@@ -4252,7 +4252,7 @@ async function m52Fill(drv, want, ranges) {
   }
   return false;
 }
-const M52_VOLTAGE_HELP = "The DME needs 12 V on pin 60 (marked \"Progr. VPP\" on the bench pinout) while it is being written. On cars with the round 20-pin plug under the bonnet, BMW wires that pin to pin 18 of the plug, and 12 V is on pin 14. Add a 1 A fuse, connect it only for the write, and check the pins on your own car's diagram first.";
+const M52_VOLTAGE_HELP = "The DME needs 14 V on pin 60 (marked \"Progr. VPP\" on the bench pinout) while it is being written. On cars with the round 20-pin plug under the bonnet, BMW wires that pin to pin 18 of the plug, and battery voltage is on pin 14. Add a 1 A fuse, connect it only for the write, and check the pins on your own car's diagram first.";
 // Does the flash really take data? Write one word and read it back. It goes into the 8 KB spare page (selector 2), which the
 // DME uses only to hold its id block during an erase and clears itself at the start of each one. Rewriting a word that is
 // already there proves nothing: a real DME answered "done" to that with pin 60 disconnected.
@@ -4285,10 +4285,11 @@ async function m52VoltCheck() {
     status("Checking the DME"); say("Programming voltage check. Nothing is erased. Checking that this DME has the flash routine this page knows...");
     if (await sha256Bytes(await m52Read(drv, 0x2200, 0x1E00)) !== drv.m52Write.rom) throw new Error("this DME's built-in flash routine is not the one this page knows");
     say("  it matches.");
+    await m52Supply();
     status("Login"); say("Logging in..."); await m52Login(drv); say("  accepted.");
     try { await m52VoltTest(drv); }
     finally { await m52Flash(0x0F, M52_CAL, 0, [], 5000).catch(() => {}); }   // switches the voltage off inside the DME
-    say("The DME can program its flash like this. Nothing was erased and the tune was not touched. Remove the 12 V from the programming pin, then turn the ignition off for 10 seconds.");
+    say("The DME can program its flash like this. Nothing was erased and the tune was not touched. Switch the programming pin (60) off, then turn the ignition off for 10 seconds.");
     status("Voltage OK");
   } catch (e) {
     say("VOLTAGE CHECK: " + e.message + ". Nothing was erased and the tune was not touched.");
@@ -4296,12 +4297,19 @@ async function m52VoltCheck() {
     say("Turn the ignition off for 10 seconds before trying again."); status(e instanceof M52VoltageError ? "No programming voltage" : "Check failed");
   } finally { flBusy = false; flRefresh(); }
 }
+// The DME's own supply reading. null = it doesn't say, as in programming mode.
+async function m52Supply() {
+  const p = ds2Parse(await m52Transact(ds2Frame(0x12, [0x0B, 0x03]))), v = p.ok && p.payload.length === 54 ? p.payload[28] * 0.094309 : null;
+  const ok = v === null || (v >= 13.5 && v <= 15);
+  say(v === null ? "The DME gives no supply voltage in this state. Check with a meter that it is 14 V." : `Supply voltage according to the DME: ${v.toFixed(1)} V.${ok ? "" : " Writing needs 14 V (13.5 to 15)."}`);
+  return ok;
+}
 async function m52Run(drv) {
   const wr = WRITE_M52;
   if ($("flMode").value !== "cal") { say('The M5.2 writer writes the calibration only. Set Scope to "Calibration only".'); return; }
   if (detectVersion(flFw).family !== "M5.2") { say("Write refused: this file is not recognised as an M5.2 image."); return; }
   say(wr);
-  if (!ask(`WRITE THE CALIBRATION OF ${drv.name}\n\n${wr}\n\nThis has been tested on an emulated DME, never on a real one. It can leave the ECU unable to start. Proceed?`)) { say("Cancelled."); return; }
+  if (!ask(`WRITE THE CALIBRATION OF ${drv.name}\n\n${wr}\n\nThis works on an emulated DME. It has not yet worked on a real one. It can leave the ECU unable to start. Proceed?`)) { say("Cancelled."); return; }
   if (port instanceof FtdiUsbPort && !ask("You are writing from a phone. This has not been proven on a real ECU.\n\nCharge the phone, turn on Do Not Disturb and keep this page on screen.\n\nWrite from the phone anyway?")) { say("Cancelled. Nothing was written."); return; }
   flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
   let erased = false, healthy = true;
@@ -4309,6 +4317,7 @@ async function m52Run(drv) {
     status("Checking the DME"); say("Checking that this DME has the flash routine this page knows...");
     if (await sha256Bytes(await m52Read(drv, 0x2200, 0x1E00)) !== drv.m52Write.rom) { say("Stopped: this DME's built-in flash routine is not the one this page knows. Nothing was written."); status("Stopped"); return; }
     say("  it matches.");
+    if (!await m52Supply()) { say("Stopped: set the supply to 14 V on all the DME's + pins, pin 60 included, and try again. Nothing was written."); status("Stopped"); return; }
     status("Backup"); say("Reading a backup first (about 3 minutes)...");
     const ecu = await obdReadImage(drv, "full"), url = URL.createObjectURL(new Blob([ecu], { type: "application/octet-stream" }));
     const an = document.createElement("a"); an.href = url; an.download = `m5.2_backup_${Date.now()}.bin`; an.click(); URL.revokeObjectURL(url);
@@ -4364,11 +4373,11 @@ async function m52Run(drv) {
     say("WRITE ERROR: " + e.message);
     if (e instanceof M52VoltageError) say(M52_VOLTAGE_HELP);
     if (!erased) say(healthy ? "Nothing was erased. The DME still has its old calibration. Turn the ignition off for 10 seconds before trying again." : "Nothing was erased this time, but the calibration is still incomplete from before. Turn the ignition off for 10 seconds, then try again.");
-    else say(`The calibration may be incomplete, so the engine will not start yet. The program is untouched. Leave the cable and the 12 V supply on and save this log${e instanceof M52VoltageError ? ", fix the programming voltage" : ""} and press "Write to ECU" again with the same file. If the power has gone off, switch it back on: the DME should wait in programming mode.`);
+    else say(`The calibration may be incomplete, so the engine will not start yet. The program is untouched. Leave the cable and the supply on and save this log${e instanceof M52VoltageError ? ", fix the programming voltage" : ""} and press "Write to ECU" again with the same file. If the power has gone off, switch it back on: the DME should wait in programming mode.`);
     status("Write failed");
   } finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
 }
-const WRITE_M52 = "Before you start: this is a spare DME or you can do without the car; the engine is off; a battery charger or bench supply holds 12-14 V; 12 V is on the DME's programming pin (60); the laptop is plugged in and will not sleep. Don't turn the engine by hand or starter during the write.";
+const WRITE_M52 = "Before you start: this is a spare DME or you can do without the car; the engine is off; a bench supply or strong charger holds 14 V (not 12 V) on the DME, its programming pin (60) included; the laptop is plugged in and will not sleep. Don't turn the engine by hand or starter during the write.";
 
 // ---- OBD cable flash (MS43 over DS2; MS45 over KWP) ------------------------
 async function flRun() {
