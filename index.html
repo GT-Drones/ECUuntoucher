@@ -346,6 +346,7 @@
   <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
   <div style="margin-top:6px">
     <button id="flWrite" disabled>Write to ECU</button>
+    <button id="flVolt" disabled style="display:none">Check programming voltage</button>
     <button id="flPrep" disabled style="display:none">Prepare image (bench)</button>
     <button id="flAbort" disabled>Abort</button>
   </div>
@@ -3930,6 +3931,7 @@ function flRefresh() {
   for (const o of $("flMode").options) o.disabled = o.value === "full" && !!drv.m52Write;
   if (drv.m52Write) { $("flMode").value = "cal"; $("flBaud").value = "9600"; $("flFastVerify").checked = false; }
   $("flBaud").disabled = $("flFastVerify").disabled = !!drv.m52Write;
+  $("flVolt").style.display = drv.m52Write ? "" : "none"; $("flVolt").disabled = !(port && drv.m52Write && !flBusy);
   const rd = $("flRead"); if (rd) rd.disabled = !(port && obdReadProto(drv) && !flBusy);
   return chk;
 }
@@ -4246,6 +4248,36 @@ async function m52Fill(drv, want, ranges) {
   return false;
 }
 const M52_VOLTAGE_HELP = "The DME needs 12 V on pin 60 (marked \"Progr. VPP\" on the bench pinout) while it is being written. On cars with the round 20-pin plug under the bonnet, BMW wires that pin to pin 18 of the plug, and 12 V is on pin 14. Add a 1 A fuse, connect it only for the write, and check the pins on your own car's diagram first.";
+// Write a word that is already there. It changes nothing, but the DME switches the programming voltage on and reports it.
+async function m52VoltTest(a, word) {
+  say("Testing the programming voltage (this changes nothing)...");
+  const v = await m52Flash(0x02, a, 2, word);
+  if (v === 6) throw new M52VoltageError();
+  if (v === "login") throw new Error("the DME refused to write. The engine must be off");
+  if (v !== 1) throw new Error("the voltage test failed: " + (M52_STATUS[v] || "no valid reply"));
+  say("  voltage is present.");
+}
+// That test on its own. It never erases and needs no file.
+async function m52VoltCheck() {
+  const drv = activeDriver(); if (!drv.m52Write || flBusy) return;
+  flBusy = true; flRefresh();
+  try {
+    status("Checking the DME"); say("Programming voltage check. Nothing is erased. Checking that this DME has the flash routine this page knows...");
+    if (await sha256Bytes(await m52Read(drv, 0x2200, 0x1E00)) !== drv.m52Write.rom) throw new Error("this DME's built-in flash routine is not the one this page knows");
+    say("  it matches.");
+    const a = 0xB842, b = await m52Read(drv, a, 0x400); let i = b.length - 2; while (i >= 0 && (b[i] !== 0xFF || b[i + 1] !== 0xFF)) i -= 2;   // only ever a blank word
+    if (i < 0) throw new Error("no blank spot was found to test on");
+    status("Login"); say("Logging in..."); await m52Login(drv); say("  accepted.");
+    try { await m52VoltTest(a + i, [0xFF, 0xFF]); }
+    finally { await m52Flash(0x0F, M52_CAL, 0, [], 5000).catch(() => {}); }   // switches the voltage off inside the DME
+    say("The programming voltage reaches the DME. Nothing was erased or changed. Remove the 12 V from the programming pin, then turn the ignition off for 10 seconds.");
+    status("Voltage OK");
+  } catch (e) {
+    say("VOLTAGE CHECK: " + e.message + ". Nothing was erased or changed.");
+    if (e instanceof M52VoltageError) say(M52_VOLTAGE_HELP);
+    say("Turn the ignition off for 10 seconds before trying again."); status(e instanceof M52VoltageError ? "No programming voltage" : "Check failed");
+  } finally { flBusy = false; flRefresh(); }
+}
 async function m52Run(drv) {
   const wr = WRITE_M52;
   if ($("flMode").value !== "cal") { say('The M5.2 writer writes the calibration only. Set Scope to "Calibration only".'); return; }
@@ -4274,14 +4306,8 @@ async function m52Run(drv) {
     if (flAbort) throw new Error("aborted");
 
     status("Login"); say("Logging in..."); await m52Login(drv); say("  accepted.");
-    // Write a word that is already there. It changes nothing, but the DME switches the programming voltage on and reports it.
     let p = 0xBC40; while (p > M52_CAL && (ecu[p] !== 0xFF || ecu[p + 1] !== 0xFF)) p -= 2;
-    say("Testing the programming voltage (this changes nothing)...");
-    const v = await m52Flash(0x02, p, 2, [ecu[p], ecu[p + 1]]);
-    if (v === 6) throw new M52VoltageError();
-    if (v === "login") throw new Error("the DME refused to write. The engine must be off");
-    if (v !== 1) throw new Error("the voltage test failed: " + (M52_STATUS[v] || "no valid reply"));
-    say("  voltage is present."); if (flAbort) throw new Error("aborted");
+    await m52VoltTest(p, [ecu[p], ecu[p + 1]]); if (flAbort) throw new Error("aborted");
 
     $("flAbort").disabled = true;                      // stopping from here on would only leave it incomplete
     for (let round = 0; ; round++) {
@@ -4517,6 +4543,7 @@ async function flRun() {
   }
 }
 $("flWrite").onclick = flRun;
+$("flVolt").onclick = m52VoltCheck;
 $("flAbort").onclick = () => { flAbort = true; say("Abort requested; will stop at the next safe point."); };
 
 // ---- OBD flash READ (backup) — non-destructive, experimental ----------------
