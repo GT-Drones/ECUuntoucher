@@ -4212,8 +4212,10 @@ async function m52Login(drv) {
   if (!ds2Parse(await ds2Transact(ds2Frame(0x12, [0x90, ...key]))).ok) throw new Error("the DME did not accept the login key");
 }
 // One 07 command. Returns the status byte, null if no valid reply came, or "login" if the DME refused the command.
+let m52Raw = [];                                     // the last reply as it came, for the log
 async function m52Flash(sub, a, n, data, timeoutMs) {
-  const p = ds2Parse(await ds2Transact(ds2Frame(0x12, [0x07, sub, ...m52At(a), n, ...data]), timeoutMs));
+  m52Raw = await ds2Transact(ds2Frame(0x12, [0x07, sub, ...m52At(a), n, ...data]), timeoutMs);
+  const p = ds2Parse(m52Raw);
   if (!p.ok) return p.ack === 0xA2 ? "login" : null;
   return p.payload.length === 6 && p.payload[0] === sub ? p.payload[5] : null;
 }
@@ -4251,7 +4253,16 @@ const M52_VOLTAGE_HELP = "The DME needs 12 V on pin 60 (marked \"Progr. VPP\" on
 // Write a word that is already there. It changes nothing, but the DME switches the programming voltage on and reports it.
 async function m52VoltTest(a, word) {
   say("Testing the programming voltage (this changes nothing)...");
-  const v = await m52Flash(0x02, a, 2, word);
+  let v, lost = 0;
+  for (let t = 0; t < 3; t++) {                        // one bad reply can be the cable; three in a row are not
+    v = await m52Flash(0x02, a, 2, word);
+    if (v === 1 || v === 6) break;
+    say(`  try ${t + 1}: ${v === null ? "no valid reply" : v === "login" ? "refused" : "status " + v}. Received: ${m52Raw.length ? hex(m52Raw) : "nothing"}`);
+    if (v === null) lost++;
+    else if (v === "login" && lost) { say("  the DME restarted after the last try; logging in again..."); await m52Login(activeDriver()); }
+    else break;
+    await sleep(500);
+  }
   if (v === 6) throw new M52VoltageError();
   if (v === "login") throw new Error("the DME refused to write. The engine must be off");
   if (v !== 1) throw new Error("the voltage test failed: " + (M52_STATUS[v] || "no valid reply"));

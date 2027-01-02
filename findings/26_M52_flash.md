@@ -1,6 +1,6 @@
 # Bosch M5.2 (M44): writing the calibration over the cable
 
-**State: works on the DME's own code in an emulator. Never run on a real DME.**
+**State: works on the DME's own code in an emulator. On a real DME only the login and the voltage test have run, never an erase or write.**
 
 Decoded from the DME's boot ROM, which is in the USA full read at file `0x2000-0x3FFF` (80C196-family code). The EU reads
 don't contain that area, but the EU program calls the same ROM routines at the same addresses. The writer still checks it: it
@@ -45,6 +45,11 @@ word, with no file and no erase, and then sends `07 0F` to switch the voltage of
 - BMW's [1998 Z3 wiring manual](https://www.porterbility.co.uk/Files/PDF/e36z3_98.pdf) connects pin 18 of the round plug to DME
   pin 60. Its pin table calls pin 60 "Programming voltage", but that table is for the six-cylinder MS41. The M44's own table was not checked.
 - For the MS41, [OpenMS41](https://sites.google.com/site/openms41/read-write-ms41/enable-write) bridges pin 14 (battery) to pin 18 to allow writing.
+
+**On a real DME (tuned 0261203667, 2027-01-02):** the ROM hash matched, the login was accepted, and the test gave status `1` with 12 V on
+pin 60. With pin 60 disconnected one try ended in no valid reply instead of status `6`. The ROM has no long wait on this path: it gives up
+after 14 polls of 20 us (`0x24DD-0x2501`) and every exit leads to a reply (`0x376D`). So that is either a lost reply or something
+the hardware does without the voltage. The test now tries three times and logs the raw reply. Anything but status `1` stops a write before the erase.
 
 Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
 
