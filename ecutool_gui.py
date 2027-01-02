@@ -244,7 +244,7 @@ class PatchDialog(tk.Toplevel):
         self.status = tk.Label(self, text="", bd=1, relief="sunken", anchor="w", bg=self.BG)
         self.status.pack(fill="x")
 
-        dp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "patches", "ms43_patches.json")
+        dp = os.path.join(ecutool.data_dir(), "patches", "ms43_patches.json")
         if os.path.exists(dp):
             self.load_ps(dp)
         else:
