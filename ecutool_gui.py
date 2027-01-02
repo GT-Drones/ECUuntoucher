@@ -28,7 +28,7 @@ def sha(path):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("BMW ECU Tool v1.0")
+        self.title("BMW ECU Tool v2.0 beta")
         self.configure(bg="#d4d0c8")
         self.resizable(False, False)
         bg = "#d4d0c8"

@@ -1,5 +1,7 @@
 # BMW DME Toolbox
 
+**Version 2.0 beta.** See [CHANGELOG.md](CHANGELOG.md). It stays "beta" until a car has run on an ECU written by the cable writer.
+
 A web page for inspecting, comparing and editing BMW engine computer (DME) files. It detects the ECU, shows and edits its maps, and corrects its checksums. It covers Siemens MS40 to MS45, the M cars' MSS50 to MSS54, the M43's BMS43 and BMS46, and Bosch Motronic from the early 4 KB chips to M5.2. Everything runs in your browser and no file is uploaded.
 
 **Live page:** https://gt-drones.github.io/ECUuntoucher/
@@ -169,6 +171,7 @@ The Tuning tab works like other map editors: a tree of maps on the left, and a g
 - **Undo and Redo** cover every step, "Discard edits" included.
 - **List all changes** shows each map, constant and switch that differs from the file you loaded. Read it before you save.
 - **MS43 performance preset:** "Apply preset" sets timing, full-load fuel, throttle response, VANOS, manual rev limits and coolant target to the values of a tuned 3.0 (M54B30), as one step you can undo. Tick the box to apply it now and to each MS43 file you open. It refuses files whose fuel and airflow maps aren't the factory 3.0 ones, such as a 2.2 or 2.5. The values are in `tunes/`, made by `tools/build_ms43_preset.js`. Not proven on an engine by this project.
+- **M5.2 performance preset:** the same "Apply preset" button puts a tuned M5.2 (M44) calibration into an open M5.2 file once a definition is loaded — part-throttle and full-load fuel, several ignition tables and the manual rev limit (raised to 6600 rpm). It leaves the id/coding block and the auto/manual configuration byte alone, and corrects the calibration checksum when you save. It is applied only if every map it touches still holds a known factory value, so a different software version or an already-modified file is refused rather than part-written. The values are in `tunes/`, made by `tools/build_m52_preset.js`. **Not proven on a running engine, and the tune's original author is unknown** (it came from a public read) — use premium fuel and check mixture and knock.
 - **Tune file:** a small `.json` with only your changes. It loads only onto the same software and definition, and only if every original value matches, so a tune for one engine variant isn't put on another. It is not a flashable file.
 
 The ECU stores whole steps, so a small change can round to nothing. The page says when that happens. It also warns about values outside a definition's limits, and about MS43 monitoring (`_mon`) values, whose second sum it can't recompute.
@@ -375,7 +378,7 @@ The wider search for the ❌ rows turned up only closed file services, except th
 
 ## Python tool
 
-`ecutool.py` (command line) and `ecutool_gui.py` (window) use the same checksum and patch rules as the page. For MS42 and MS43 files, `maps` lists the page's Basic maps and compares them with a second file; to see or edit whole maps, use the page. Neither can flash a DME.
+`ecutool.py` (command line) and `ecutool_gui.py` (window) use the same checksum and patch rules as the page. For MS42 and MS43 files, `maps` lists the page's Basic maps and compares them with a second file; to see or edit individual maps, use the page. `preset` applies a whole performance preset (MS43 or M5.2) to a file offline and fixes the calibration checksum, with output identical to the page's "Apply preset". Neither tool can flash a DME.
 
 ```
 python ecutool.py profiles                                   list the supported ECUs
@@ -385,6 +388,7 @@ python ecutool.py checksum FILE.bin --out FIXED.bin --fix-all --yes      also pr
 python ecutool.py swap FILE.bin --out SWAPPED.bin            swap every pair of bytes
 python ecutool.py diff a.bin b.bin                           list the differences
 python ecutool.py maps FILE.bin [--compare STOCK.bin]        Basic maps of an MS42 or MS43, and which ones differ
+python ecutool.py preset FILE.bin --out TUNED.bin            apply the MS43 or M5.2 performance preset and fix the cal checksum
 
 python ecutool.py patch-list FILE.bin --patches patches/ms43_patches.json
 python ecutool.py patch-apply FILE.bin --patches MY_PATCHES.json --select ID,ID --out patched.bin
