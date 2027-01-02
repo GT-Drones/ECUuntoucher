@@ -1,0 +1,65 @@
+# Bosch M5.2 (M44): writing the calibration over the cable
+
+**State: works on the DME's own code in an emulator. Never run on a real DME.**
+
+Decoded from the DME's boot ROM, which is in the USA full read at file `0x2000-0x3FFF` (80C196-family code). The EU reads
+don't contain that area, but the EU program calls the same ROM routines at the same addresses. The writer still checks it: it
+reads CPU `0x2200-0x3FFF` from the connected DME and goes on only if the SHA-256 is the one of this ROM.
+
+## Commands
+Telegram `12 <len> <data> <xor>`, 9600 8E1. A positive reply has `A0` in byte 2.
+
+| Request data | What it does | ROM |
+|---|---|---|
+| `90 42 4D 57 <nonce>` | login, step 1 ("BMW"). Reply = the id reply. Refused (`A2`) until a counter has run to 1000 after power-on, about 10 s in programming mode | `0x323F` |
+| `90 <k0..k3>` | login, step 2. `k[i] = R[nonce+i] + R[18+i] + R[41+i]`, R = whole id reply. Same as the MS43. Three wrong keys lock it until power-off | `0x32E4` |
+| `07 06 <sel hi lo> 00` | erase the block holding the address, reply when done | `0x3623` |
+| `07 02 <sel hi lo> <n> <data>` | program n bytes, each word read back | `0x3728`, `0x243A` |
+| `07 0F <sel hi lo> 00` | programming voltage off, then check program and calibration marks. Also needed before a second erase | `0x3734`, `0x3EED` |
+| `0A` | the DME's own checksum test. First reply `A1` (busy), a repeat gives one byte, 0 = all correct | `0x37EE`, `0x382F` |
+
+Replies to `07` are `12 0A A0 <sub> <sel hi lo> <n> <status> <xor>`. Status (table `0x3DF4`): `1` done, `2` refused or flash
+error, `3` data did not take, `4` timeout or read-back, **`6` no programming voltage**, `7`/`8` program/calibration must be
+rewritten first, `9` and up = the check after `0F`, `0F` = calibration incomplete.
+All `07` commands are refused with `A2` while the engine turns (`0x1402` not 0).
+
+## What an erase of `0x8000` does
+1. Erases an 8 KB scratch area and copies `0xBD14-0xBFFD` (id, part numbers, coding) into it with a CRC.
+2. Erases `0x8000-0xBFFF`.
+3. Checks the CRC, puts `0xBD14-0xBFFD` back and writes a start record at `0xBC62-0xBC81`.
+
+So the DME keeps its own id block. The program (`0x4000-0x7FFF`, `0xC000` up) is a separate block that this writer never touches.
+
+## If a write is cut off
+At power-on the program compares the version mark at `0x8004` with its own at `0x401C` and looks for the record at `0xBC42`
+(EU `0xC010`, `0xC0FC`). If either is missing it jumps to the boot ROM (`0x2301`), which still answers id, read, login and `07`.
+The writer therefore writes `0xBC42-0xBC81` and `0x8000-0x8033` last, after reading everything else back.
+
+## Programming voltage
+The ROM does not make the voltage itself: it switches it on with an output pin (`0x2617`, both `07` paths use the external
+mode) and the flash controller reports if it is missing. That gives a harmless test, used before every erase: write a word
+that already has that value and look at the status.
+
+- The bench pinout photo labels a pin "Progr. VPP".
+- BMW's [1998 Z3 wiring manual](https://www.porterbility.co.uk/Files/PDF/e36z3_98.pdf) connects pin 18 of the round plug to DME
+  pin 60. Its pin table calls pin 60 "Programming voltage", but that table is for the six-cylinder MS41. The M44's own table was not checked.
+- For the MS41, [OpenMS41](https://sites.google.com/site/openms41/read-write-ms41/enable-write) bridges pin 14 (battery) to pin 18 to allow writing.
+
+Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
+
+## Two traps
+- In programming mode a long reply can be cut off. It goes out in pieces of 36 bytes, and a flag left over from the first piece
+  makes the 10 ms service loop stop the last piece if that takes longer. Reads therefore use sizes that leave 8 bytes or fewer in the last piece.
+  The 46-byte id reply is on the limit. If it comes short, the DME also loses the next bytes it receives, so the writer sends
+  filler bytes until nothing more comes back.
+- The boot loop restarts the DME after 8 counts of `0x1F9A`, which the program uses as its crank signal. Don't turn the engine during a write.
+
+## Test
+`node findings/26_M52_flash_scripts/verify_m52_write.js` (needs playwright) runs the page's writer against `m52_ecu_sim.js`, which
+executes the real ROM and program code. Cases: normal write, 2 % of telegrams corrupted, voltage lost halfway,
+power cut at 10 points followed by a second write, and four refusals (no voltage, wrong checksum, other program, other ROM).
+`cut:N` cuts the power at flash operation N; about 60 more points were run that way.
+
+What the emulator assumes, because it is hardware and not code: the meaning of the flash controller status bits, the serial
+timing, the 1 us timer (a 458 x 65.5 ms limit in the ROM comes out at 30.0 s), and that `0x0C18` bit 1 changes what is read at `0x4000`.
+It does not run the engine program, only its start-up checks and command handlers.

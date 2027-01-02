@@ -1,5 +1,9 @@
 # M5.2 / M5.2.1 (M44) — memory type and K-line flash applicability
 
+> **Superseded for writing:** the write procedure is now decoded from the DME's boot ROM and the page can write the
+> calibration. It does need a login (the MS43's) and 12 V on the programming pin. See [`findings/26`](../26_M52_flash.md).
+> The text below is kept as the history of how the memory type was settled.
+
 Why the writer keeps M5.2/M5.2.1 on the bench even though the DS2 flash
 procedure is decoded (see `DS2_FLASH_PROTOCOL.txt` in this folder): whether a
 given unit can be flashed over the wire at all depends on the **memory chip**.

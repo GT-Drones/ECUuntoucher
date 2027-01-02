@@ -317,14 +317,15 @@
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
   <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED. A bad or interrupted write can permanently brick the ECU.</b> <b>MS43</b> full flash over DS2 has been <b>proven on a real ECU once</b> (software 430056, on the bench, 2026-12-30, at 38400 baud): it recovered a DME an earlier failed write had left non-running — both block-valid markers were set and the application answered afterwards (ECU id, general values and fault memory). That is <b>one ECU, bench only (engine not run)</b>; it is not a guarantee for yours. <b>MS45</b> (calibration only, over KWP2000) is still <b>decoded and simulator-only — not proven on real silicon</b>, and the page can't recompute its cal checksum/RSA signature (the image must already be correct). Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run).</p>
-  <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42/MS41 and Bosch M5.2 (M44) still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42 and MS41 still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note"><b>Bosch M5.2 (M44)</b> can have its <b>calibration</b> written (16&nbsp;KB, always at 9600 and always read back). The procedure comes from the DME's own boot ROM and works on that ROM running in an emulator. <b>It has never been run on a real DME.</b> The DME needs 12&nbsp;V on its programming pin (60); the page tests for it before it erases anything. If a write is cut off, the DME should wait in programming mode so you can write again (<code>findings/26</code>).</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
       <option value="ms43">Siemens MS43 (M54) — OBD flash</option>
       <option value="ms45">Siemens MS45 (late M54/N52, PPC) — OBD flash (cal, inert)</option>
       <option value="ms42">Siemens MS42 (M52TU) — bench</option>
       <option value="ms41">Siemens MS41 (M52) — bench</option>
-      <option value="m5.2">Bosch M5.2 (M44) — cable read, bench write</option>
+      <option value="m5.2">Bosch M5.2 (M44) — cable read, calibration write (untested)</option>
     </select></div>
   <div style="margin-top:4px"><label>Firmware .bin:</label><input type="file" id="flFile"><button id="flInspect">Check image</button></div>
   <div style="margin-top:4px"><label>Scope:</label>
@@ -524,7 +525,8 @@
         <p class="warn"><b>The MS43 full flash is bench-proven on one ECU; MS45 and other cases are untested, and a bad or interrupted write can leave the ECU dead.</b> Use a spare ECU, keep the backup, use a stable 12 V supply and don't let the laptop sleep.</p>
         <ul>
           <li><b>MS43</b> can be written over the cable, <b>MS45</b> only its calibration. Connect the cable in the K-line tab, then choose the file and "Calibration only" in the Flash tab, tick the box and press "Write to ECU". The page first reads a backup, and compares every byte after writing. For the MS45, the K-line tab is hidden, and connecting to one is unconfirmed.</li>
-          <li><b>MS42, MS41 and M5.2:</b> the Flash tab checks the file, but you write it on the bench with other equipment.</li>
+          <li><b>M5.2:</b> the Flash tab can write the calibration over the cable. It needs 12&nbsp;V on the DME's programming pin and has never been tried on a real DME.</li>
+          <li><b>MS42 and MS41:</b> the Flash tab checks the file, but you write it on the bench with other equipment.</li>
           <li><b>Other ECUs:</b> write the saved file on the bench, or program the memory chip. The README says which applies to yours.</li>
         </ul>
 
@@ -1832,7 +1834,7 @@ function reportVersion(v, d) {
   }
   if (v.family === "M5.2") {
     say(`Bosch Motronic M5.2 (BMW M44 4-cyl).  DAMOS tag: ${v.m52.tag}${v.m52.bosch ? "    Bosch no. " + v.m52.bosch : ""}`);
-    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. Its DS2 flash is decoded (findings/03) but kept inert, so it will not write these images. Note: M5.2.1 units flash over K-line only if the program sits in in-system flash — an OTP chip (no window) needs a bench chip-swap.");
+    say("Load an M5.2 definition in the map viewer (or use Find best match) to edit tables. 'Verify checksums' and 'Fix calibration checksum' work on 128 KB and 16 KB M5.2 reads. The Flash tab can write the calibration of a 128 KB file over the cable (findings/26). That has never been tried on a real DME.");
     return;
   }
   if (v.family === "MS45") {
@@ -3638,11 +3640,11 @@ $("mapSave").onclick = async () => {
 //
 //  WHY A REGISTRY, NOT THREE DRIVERS
 //  ---------------------------------
-//  MS43 flashes over DS2 (address 0x12). MS42/MS41 (also DS2 diag) and Bosch
-//  M5.2 (M44) are NOT cable-flashed here: they are written in boot-mode / on
-//  the bench. Each family declares a `transport`, and the orchestrator
+//  MS43 flashes over DS2 (address 0x12), and so does the calibration of the
+//  Bosch M5.2 (M44). MS42/MS41 (also DS2 diag) are NOT cable-flashed here:
+//  they are written in boot-mode / on the bench. Each family declares a `transport`, and the orchestrator
 //  dispatches:
-//     "ds2-obd"  -> the DS2 cable-flash path (MS43)
+//     "ds2-obd"  -> the DS2 cable-flash path (MS43; M5.2 calibration via m52Run)
 //     "kwp-obd"  -> the KWP2000 cable-flash path (MS45, cal-only)
 //     "bench"    -> the page only prepares + checksum-checks the image;
 //                   writing is done with a BDM / boot-pin / chip tool.
@@ -3839,30 +3841,28 @@ const FLASH_DRIVERS = {
   // ---- Bosch M5.2 / M5.2.1 (M44). DS2 flash IS decoded; kept bench + inert. --
   "m5.2": {
     name: "Bosch Motronic M5.2 / M5.2.1 (M44)",
-    transport: "bench",
+    transport: "ds2-obd",
     size: 0x20000,                                   // 128 KB full read
-    regions: { full: [0x00000, 0x1FFFF], cal: [0x08000, 0x0BFFF] },  // 16 KB cal region at 0x8000
-    protect: [],                                     // chip-level write; page never drives it
-    writeModes: { cal: ["cal"], full: ["full"] },
+    regions: { low: [0x00000, 0x03FFF], program: [0x04000, 0x07FFF], cal: [0x08000, 0x0BFFF], banks: [0x0C000, 0x1FFFF] },
+    protect: ["low", "program", "banks"],            // calibration only: the program is never erased, so the DME can always be rewritten
+    writeModes: { cal: ["cal"] },
     canComputeChecksum: true,
-    identMustBe: null,
-    // Cable READ only. Command 06 is the memory read in the DME's own handler (0x343B): byte 5 of the request is a
+    identMustBe: "M5.2",
+    // Cable read. Command 06 is the memory read in the DME's own handler (0x343B): byte 5 of the request is a
     // bank selector, not a plain high address byte. 0 = CPU 0x0000-0xFFFF (with bank 3 at 0xC000), 1 = banks 0-2, which
     // it accepts only up to file 0x1BFFF. Most of the time goes on the link (it has no baud-switch command, and it sets 9600
     // again for every reply), so ask for as much as a reply can carry (251 bytes) and step down if that fails.
-    ds2Read: { addr: 0x12, chunks: [251, 123, 32] },
+    ds2Read: { addr: 0x12, chunks: [251, 107, 32] },
     flashMap: [
       { file: [0x04000, 0x0FFFF], flash: 0x04000 },
       { file: [0x10000, 0x1BFFF], flash: 0x10000 }
     ],
     readNote: "File 0x0-0x3FFF and 0x1C000-0x1FFFF not read, left as FF. Below 0x4000 the DME shows its own RAM, registers and processor ROM instead of the flash, and it refuses the last 16 KB, which are blank in our EU reference read. Do not write this file to a blank chip.",
-    note: "Commands 0x06 (memory read), 0x07 (erase/write side) and 0x0D are " +
-          "decoded (findings/03; no seed/key) and tuning tools flash " +
-          "these over K-line — but only units whose program/cal sits in in-system " +
-          "FLASH. If it sits in an OTP EPROM (no window under the label) it can't " +
-          "be reflashed over the wire; swap the chip on the bench. Kept bench + " +
-          "inert here: the page edits, lays out and checksum-corrects the image " +
-          "only."
+    // Calibration write (m52Run), decoded from the boot ROM that does the work inside the DME and tested against that ROM
+    // running in an emulator (findings/26). rom = SHA-256 of CPU 0x2200-0x3FFF: the write goes ahead only if the
+    // connected DME carries exactly that ROM.
+    m52Write: { rom: "d78e3ec0a36242cac6ad61d6b01f316456f53cb0e0ea3079f81bc5440c6558bd" },
+    procedure: { verified: true, benchProven: false }
   }
 };
 
@@ -3926,6 +3926,10 @@ function flRefresh() {
   const prep = $("flPrep"); if (prep) prep.disabled = !(chk.bench && flFw && !flBusy);
   $("flWrite").style.display = chk.bench ? "none" : "";
   if (prep) prep.style.display = chk.bench ? "" : "none";
+  // The M5.2 writer does the calibration only, at 9600, and always reads back: no choice to offer.
+  for (const o of $("flMode").options) o.disabled = o.value === "full" && !!drv.m52Write;
+  if (drv.m52Write) { $("flMode").value = "cal"; $("flBaud").value = "9600"; $("flFastVerify").checked = false; }
+  $("flBaud").disabled = $("flFastVerify").disabled = !!drv.m52Write;
   const rd = $("flRead"); if (rd) rd.disabled = !(port && obdReadProto(drv) && !flBusy);
   return chk;
 }
@@ -4151,6 +4155,168 @@ async function ecuMatchesDriver(drv, writing) {
   return ask(`The connected ECU says it is ${id}. That isn't a part number I know, so I can't confirm it is an ${want}.\n\nWriting to the wrong kind of ECU can permanently brick it. Continue only if you have checked the label.`) || stop("Stopped: the ECU's part number wasn't confirmed.");
 }
 
+// ---- M5.2 calibration write -------------------------------------------------
+// Everything here follows the DME's boot ROM (findings/26). One command, 07, does it all after a login:
+//   07 06 <addr> 00   erase the 16 KB calibration. The DME saves its own id and coding block (0xBD14-0xBFFD) first and puts it back.
+//   07 02 <addr> <n>  program n bytes
+//   07 0F <addr> 00   check the result and switch the programming voltage off
+// Each reply ends in a status byte: 1 = done, 6 = no programming voltage. If the calibration is incomplete at power-on the DME stays
+// in programming mode and still answers, so a failed write can be repeated. To keep that true, the two blocks it
+// looks at (0x8000-0x8033 and 0xBC42-0xBC81) are written last, after everything else has been read back.
+const M52_CAL = 0x8000, M52_KEEP = 0xBD14, M52_MAIN = [[0x8034, 0xBC41], [0xBC82, 0xBFFF]], M52_LAST = [[0xBC42, 0xBC81], [0x8000, 0x8033]];
+const M52_STATUS = { 2: "the DME refused the address or the flash did not respond", 3: "the flash did not take the data", 4: "the flash timed out or did not read back", 6: "no programming voltage at the DME", 7: "the DME wants its program area rewritten first", 8: "the DME wants its calibration area rewritten first", 0xF: "the calibration is incomplete" };
+const m52At = a => [0x00, (a >> 8) & 0xFF, a & 0xFF];
+const m52Read = (drv, a, n) => ds2ReadChecked(drv.ds2Read, a, n);
+class M52VoltageError extends Error { constructor() { super("the DME reports no programming voltage"); } }
+
+// The file's calibration as it should end up in this DME, or why it can't go in. ecu = a full read of the DME.
+function m52Target(file, ecu) {
+  const sums = csStatus(file), bad = ["Calibration", "Data 2", "Descriptor", "Program"].filter(n => !sums.some(x => x.blk.name === n && x.layoutOk && x.ok));
+  if (bad.length) return { stop: `these checksums in the file are wrong or could not be found: ${bad.join(", ")}. Use "Fix calibration checksum" in the Inspect tab, save, and choose the saved file` };
+  for (const { file: [a, b] } of activeDriver().flashMap) for (let i = a; i <= b; i++) {
+    if (i >= M52_CAL && i < 0xC000) continue;
+    if (file[i] !== ecu[i]) return { stop: `the program in the file is not the one in this DME (first difference at ${hx(i)}). Only the calibration is written here, and it has to match the program it runs with. Start from a read of this DME` };
+  }
+  // the same comparison the DME makes at power-on between program and calibration
+  if (![0, 1, 2, 3, 4, 5, 8, 9].every(i => file[M52_CAL + 4 + i] === ecu[0x401C + i])) return { stop: "the calibration's version mark doesn't match this DME's program, so the DME would not start with it" };
+  const want = file.slice(M52_CAL, 0xC000), marked = x => x[0xBFFA] === 0xA5 && x[0xBFFB] === 0x5A, keep = marked(ecu);   // the DME looks at this mark too
+  if (keep) {
+    want.set(ecu.slice(M52_KEEP, 0xC000), M52_KEEP - M52_CAL);
+    if (ecu[0xBFFC] === 0xFF && ecu[0xBFFD] === 0xFF) want.set([0xA4, 0xBC], 0x3FFC);   // the last word it puts back; lost if the power went just then
+  } else if (!marked(file)) return { stop: "neither the DME nor the file has a valid id and coding block" };
+  return { want, keep };
+}
+// Seed and key, as on the MS43. The seed is the DME's own id reply, so the key is worked out from memory reads. That way it
+// does not depend on receiving that long reply whole.
+async function m52Login(drv) {
+  const c = await m52Read(drv, M52_KEEP, 4), d = await m52Read(drv, 0xBD3D, 4);
+  let nonce = 3, key;
+  for (;; nonce++) { const s = await m52Read(drv, 0x403D + nonce, 4); key = [0, 1, 2, 3].map(i => (s[i] + c[i] + d[i]) & 0xFF); if (key[0] !== 0x42 || key[1] !== 0x4D || key[2] !== 0x57) break; }
+  for (let t = 0; ; t++) {                             // refused until the DME has been on for a while
+    const r = await ds2Transact(ds2Frame(0x12, [0x90, 0x42, 0x4D, 0x57, nonce]));
+    const p = ds2Parse(r);
+    if (p.ok && p.payload.length === 1) return;        // still logged in from before
+    if (r[0] === 0x12 && r[2] === 0xA0) {
+      // In programming mode the DME can stop one byte short of the end of this reply. It then loses the next
+      // byte it receives, sending what was left instead, and one more after that. So give it bytes to lose, not the start
+      // of the key, until nothing more comes back.
+      if (!p.ok) for (let i = 0; i < 40; i++) { await sleep(60); if (!(await ds2Transact(Uint8Array.of(0x00), 400)).length) break; }
+      await sleep(60);
+      break;
+    }
+    if (t === 60) throw new Error("the DME refused the login request. Turn the ignition off for 10 seconds, turn it on again and retry");
+    if (!t) say("  waiting until the DME accepts a login (up to a minute)..."); await sleep(1000);
+  }
+  if (!ds2Parse(await ds2Transact(ds2Frame(0x12, [0x90, ...key]))).ok) throw new Error("the DME did not accept the login key");
+}
+// One 07 command. Returns the status byte, null if no valid reply came, or "login" if the DME refused the command.
+async function m52Flash(sub, a, n, data, timeoutMs) {
+  const p = ds2Parse(await ds2Transact(ds2Frame(0x12, [0x07, sub, ...m52At(a), n, ...data]), timeoutMs));
+  if (!p.ok) return p.ack === 0xA2 ? "login" : null;
+  return p.payload.length === 6 && p.payload[0] === sub ? p.payload[5] : null;
+}
+async function m52Program(drv, a, data) {
+  for (let t = 0; t < 4; t++) {
+    const st = await m52Flash(0x02, a, data.length, data);
+    if (st === 1) return;
+    if (st === 6) throw new M52VoltageError();
+    if (st === "login") { await m52Login(drv); continue; }
+    await sleep(300);                                  // lost or bad reply: see whether the bytes are there anyway
+    const got = await m52Read(drv, a, data.length);
+    if (data.every((v, i) => got[i] === v)) return;
+  }
+  throw new Error("could not write at " + hx(a));
+}
+// Bring these ranges to `want`, writing only bytes that differ, and read them back. false = it needs another erase.
+async function m52Fill(drv, want, ranges) {
+  for (let round = 0; round < 3; round++) {
+    let left = 0;
+    for (const [a, b] of ranges) {
+      const cur = await m52Read(drv, a, b - a + 1), w = want.subarray(a - M52_CAL, b + 1 - M52_CAL), need = i => cur[i] !== w[i] || cur[i + 1] !== w[i + 1];
+      if (w.some((v, i) => (cur[i] & v) !== v)) return false;                                 // flash writes can only clear bits
+      for (let i = 0; i < w.length;) {
+        if (!need(i)) { i += 2; continue; }
+        let n = 2; while (n < 118 && i + n < w.length && need(i + n)) n += 2;
+        await m52Program(drv, a + i, [...w.subarray(i, i + n)]); left += n; i += n;
+        status(`Writing ${hx(a + i)}`);
+      }
+    }
+    if (!left) return true;                            // a full read with nothing to write: it matches
+  }
+  return false;
+}
+const M52_VOLTAGE_HELP = "The DME needs 12 V on pin 60 (marked \"Progr. VPP\" on the bench pinout) while it is being written. On cars with the round 20-pin plug under the bonnet, BMW wires that pin to pin 18 of the plug, and 12 V is on pin 14. Add a 1 A fuse, connect it only for the write, and check the pins on your own car's diagram first.";
+async function m52Run(drv) {
+  const wr = WRITE_M52;
+  if ($("flMode").value !== "cal") { say('The M5.2 writer writes the calibration only. Set Scope to "Calibration only".'); return; }
+  if (detectVersion(flFw).family !== "M5.2") { say("Write refused: this file is not recognised as an M5.2 image."); return; }
+  say(wr);
+  if (!ask(`WRITE THE CALIBRATION OF ${drv.name}\n\n${wr}\n\nThis has been tested on an emulated DME, never on a real one. It can leave the ECU unable to start. Proceed?`)) { say("Cancelled."); return; }
+  if (port instanceof FtdiUsbPort && !ask("You are writing from a phone. This has not been proven on a real ECU.\n\nCharge the phone, turn on Do Not Disturb and keep this page on screen.\n\nWrite from the phone anyway?")) { say("Cancelled. Nothing was written."); return; }
+  flBusy = true; flAbort = false; $("flWrite").disabled = true; $("flAbort").disabled = false;
+  let erased = false, healthy = true;
+  try {
+    status("Checking the DME"); say("Checking that this DME has the flash routine this page knows...");
+    if (await sha256Bytes(await m52Read(drv, 0x2200, 0x1E00)) !== drv.m52Write.rom) { say("Stopped: this DME's built-in flash routine is not the one this page knows. Nothing was written."); status("Stopped"); return; }
+    say("  it matches.");
+    status("Backup"); say("Reading a backup first (about 3 minutes)...");
+    const ecu = await obdReadImage(drv, "full"), url = URL.createObjectURL(new Blob([ecu], { type: "application/octet-stream" }));
+    const an = document.createElement("a"); an.href = url; an.download = `m5.2_backup_${Date.now()}.bin`; an.click(); URL.revokeObjectURL(url);
+    say("Backup saved to downloads. SHA-256 " + await sha256Bytes(ecu));
+    healthy = csStatus(ecu).length > 1 && csStatus(ecu).every(x => x.layoutOk && x.ok);
+    const t = m52Target(flFw, ecu);
+    if (t.stop) { say(`Stopped: ${t.stop}. Nothing was written.`); status("Stopped"); return; }
+    if (!healthy) say("This DME's calibration is incomplete or has a wrong checksum, so this backup is NOT a good file to restore. Keep your earlier read.");
+    say(t.keep ? "The DME keeps its own id and coding block (0xBD14-0xBFFF); the file's copy is not used." : "The DME's own id and coding block was lost when an earlier write was cut off, so the file's copy will be written. Use a file made from a read of this same DME.");
+    const diff = t.want.reduce((n, v, i) => n + (v !== ecu[M52_CAL + i] ? 1 : 0), 0);
+    if (!diff) { say("The DME already holds this calibration. Nothing to write."); status("Nothing to write"); return; }
+    if (!ask(`${healthy ? "A backup was just downloaded. Confirm it saved and keep it safe." : "This DME's calibration is not complete, so keep your earlier good read."}\n\n${diff} bytes will change. Continue to erase and write?`)) { say("Stopped after the backup. Nothing was written."); status("Stopped"); return; }
+    if (flAbort) throw new Error("aborted");
+
+    status("Login"); say("Logging in..."); await m52Login(drv); say("  accepted.");
+    // Write a word that is already there. It changes nothing, but the DME switches the programming voltage on and reports it.
+    let p = 0xBC40; while (p > M52_CAL && (ecu[p] !== 0xFF || ecu[p + 1] !== 0xFF)) p -= 2;
+    say("Testing the programming voltage (this changes nothing)...");
+    const v = await m52Flash(0x02, p, 2, [ecu[p], ecu[p + 1]]);
+    if (v === 6) throw new M52VoltageError();
+    if (v === "login") throw new Error("the DME refused to write. The engine must be off");
+    if (v !== 1) throw new Error("the voltage test failed: " + (M52_STATUS[v] || "no valid reply"));
+    say("  voltage is present."); if (flAbort) throw new Error("aborted");
+
+    $("flAbort").disabled = true;                      // stopping from here on would only leave it incomplete
+    for (let round = 0; ; round++) {
+      status("Erasing"); say("Erasing the calibration. This can take up to a minute. Do not touch the ignition or the cable...");
+      erased = true;
+      let st = await m52Flash(0x06, M52_CAL, 0, [], 90000);
+      if (st === "login") {                            // it refuses a second erase until the first one has been closed with 0F
+        await m52Flash(0x0F, M52_CAL, 0, [], 5000); await m52Login(drv); st = await m52Flash(0x06, M52_CAL, 0, [], 90000);
+      }
+      if (st === 6) throw new M52VoltageError();
+      if (st !== 1) say(`  the DME answered: ${M52_STATUS[st] || (st === "login" ? "refused" : "no valid reply")}. Reading the area to see what happened...`);
+      flAbort = false; say("Writing and reading back...");
+      if (await m52Fill(drv, t.want, M52_MAIN) && await m52Fill(drv, t.want, M52_LAST)) break;
+      if (round === 1) throw new Error("the calibration did not read back correctly after two erases");
+      say("  some bytes need another erase; starting over.");
+    }
+    say("  all 16 KB read back correctly.");
+    status("Final check"); const fin = await m52Flash(0x0F, M52_CAL, 0, [], 5000);
+    if (fin !== 1) throw new Error("the DME's final check failed: " + (M52_STATUS[fin] || (fin === null ? "no valid reply" : "status " + fin)));
+    // 0A is the DME's own checksum test: the first reply is "working on it", a repeat gives the result (0 = all correct)
+    let own = null; for (let i = 0; i < 12 && own === null; i++) { const q = ds2Parse(await ds2Transact(ds2Frame(0x12, [0x0A]), 5000)); if (q.ok && q.payload.length === 1) own = q.payload[0]; else await sleep(1000); }
+    if (own) throw new Error("the DME's own checksum test reports an error (" + h16(own) + ")");
+    say(own === 0 ? "  the DME's own checksum test is all correct." : "  the DME did not answer its checksum test, but the read-back was correct.");
+    say("Calibration written. Remove the programming voltage, turn the ignition off for 10 seconds, then on. Read the fault memory and live values before you start the engine.");
+    status("Write OK");
+  } catch (e) {
+    say("WRITE ERROR: " + e.message);
+    if (e instanceof M52VoltageError) say(M52_VOLTAGE_HELP);
+    if (!erased) say(healthy ? "Nothing was erased. The DME still has its old calibration. Turn the ignition off for 10 seconds before trying again." : "Nothing was erased this time, but the calibration is still incomplete from before. Turn the ignition off for 10 seconds, then try again.");
+    else say(`The calibration may be incomplete, so the engine will not start yet. The program is untouched. Leave the cable and the 12 V supply on${e instanceof M52VoltageError ? ", fix the programming voltage" : ""} and press "Write to ECU" again with the same file. If the power has gone off, switch it back on: the DME should wait in programming mode.`);
+    status("Write failed");
+  } finally { flBusy = false; $("flAbort").disabled = true; flRefresh(); }
+}
+const WRITE_M52 = "Before you start: this is a spare DME or you can do without the car; the engine is off; a battery charger or bench supply holds 12-14 V; 12 V is on the DME's programming pin (60); the laptop is plugged in and will not sleep. Don't turn the engine by hand or starter during the write.";
+
 // ---- OBD cable flash (MS43 over DS2; MS45 over KWP) ------------------------
 async function flRun() {
   const drv = activeDriver();
@@ -4159,6 +4325,7 @@ async function flRun() {
   if (!chk.ready) { say("Write refused — driver incomplete: " + chk.miss.join(", ") + "."); return; }
   if (!flFw || flFw.length !== drv.size) { say(`Choose a valid ${drv.size}-byte ${drv.name} image first.`); return; }
 
+  if (drv.m52Write) return m52Run(drv);
   let ranges;
   try { ranges = drvWriteRanges(drv, $("flMode").value); }
   catch (e) { say("Write refused: " + e.message); return; }
@@ -4385,12 +4552,15 @@ async function ds2MemRead(ecuAddr, addr, len) {
 }
 // Read for drivers with ds2Read (M5.2): small requests, each reply checked in full (length, checksum, positive ack), and
 // a failed request repeated. The only command sent is 06, the memory read.
+// The M5.2 sends a long reply in pieces of 36 bytes, and in programming mode its send loop can cut off a last piece of more
+// than about 10 bytes. So ask only for sizes that fit one piece or leave a short last one.
+function m52ReadSize(n) { const k = Math.floor((n + 3) / 36); return n <= 32 || n + 4 - 36 * k <= 8 ? n : 36 * k - 1; }
 async function ds2ReadChecked(rd, addr, len) {
   const out = new Uint8Array(len);
   let step = rd.step || 0, tries = 0;                  // the size that worked last time is kept for the next range
   for (let off = 0; off < len;) {
     if (flAbort) throw new Error("aborted");
-    const n = Math.min(rd.chunks[step], len - off), a = addr + off;
+    const n = m52ReadSize(Math.min(rd.chunks[step], len - off)), a = addr + off;
     const p = ds2Parse(await ds2Transact(ds2Frame(rd.addr, [0x06, 0x00, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, n])));
     if (p.ok && p.payload.length === n) { out.set(p.payload, off); off += n; tries = 0; status(`Reading ${off}/${len}`); continue; }
     const why = p.ok ? `${p.payload.length} data bytes instead of ${n}` : p.why, refused = p.ack !== undefined && !p.ok;
