@@ -57,6 +57,11 @@ pin 60. With pin 60 disconnected one try gave no valid reply and the next gave s
 With the new test on the same DME: pin 60 off gave status `2` and the word stayed blank, pin 60 on and the word was written. So pin 60 is needed,
 and the test sees the difference. It does not measure how much margin the voltage has.
 
+**First real write, same DME, failed at the erase.** `07 06` ended with status `2` twice and nothing was written. Afterwards the spare page was blank
+(the test words were gone) and held no copy of the id block. The emulator gives the same picture if the erase of the spare page works but the flash
+reports an error at the end: the ROM then stops (`0x36BB`) before it touches `0x8000`. Status `2` on an erase is an error bit or no end after 30 s
+(`0x23B1`, `0x241C`). The cause is not known yet. The page now stops after such an answer, logs the time and raw reply, and compares the area with the backup.
+
 Not known: whether an M44 car has pin 18 wired, and the exact voltage limits.
 
 ## Three traps
