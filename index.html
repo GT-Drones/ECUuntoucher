@@ -154,7 +154,7 @@
   </script>
   <!-- ===== end acceptance gate ===== -->
 <div class="win">
-  <h1 class="title">BMW DME Toolbox</h1>
+  <h1 class="title">BMW DME Toolbox <span style="font-size:13px;font-weight:normal;opacity:.7">v2.0 beta</span></h1>
   <div class="app">
     <nav class="sidebar">
       <div class="ecuType"><fieldset>
@@ -250,9 +250,9 @@
         <button id="tuneUndo" disabled>Undo</button><button id="tuneRedo" disabled>Redo</button><button id="mapReset">Discard edits</button><button id="tuneShow">List all changes</button><button id="tuneHelp">How to use this</button>
         <span id="tuneFileInfo">No file open</span></div>
       <div id="tuneMsg" role="status">Open the .bin file you read from your ECU. The matching map definition is found for you.</div>
-      <div id="tunePreset"><b>MS43 performance preset, 3.0 (M54B30):</b> <button id="presetApply">Apply preset</button>
-        <label for="presetAuto"><input type="checkbox" id="presetAuto"> Apply automatically, now and to each MS43 file I open</label>
-        <div class="note">Sets ignition timing, full-load fuel, throttle response, VANOS, the manual rev limit and the coolant target to the values of a tuned 3.0. Not proven on your engine: use premium fuel, and check mixture and knock.</div></div>
+      <div id="tunePreset" style="display:none"><b id="presetTitle">MS43 performance preset, 3.0 (M54B30):</b> <button id="presetApply">Apply preset</button>
+        <label for="presetAuto"><input type="checkbox" id="presetAuto"> <span id="presetAutoLabel">Apply automatically, now and to each MS43 file I open</span></label>
+        <div class="note" id="presetNote">Sets ignition timing, full-load fuel, throttle response, VANOS, the manual rev limit and the coolant target to the values of a tuned 3.0. Not proven on your engine: use premium fuel, and check mixture and knock.</div></div>
       <details id="tuneDefs"><summary>Map definition: <span id="tuneDefInfo">none loaded</span></summary>
       <div style="margin-top:4px"><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
         <button id="xdfBuiltinLoad">Load</button><button id="xdfFind">Find best match</button></div>
@@ -461,6 +461,15 @@
           <li><b>When it refuses:</b> on a 2.2 or 2.5, or if the fuel or airflow maps aren't the factory 3.0 ones. The values are for that engine only.</li>
         </ul>
         <p class="warn"><b>The preset has not been proven on your engine.</b> It adds timing and gives less full-load fuel near the rev limit than stock. Use premium fuel, and check the full-load mixture with a wideband and log knock before you drive it hard.</p>
+
+        <h2>The M5.2 performance preset</h2>
+        <p>The same "Apply preset" button puts a tuned Bosch M5.2 (M44) calibration into your open M5.2 file when an M5.2 map definition is loaded (the page loads one for you when the file is recognised). It changes only the calibration; the id/coding block and the auto/manual configuration byte are left alone. Nothing reaches the ECU until you save the file and write it, and the calibration checksum is corrected on save.</p>
+        <ul>
+          <li><b>What it changes:</b> the part-throttle and full-load fuel scalars, several ignition tables (base ECT/IAT compensation, full load, optimal and part load) and the manual rev limit (raised to 6600 rpm, including the limit used when the vehicle-speed signal is lost).</li>
+          <li><b>What it leaves alone:</b> the id and coding block, the auto/manual and rear-O2 configuration byte, and everything outside the calibration.</li>
+          <li><b>When it refuses:</b> unless every map it would change still holds a known factory value. A different software version, or a file already modified in those maps, is refused rather than part-written, because the other versions' values differ.</li>
+        </ul>
+        <p class="warn"><b>The M5.2 preset is unproven and its original author is unknown.</b> It came from a public read, has been applied only on the bench with the engine not run, and writing an M5.2 over the cable is itself proven on only one bench DME. Treat it as a starting point: use premium fuel, and check mixture and log knock before driving it hard.</p>
 
         <h2>Basic tuning: the maps a tune usually changes</h2>
         <p>Basic holds the maps that set air, fuel, spark or boost directly, for power or response. On the MS42 and MS43 it also holds the VANOS, coolant, idle, rev-limit, speed-limit and monitor settings that street tunes change. Your ECU may not have all of them.</p>
@@ -969,7 +978,7 @@ async function runInspect(bytes, name, hashStr) {
   say("SHA-256: " + (hashStr || await sha256Bytes(dump)));
   reportVersion(detectVersion(dump), dump);
   if (work && workSrc && changedRanges(workSrc, work).length) say("Note: the map edits made on the previous file were not carried over to this one.");
-  work = null; cur = null; tuneReset(); $("tuneFileInfo").textContent = name;
+  work = null; cur = null; tuneReset(); $("tuneFileInfo").textContent = name; presetRefresh();
   if (dump.length !== MS42.size) {
     say("Size is not 512 KB (0x80000), so the section layout doesn't apply. The hex viewer still works.");
     renderHex(); return;
@@ -2695,7 +2704,7 @@ async function tuneMatch() {
     await catReady;
     const d = dump, sure = await xdfFindBest();
     if (sure && d === dump) await xdfLoadBuiltin();
-    if (sure && xdf && xdf.warnedFor === dump) { $("tuneDefs").open = false; $("tuneMsg").textContent = `${dumpName} is open. Pick a map on the left.`; if ($("presetAuto").checked && detectVersion(dump).family === "MS43") await presetApply(); }
+    if (sure && xdf && xdf.warnedFor === dump) { $("tuneDefs").open = false; $("tuneMsg").textContent = `${dumpName} is open. Pick a map on the left.`; presetRefresh(); if ($("presetAuto").checked && PRESETS[detectVersion(dump).family]) await presetApply(); }
     else {
       xdf = null; cur = null; tuneClose(); xdfRefresh(); $("tuneDefInfo").textContent = "none loaded"; $("tuneDefs").open = true;
       $("tuneMsg").textContent = "No definition clearly matches this file, so none was loaded. The log below says why. You can pick one yourself under Map definition.";
@@ -3063,45 +3072,87 @@ function tuneImport(text, name) {
   tuneShowChanges();
   return true;
 }
-// ---------- Tuning: the MS43 performance preset (tunes/ms43_m54b30_performance.json, made by tools/build_ms43_preset.js) ----------
-// It writes the values of a tuned 3.0, so it is refused unless the file's own fuel and airflow maps are the factory 3.0 ones: a 2.2 or 2.5 needs other values.
-let presetDoc = null;
+// ---------- Tuning: the performance presets (tunes/*.json, made by tools/build_*_preset.js) ----------
+// MS43 (tunes/ms43_m54b30_performance.json): writes the values of a tuned 3.0, refused unless the file's own fuel and airflow maps are the
+//   factory 3.0 ones (a 2.2 or 2.5 needs other values). An "engine" signature gates it.
+// M5.2 (tunes/m52_40008106_performance.json): writes a tuned M5.2 (M44) calibration. It has no signature maps, so every map it touches must
+//   currently hold a known factory value ("from"); anything else means another software version or an already-modified file and it refuses.
+//   The tune's original author is unknown (it came from a public read), and it has not been run on an engine.
+const PRESETS = {
+  MS43: {
+    file: "tunes/ms43_m54b30_performance.json", strict: false,
+    title: "MS43 performance preset, 3.0 (M54B30):",
+    autoLabel: "Apply automatically, now and to each MS43 file I open",
+    note: "Sets ignition timing, full-load fuel, throttle response, VANOS, the manual rev limit and the coolant target to the values of a tuned 3.0. Not proven on your engine: use premium fuel, and check mixture and knock.",
+    ready(v, d) {
+      const sw = v.family === "MS43" ? ms4xSoftware(d) : null;
+      if (!sw) return `it is for the MS43, and this file is ${v.family || "not recognised"}.`;
+      if (!xdf || xdf.ms4x !== sw) return `load the built-in definition for software ${sw} first ("Find best match", then "Load").`;
+      return null;
+    },
+    ok(v, d) { return v.family === "MS43" && !!xdf && xdf.ms4x === ms4xSoftware(d); }
+  },
+  "M5.2": {
+    file: "tunes/m52_40008106_performance.json", strict: true,
+    title: "M5.2 performance preset (M44):",
+    autoLabel: "Apply automatically, now and to each M5.2 file I open",
+    note: "Sets part-throttle and full-load fuel, ignition timing and the manual rev limit to a tuned M5.2's values. Author unknown, and not proven on a running engine: use premium fuel, and check mixture and knock.",
+    ready(v, d) {
+      if (v.family !== "M5.2") return `it is for the Bosch M5.2, and this file is ${v.family || "not recognised"}.`;
+      if (!xdf || xdf.fullSize !== 0x20000 || xdf.mss) return `load an M5.2 map definition first ("Find best match", then "Load").`;
+      return null;
+    },
+    ok(v, d) { return v.family === "M5.2" && !!xdf && xdf.fullSize === 0x20000 && !xdf.mss; }
+  }
+};
+let presetDoc = null, presetDocFam = null;
 const presetModel = (title, d) => { const it = xdf.items.find(x => x.title === title); return it ? buildModel(it, d) : null; };
 const presetShape = m => ({ rows: m.rows, cols: m.cols, bits: m.sp.bits, signed: m.sp.signed, step: [m.math.f(0), m.math.f(1)], xs: m.xs, ys: m.ys });
 const presetRaw = (m, d) => { const o = []; for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) o.push(cellValue(m, r, c, d).raw); return o; };
+function presetRefresh() {
+  const el = $("tunePreset"); if (!el) return;
+  const fam = dump ? detectVersion(dump).family : null, p = fam && PRESETS[fam];
+  el.style.display = p ? "" : "none";
+  if (!p) return;
+  $("presetTitle").textContent = p.title;
+  $("presetAutoLabel").textContent = p.autoLabel;
+  $("presetNote").textContent = p.note;
+}
 async function presetApply() {
   const no = why => { say(`Preset not applied: ${why} Nothing was changed.`); return false; };
   const d = dump;
-  if (!d) return no("open your MS43 file first.");
-  const v = detectVersion(d), sw = v.family === "MS43" ? ms4xSoftware(d) : null;
-  if (!sw) return no(`it is for the MS43, and this file is ${v.family || "not recognised"}.`);
-  if (!xdf || xdf.ms4x !== sw) return no(`load the built-in definition for software ${sw} first ("Find best match", then "Load").`);
+  if (!d) return no("open your ECU file first.");
+  const v = detectVersion(d), p = PRESETS[v.family];
+  if (!p) return no(`there is no built-in performance preset for ${v.family || "this file"}.`);
+  const err = p.ready(v, d); if (err) return no(err);
+  if (presetDocFam !== v.family) presetDoc = null;
   if (!presetDoc) try {
-    const r = await fetch("tunes/ms43_m54b30_performance.json"); if (!r.ok) throw new Error("HTTP " + r.status);
-    presetDoc = await r.json();
+    const r = await fetch(p.file); if (!r.ok) throw new Error("HTTP " + r.status);
+    presetDoc = await r.json(); presetDocFam = v.family;
   } catch (e) { return no(`its values couldn't be loaded (${e.message}).`); }
-  if (d !== dump || !xdf || xdf.ms4x !== sw || !ensureWork()) return false;     // another file was opened meanwhile
+  if (d !== dump || !p.ok(v, d) || !ensureWork()) return false;     // another file was opened meanwhile
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), fits = (e, m) => { if (!m || !m.editable) return false; const s = presetShape(m); return Object.keys(s).every(k => same(s[k], e[k])); };
-  for (const e of presetDoc.engine) {
+  for (const e of (presetDoc.engine || [])) {
     const m = presetModel(e.title, workSrc);
     if (!fits(e, m) || !same(presetRaw(m, workSrc), e.raw)) return no(`it is only for a 3.0 (M54B30) with the factory fuel and airflow maps, and ${e.title} in this file is different. The file is for a 2.2 or 2.5, or its fuel maps were changed.`);
   }
   const jobs = presetDoc.maps.map(e => [e, presetModel(e.title, work)]), odd = jobs.find(([e, m]) => !fits(e, m));
   if (odd) return no(`the size, scaling or axes of ${odd[0].title} are different in this file.`);
   const other = jobs.filter(([e, m]) => { const was = presetRaw(m, workSrc); return !same(was, e.to) && !e.from.some(f => same(was, f)); }).map(([e]) => e.title);
+  if (p.strict && other.length) return no(`${other[0]} in this file holds neither a known factory value nor the preset's, so it is a different software version or already modified. This preset is only for ${presetDoc.name}.`);
   const before = work.slice(); let n = 0;
   for (const [e, m] of jobs) {
     if (!same(presetRaw(m, work), e.to)) n++;
     e.to.forEach((raw, i) => writeRaw(work, cellAddr(m, Math.floor(i / m.cols), i % m.cols), m.sp.bits, m.sp.lsb, raw));
   }
-  if (!tuneCommit("MS43 performance preset", before)) { say("This file already holds all the preset's values. Nothing was changed."); return true; }
-  if (other.length) say(`Note: ${other.length} of these maps did not hold factory 3.0 values before: ${other.join(", ")}. The preset replaced them.`);
-  say(`Preset applied: ${n} maps changed. Check the list below, then press "Save edited file". Undo takes the preset out again.`);
+  if (!tuneCommit(presetDoc.name || `${v.family} performance preset`, before)) { say("This file already holds all the preset's values. Nothing was changed."); return true; }
+  if (!p.strict && other.length) say(`Note: ${other.length} of these maps did not hold factory values before: ${other.join(", ")}. The preset replaced them.`);
+  say(`Preset applied: ${n} maps changed. The calibration checksum is corrected when you save. Check the list below, then press "Save edited file". Undo takes the preset out again.`);
   tuneShowChanges();
   return true;
 }
 $("presetApply").onclick = presetApply;
-$("presetAuto").onchange = () => { if ($("presetAuto").checked && dump && !matching) presetApply(); };
+$("presetAuto").onchange = () => { if ($("presetAuto").checked && dump && PRESETS[detectVersion(dump).family] && !matching) presetApply(); };
 function ensureWork() {
   if (!dump) { say("Inspect a dump first; the map viewer reads from it."); return false; }
   if (!work || workSrc !== dump) { work = dump.slice(); workSrc = dump; tuneReset(); }
@@ -3838,7 +3889,7 @@ const FLASH_DRIVERS = {
     note: "DS2 ECU. Read, edit and correct checksums here, write on the bench."
   },
 
-  // ---- Bosch M5.2 / M5.2.1 (M44). DS2 flash IS decoded; kept bench + inert. --
+  // ---- Bosch M5.2 / M5.2.1 (M44). DS2 cable calibration write is ENABLED at the owner's request; proven once on a bench DME (engine not run). --
   "m5.2": {
     name: "Bosch Motronic M5.2 / M5.2.1 (M44)",
     transport: "ds2-obd",

@@ -1444,6 +1444,208 @@ def cmd_maps(a):
     print(f"\n{total} Basic maps" + (f", {changed} differ. Maps outside this list can differ too: use `diff` or the page." if other is not None else "."))
 
 
+# ---------------------------------------------------------------- performance presets
+# Applies a bundled preset (tunes/*.json, made by tools/build_*_preset.js) to a bin file offline and fixes
+# the calibration checksum, then writes a new file. This never talks to an ECU. Map cells are resolved from
+# the same built-in XDF definitions and the same addressing rules as the web page (see buildModel/cellAddr/xl
+# in index.html): the output is byte-for-byte identical to the page's "Apply preset".
+PRESET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tunes")
+PRESET_INDEX = {"MS43": "ms43_m54b30_performance.json", "M5.2": "m52_40008106_performance.json"}
+
+
+def _xdf_item(root, title):
+    for el in root:
+        if el.tag in ("XDFTABLE", "XDFCONSTANT", "XDFFLAG") and (el.findtext("title") or "").strip() == title:
+            return el
+    return None
+
+
+def _z_emb(el):
+    if el.tag == "XDFTABLE":
+        z = next((a for a in el.findall("XDFAXIS") if a.get("id") == "z"), None)
+        return z.find("EMBEDDEDDATA") if z is not None else None
+    return el.find("EMBEDDEDDATA")
+
+
+def _default_lsb(root):
+    df = root.find("XDFHEADER/DEFAULTS")
+    return (df.get("lsbfirst") != "0") if df is not None else True
+
+
+def _seg_remap(a, seg, seg_on):
+    if seg_on and seg:
+        for frm, ln, to in seg:
+            if frm <= a < frm + ln:
+                return a - frm + to
+    return a
+
+
+def _read_raw(d, off, bits, signed, lsb):
+    n = bits // 8
+    if off < 0 or off + n > len(d):
+        return None
+    v = sum(d[off + (i if lsb else n - 1 - i)] << (8 * i) for i in range(n))
+    if signed and v >= (1 << (bits - 1)):
+        v -= (1 << bits)
+    return v
+
+
+def _write_raw(d, off, bits, signed, lsb, raw):
+    n = bits // 8
+    v = raw + (1 << bits) if raw < 0 else raw
+    for i in range(n):
+        d[off + (i if lsb else n - 1 - i)] = (v >> (8 * i)) & 0xFF
+
+
+def _resolve_map(root, base, seg, seg_on, deflsb, m):
+    """Cell offsets for preset map m, in the page's row-major i-order, or (None, reason)."""
+    el = _xdf_item(root, m["title"])
+    if el is None:
+        return None, f"the definition has no map called {m['title']}"
+    emb = _z_emb(el)
+    if emb is None or emb.get("mmedaddress") is None:
+        return None, f"{m['title']} has no stored address in the definition"
+    flags = int(emb.get("mmedtypeflags") or "0", 0)
+    bits = int(emb.get("mmedelementsizebits") or "8", 0)
+    if bits != m["bits"]:
+        return None, f"{m['title']} is {bits}-bit in the definition but the preset expects {m['bits']}-bit"
+    addr = _seg_remap(int(emb.get("mmedaddress"), 0) + base, seg, seg_on)
+    signed, lsb = bool(flags & 1), (True if (flags & 2) else deflsb)
+    col_major = emb.get("popbycol") == "1"
+    rows, cols, els = m["rows"], m["cols"], bits // 8
+    cells = []
+    for i in range(rows * cols):
+        r, c = divmod(i, cols)
+        j = (c * rows + r) if col_major else (r * cols + c)
+        cells.append((addr + j * els, bits, signed, lsb))
+    return cells, None
+
+
+def _preset_defs(d, v):
+    """Candidate (entry, root, base, seg, seg_on, deflsb) definitions for this file's family."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xdf")
+    try:
+        with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
+            idx = json.load(f)
+    except OSError as e:
+        sys.exit(f"Can't read the map definitions: {e}. Keep the xdf folder beside ecutool.py.")
+
+    def root_of(entry):
+        with gzip.open(os.path.join(folder, entry["file"])) as fh:
+            return ET.fromstring(fh.read())
+
+    fam = v["family"]
+    if fam == "MS43":
+        ent = next((e for e in idx if e.get("ms4x") == v["cal_ver"]), None)
+        if ent is None:
+            return []
+        root = root_of(ent)
+        return [(ent, root, ent.get("base512", 0) if len(d) == 0x80000 else 0, None, False, _default_lsb(root))]
+    if fam == "M5.2":
+        out = []
+        for e in idx:
+            full = e.get("full")
+            if not full or e.get("mss") or e.get("binSize") != 16384 or "M5.2" not in e.get("file", ""):
+                continue
+            root = root_of(e)
+            out.append((e, root, 0, full["seg"], len(d) == full["size"], _default_lsb(root)))
+        return out
+    return []
+
+
+def cmd_preset(a):
+    d = bytearray(open(a.file, "rb").read())
+    v = detect_version(bytes(d))
+    fam = v["family"]
+    if fam not in PRESET_INDEX:
+        sys.exit(f"There is no built-in performance preset for {fam or 'this file'}. "
+                 f"Presets exist for {', '.join(PRESET_INDEX)}.")
+    if fam == "MS43" and len(d) != 0x80000:
+        sys.exit("The MS43 preset needs a full 512 KB read.")
+    try:
+        with open(os.path.join(PRESET_DIR, PRESET_INDEX[fam]), encoding="utf-8") as f:
+            doc = json.load(f)
+    except OSError as e:
+        sys.exit(f"Can't read the preset: {e}. Keep the tunes folder beside ecutool.py.")
+
+    cands = _preset_defs(bytes(d), v)
+    if not cands:
+        sys.exit(f"No built-in {fam} definition matches this file, so the preset can't be placed.")
+
+    strict = "engine" not in doc
+    resolvable, first_problem = [], None
+    for ent, root, base, seg, seg_on, deflsb in cands:
+        resolved, problem = {}, None
+        for e in list(doc.get("engine", [])) + doc["maps"]:
+            cells, why = _resolve_map(root, base, seg, seg_on, deflsb, e)
+            if cells is None:
+                problem = (ent["name"], why)
+                break
+            resolved[id(e)] = cells
+        if problem:
+            first_problem = first_problem or problem
+            continue
+        others = [e["title"] for e in doc["maps"]
+                  if (lambda raw: raw != e["to"] and not any(raw == f for f in e["from"]))(
+                      [_read_raw(d, *c) for c in resolved[id(e)]])]
+        resolvable.append((len(doc["maps"]) - len(others), ent, root, resolved, others))
+    if not resolvable:
+        nm, why = first_problem
+        sys.exit(f"The preset can't be placed (definition {nm}): {why}.")
+    resolvable.sort(key=lambda t: t[0], reverse=True)
+    _, ent, root, resolved, others = resolvable[0]
+
+    for e in doc.get("engine", []):
+        if [_read_raw(d, *c) for c in resolved[id(e)]] != e["raw"]:
+            sys.exit(f"Preset refused: this file's {e['title']} is not the factory value the preset expects, so it is "
+                     "a different engine or version. The MS43 preset is only for a 3.0 (M54B30) with the factory "
+                     "fuel and airflow maps.")
+    if strict and others:
+        sys.exit(f"Preset refused: {others[0]} holds neither a known factory value nor the preset's, so this is a "
+                 f"different software version or an already-modified file. This preset is only for {doc['name']}.")
+
+    n = 0
+    for e in doc["maps"]:
+        cells = resolved[id(e)]
+        if [_read_raw(d, *c) for c in cells] != e["to"]:
+            n += 1
+        for (off, bits, signed, lsb), raw in zip(cells, e["to"]):
+            _write_raw(d, off, bits, signed, lsb, raw)
+    if n == 0:
+        print("This file already holds all the preset's values. Nothing to do.")
+        return
+
+    # Correct the calibration checksums only (blocks named "Calibration" plus any flagged "cal", e.g. M5.2 "Data 2"),
+    # exactly as `checksum` does without --fix-all. Program/boot checksums are left alone: a tune changes only the cal.
+    before = {b["name"]: ok for b, _, _, ok in cs_status(bytes(d))}
+    cal_block = lambda b: b["name"] == "Calibration" or b.get("cal")
+    for blk in cs_blocks_for(bytes(d)):
+        if not cal_block(blk):
+            continue
+        if not cs_layout_ok(bytes(d), blk):
+            print(f"{blk['name']}: block layout not recognised; checksum NOT corrected.")
+            continue
+        was, calc = cs_stored(d, blk), cs_compute(bytes(d), blk)
+        if was != calc:
+            cs_put(d, blk, calc)
+            print(f"{blk['name']} checksum 0x{was:04X} -> 0x{calc:04X}.")
+    for blk, _, _, ok in cs_status(bytes(d)):
+        if cal_block(blk) and before.get(blk["name"]) and not ok:
+            sys.exit(f"Refusing to save: the result would fail {blk['name']}, which passed before.")
+    if fam == "MS43":
+        print("The two 32-bit _mon addition checksums are preserved as stored, not recomputed. If any monitoring "
+              "(_mon) parameter changed, correct those with a bench-verified tool before flashing.")
+    if others:
+        print(f"Note: {len(others)} map(s) did not hold factory values before and were replaced: {', '.join(others)}.")
+    if os.path.abspath(a.out) == os.path.abspath(a.file):
+        sys.exit("--out must differ from the input; originals are never overwritten.")
+    open(a.out, "wb").write(bytes(d))
+    print(f"{doc['name']}: {n} map(s) changed, definition {ent['name']}.")
+    print(f"Saved {a.out}  SHA-256 {hashlib.sha256(bytes(d)).hexdigest()}")
+    print("Not proven on a running engine" + ("; the tune's original author is unknown" if fam == "M5.2" else "")
+          + ". Use premium fuel, and check mixture and log knock before driving hard.")
+
+
 # ---------------------------------------------------------------- K-line / DS2
 def ds2_frame(addr, data=b"\x00"):
     body = bytes([addr, len(data) + 3]) + bytes(data)
@@ -2126,6 +2328,7 @@ def cmd_eeprom(a):
 
 
 ap = argparse.ArgumentParser(description="BMW DME toolchain (never writes to an ECU over diagnostics; the eeprom command writes an external chip on the bench)")
+ap.add_argument("--version", action="version", version="BMW DME Toolbox (ecutool.py) v2.0 beta")
 sub = ap.add_subparsers(required=True)
 sub.add_parser("profiles").set_defaults(f=cmd_profiles)
 x = sub.add_parser("inspect"); x.add_argument("file"); x.set_defaults(f=cmd_inspect)
@@ -2148,6 +2351,8 @@ x = sub.add_parser("dump"); x.add_argument("profile", choices=PROFILES); x.add_a
 x = sub.add_parser("diff"); x.add_argument("a"); x.add_argument("b"); x.set_defaults(f=cmd_diff)
 x = sub.add_parser("maps", help="list the Basic maps of an MS42 or MS43 file"); x.add_argument("file")
 x.add_argument("--compare", metavar="STOCK.bin"); x.set_defaults(f=cmd_maps)
+x = sub.add_parser("preset", help="apply a built-in performance preset (MS43 or M5.2) to a bin and fix the calibration checksum")
+x.add_argument("file"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_preset)
 x = sub.add_parser("ident"); x.add_argument("--port", required=True); x.set_defaults(f=cmd_ident)
 x = sub.add_parser("live"); x.add_argument("--port", required=True); x.add_argument("--all", action="store_true"); x.set_defaults(f=cmd_live)
 x = sub.add_parser("faults"); x.add_argument("--port", required=True); x.add_argument("--prg"); x.add_argument("--english", action="store_true"); x.set_defaults(f=cmd_faults)
@@ -2167,7 +2372,7 @@ x.set_defaults(f=cmd_eeprom)
 ACCEPT_MARK = os.path.join(os.path.expanduser("~"), ".bmw_dme_toolbox_accepted")
 TERMS = """
 ============================================================================
- BMW DME Toolbox — please read before use (shown once)
+ BMW DME Toolbox v2.0 beta — please read before use (shown once)
 ============================================================================
 DISCLAIMER — USE AT YOUR OWN RISK. This software is provided "AS IS", with no
 warranty of any kind. The author and GT Drones accept NO responsibility and NO
