@@ -28,12 +28,15 @@ backups.
 ## Experimental and unverified features
 
 Several parts of this project are explicitly experimental and have not been
-verified on real hardware, including the OBD flash **write** path (which ships
-inert/disabled), the OBD flash **read** (backup) path, the K-line live-data and
+verified on real hardware, including the OBD flash **write** path (enabled at
+the owner's request for the MS43 full flash, the MS45 calibration and the M5.2
+calibration — the MS43 full flash and the M5.2 calibration have each run once on
+a single bench DME, with the engine not run on them yet, and the MS45 write is
+unproven), the OBD flash **read** (backup) path, the K-line live-data and
 fault-memory functions, the bootloader (BSL) recovery notes, the EEPROM
-programmer firmware, and some map definitions. Treat anything marked
-experimental, unverified or "ships inert" as a starting point to be proven on a
-spare/bench unit — never on a vehicle you depend on.
+programmer firmware, the wireless live-display firmware and hardware, and some
+map definitions. Treat anything marked experimental or unverified as a starting
+point to be proven on a spare/bench unit — never on a vehicle you depend on.
 
 ## Your responsibility
 
