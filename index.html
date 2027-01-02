@@ -465,11 +465,11 @@
         <h2>The M5.2 performance preset</h2>
         <p>The same "Apply preset" button puts a tuned Bosch M5.2 (M44) calibration into your open M5.2 file when an M5.2 map definition is loaded (the page loads one for you when the file is recognised). It changes only the calibration; the id/coding block and the auto/manual configuration byte are left alone. Nothing reaches the ECU until you save the file and write it, and the calibration checksum is corrected on save.</p>
         <ul>
-          <li><b>What it changes:</b> the part-throttle and full-load fuel scalars, several ignition tables (base ECT/IAT compensation, full load, optimal and part load) and the manual rev limit (raised to 6600 rpm, including the limit used when the vehicle-speed signal is lost).</li>
+          <li><b>What it changes:</b> the part-throttle fuel scalars, several ignition tables (base ECT/IAT compensation, full load, optimal and part load) and the manual rev limit (raised to 6600 rpm, including the limit used when the vehicle-speed signal is lost).</li>
           <li><b>What it leaves alone:</b> the id and coding block, the auto/manual and rear-O2 configuration byte, and everything outside the calibration.</li>
           <li><b>When it refuses:</b> unless every map it would change still holds a known factory value. A different software version, or a file already modified in those maps, is refused rather than part-written, because the other versions' values differ.</li>
         </ul>
-        <p class="warn"><b>The M5.2 preset is unproven and its original author is unknown.</b> It came from a public read, has been applied only on the bench with the engine not run, and writing an M5.2 over the cable is itself proven on only one bench DME. Treat it as a starting point: use premium fuel, and check mixture and log knock before driving it hard.</p>
+        <p class="warn"><b>The M5.2 preset is unproven and its original author is unknown.</b> It was read over the cable from an already-tuned ECU, has been applied only on the bench with the engine not run, and writing an M5.2 over the cable is itself proven on only one bench DME. Treat it as a starting point: use premium fuel, and check mixture and log knock before driving it hard.</p>
 
         <h2>Basic tuning: the maps a tune usually changes</h2>
         <p>Basic holds the maps that set air, fuel, spark or boost directly, for power or response. On the MS42 and MS43 it also holds the VANOS, coolant, idle, rev-limit, speed-limit and monitor settings that street tunes change. Your ECU may not have all of them.</p>
@@ -3077,7 +3077,7 @@ function tuneImport(text, name) {
 //   factory 3.0 ones (a 2.2 or 2.5 needs other values). An "engine" signature gates it.
 // M5.2 (tunes/m52_40008106_performance.json): writes a tuned M5.2 (M44) calibration. It has no signature maps, so every map it touches must
 //   currently hold a known factory value ("from"); anything else means another software version or an already-modified file and it refuses.
-//   The tune's original author is unknown (it came from a public read), and it has not been run on an engine.
+//   The tune's original author is unknown (it was read over the cable from an already-tuned ECU), and it has not been run on an engine.
 const PRESETS = {
   MS43: {
     file: "tunes/ms43_m54b30_performance.json", strict: false,
@@ -3096,7 +3096,7 @@ const PRESETS = {
     file: "tunes/m52_40008106_performance.json", strict: true,
     title: "M5.2 performance preset (M44):",
     autoLabel: "Apply automatically, now and to each M5.2 file I open",
-    note: "Sets part-throttle and full-load fuel, ignition timing and the manual rev limit to a tuned M5.2's values. Author unknown, and not proven on a running engine: use premium fuel, and check mixture and knock.",
+    note: "Sets the part-throttle fuel, ignition timing and the manual rev limit to a tuned M5.2's values. Author unknown, and not proven on a running engine: use premium fuel, and check mixture and knock.",
     ready(v, d) {
       if (v.family !== "M5.2") return `it is for the Bosch M5.2, and this file is ${v.family || "not recognised"}.`;
       if (!xdf || xdf.fullSize !== 0x20000 || xdf.mss) return `load an M5.2 map definition first ("Find best match", then "Load").`;
