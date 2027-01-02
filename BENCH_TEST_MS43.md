@@ -109,8 +109,8 @@ verify, and confirm the read-back.
 
 - **Security unlock** — the seed reply length (expect 46) and that the computed
   key is accepted. If erase returns `0xA2`, the unlock did not take.
-- **Cal-erase address discrepancy** (`findings/19`): the decompiled reference
-  erases `0x90000` again before the *cal* prepare, where nfsx and the AM29F400
+- **Cal-erase address discrepancy** (`findings/19`): one reference
+  erases `0x90000` again before the *cal* prepare, where another and the AM29F400
   sector map say the cal erase is at `0x70000`. We implement `0x70000`. Watch the
   erase sub-status; if the cal erase misbehaves, this is the first thing to
   revisit.

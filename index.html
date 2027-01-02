@@ -257,6 +257,7 @@
       <div style="margin-top:4px"><label>Built-in:</label><select id="xdfBuiltin" style="max-width:none;width:62%"><option value="">(loading list...)</option></select>
         <button id="xdfBuiltinLoad">Load</button><button id="xdfFind">Find best match</button></div>
       <p class="note" id="xdfBuiltinNote"></p>
+      <p class="note"><a href="https://github.com/GT-Drones/ECUuntoucher/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits and licences</a></p>
       <div style="margin-top:4px"><label>Or your file:</label><input type="file" id="xdfFile" accept=".xdf"><button id="xdfLoad">Load</button></div>
       <p class="note">Inspect a dump first, then use "Find best match" to rank the built-in definitions by how well your values fall inside their own limits (a clear winner scores 97% or more). The older-DME definitions not named by software number were not tested against real dumps. The MSS50 checksums and definitions were tested on one read, version 4.16. This page cannot calculate checksums for the 4-16 KB chips. No file corrected here is known to have been run on an ECU. Edits are made on a copy and your original is never changed. Saving corrects the calibration checksums of the ECUs this page can check. The EWS category lists the two immobilizer settings in the definition; the ISN and VIN are not in it.</p>
       </details>
@@ -294,7 +295,7 @@
       <p class="note">Needs an FTDI K-line cable and an HTTPS page (GitHub Pages is fine). <b>Android phone:</b> plug the cable into a USB OTG adapter, press Connect Cable, pick the cable and allow access. Phone support is new and hasn't been tried on a real ECU yet, so start with Read Ident. iPhones and iPads can't do this.</p>
     </fieldset>
       <fieldset>
-      <legend>Live data (commands documented on ms4x.net Logger.S and in the DS2 Arduino library)</legend>
+      <legend>Live data</legend>
       <button id="lvId" disabled>Read ECU id</button>
       <button id="lvGen" disabled>Read general values</button>
       <button id="lvAll" disabled>All values (experimental)</button>
@@ -317,7 +318,7 @@
       <fieldset>
   <legend>Flash writer &mdash; multi-ECU (experimental)</legend>
   <p class="note" style="border:2px solid #b00;background:#fff3f3;padding:8px"><b>⚠ CAUTION — the OBD writer is ENABLED. A bad or interrupted write can permanently brick the ECU.</b> <b>MS43</b> full flash over DS2 has been <b>proven on a real ECU once</b> (software 430056, on the bench, 2026-12-30, at 38400 baud): it recovered a DME an earlier failed write had left non-running — both block-valid markers were set and the application answered afterwards (ECU id, general values and fault memory). That is <b>one ECU, bench only (engine not run)</b>; it is not a guarantee for yours. <b>MS45</b> (calibration only, over KWP2000) is still <b>decoded and simulator-only — not proven on real silicon</b>, and the page can't recompute its cal checksum/RSA signature (the image must already be correct). Before you write: take a full backup (the writer does this automatically and makes you confirm it saved), use a <b>spare</b> DME on a car you own, run on a stable 12&nbsp;V supply, and do not let the laptop sleep. The arming checkbox, ident check and checksum report stay in force; read-back verify stays the default but can be turned off with the explicit <b>Fast verify</b> opt-in (the per-block write acks and finalize still run).</p>
-  <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) are resolved from two independent public flashers (nfsx/ms42-wiki and a decompile of the MS4x Flasher) and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42 and MS41 still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
+  <p class="note"><b>MS43</b> uploads <b>no RAM kernel</b> &mdash; the ECU's resident bootloader does the erase/program over <b>DS2</b> at <code>0x12</code>. Field-encoding (one <code>0x07</code> routine: erase <code>07 0F</code>, prepare <code>07 06</code>, write <code>07 02</code>; read <code>06 00</code>) and the file&harr;flash map (program at file <code>0x10000</code> = flash <code>0x90000</code>) agree with two independent implementations and round-trip against a simulated ECU (<code>findings/19</code>, <code>BENCH_TEST_MS43.md</code>). Flashing <i>does</i> need a security-access unlock (seed <code>90 "BMW" nonce</code> &rarr; key; erase returns <code>0xA2</code> without it) &mdash; a weak, public algorithm, not a secret BMW key. <b>MS42 and MS41 still never write over the cable here</b>: no OBD writer is worked out for them, so the page only prepares and checksum-checks the image, which you then write in boot-mode / on the bench.</p>
   <p class="note"><b>Bosch M5.2 (M44)</b> can have its <b>calibration</b> written (16&nbsp;KB, always at 9600 and always read back). The procedure comes from the DME's own boot ROM and works on that ROM running in an emulator. <b>It has worked once on a real DME, on the bench with a 14&nbsp;V supply (2027-01-02); the engine has not been run on it yet. An earlier try at 12&nbsp;V stopped at the erase and left the tune unchanged.</b> The DME needs 14&nbsp;V, on its programming pin (60) too; the page checks the supply and tests the pin before it erases anything. If a write is cut off, the DME should wait in programming mode so you can write again (<code>findings/26</code>).</p>
   <div><label>ECU:</label>
     <select id="flEcu" style="max-width:280px">
@@ -341,7 +342,7 @@
       <option value="38400">38400 (4&times; &mdash; bench-proven)</option>
       <option value="50000">50000 (~5&times; &mdash; experimental, needs a capable adapter)</option>
     </select></div>
-  <p class="note" id="flBaudNote" style="margin:3px 0 0">The MS4x bootloader supports a faster K-line baud (switch telegram <code>91&nbsp;&lt;bps&gt;&nbsp;00</code>, decoded from the MS4x Flasher). <b>38400 has now driven a full MS43 flash on a real ECU</b> (2026-12-30; the backup read back byte-for-byte identical to a 9600 read), but 9600 stays the default because adapters vary. A faster rate is switched <b>before the backup</b>, proven by a read, and <b>falls back to 9600</b> on any problem (nothing is written yet). Above 38400 depends on your USB&ndash;serial adapter; prove your own adapter on a spare before trusting it for a critical flash.</p>
+  <p class="note" id="flBaudNote" style="margin:3px 0 0">The bootloader supports a faster K-line baud (switch telegram <code>91&nbsp;&lt;bps&gt;&nbsp;00</code>). <b>38400 has now driven a full MS43 flash on a real ECU</b> (2026-12-30; the backup read back byte-for-byte identical to a 9600 read), but 9600 stays the default because adapters vary. A faster rate is switched <b>before the backup</b>, proven by a read, and <b>falls back to 9600</b> on any problem (nothing is written yet). Above 38400 depends on your USB&ndash;serial adapter; prove your own adapter on a spare before trusting it for a critical flash.</p>
   <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flFastVerify" style="width:auto;min-width:0;margin-right:5px">Fast verify &mdash; trust the per-block write acks and skip the full read-back (about half the time; the finalize still runs)</label></div>
   <div style="margin-top:4px"><label style="min-width:0"><input type="checkbox" id="flArm" style="width:auto;min-width:0;margin-right:5px">I have a full backup, stable 12&nbsp;V, and this is a spare / bench DME</label></div>
   <div style="margin-top:6px">
@@ -365,7 +366,7 @@
     <section class="tab" id="tab-patches">
       <fieldset>
       <legend>Binary patches &mdash; checkbox patching (version-locked)</legend>
-      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from the open-source patchers, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (enabled for MS43/MS45; the MS43 full flash is bench-proven, MS45 is untested) or on the bench.</p>
+      <p class="note">Tick a patch, hit <b>Apply</b>, and the page edits the bin, fixes the <b>program and boot</b> checksums, and writes out a new file &mdash; no hand-editing bytes. A patch is applied <b>only</b> if the firmware version matches <b>and</b> the expected original bytes match the file; otherwise it's rejected so you can't corrupt the wrong build. The built-in <b>EWS&nbsp;delete</b> is filled in (bytes from outside this project, cross-checked against our stock reads) but <b>not bench-tested</b>, so it stays <code>verified:false</code> &mdash; tick the unverified box to apply it, then confirm it starts and runs on your own car before you trust it. The checksum-bypass patch is still a blank template. The page <b>does not write to the ECU</b> &mdash; it produces a patched file you flash from the Flash tab (enabled for MS43/MS45; the MS43 full flash is bench-proven, MS45 is untested) or on the bench.</p>
       <div><label>Patchset JSON:</label><input type="file" id="pFile" accept=".json">
         <button id="pBuiltin">Load built-in patch template</button></div>
       <div style="margin-top:4px"><label>Target bin:</label><input type="file" id="pFw">
@@ -498,7 +499,7 @@
           <li><b>Open your file.</b> Load the .bin in the Inspect tab (the Patches tab uses that same file), or choose it under "Target bin" on the Patches tab.</li>
           <li><b>Go to the Patches tab</b> and press "Load built-in patch template". The patch list appears.</li>
           <li><b>Tick the EWS delete.</b> On most files it's "Immobilizer (EWS) Bypass"; on 430056 pick <b>Method A</b> (recommended) or <b>Method B</b> — either one.</li>
-          <li><b>Tick "Allow unverified patches".</b> The EWS bytes come from open-source patchers and match every stock read we have, but haven't been proven on a running car, so the page makes you confirm this.</li>
+          <li><b>Tick "Allow unverified patches".</b> The EWS bytes come from outside this project and match every stock read we have, but haven't been proven on a running car, so the page makes you confirm this.</li>
           <li><b>Press "Apply selected & fix checksums"</b>, then download the patched .bin. The page corrects the checksums and makes a new file; it does not touch the bootloader or the ISN.</li>
           <li><b>Flash it</b> from the Flash tab or on the bench, on a spare first.</li>
         </ol>
@@ -812,8 +813,8 @@ $("ident").onclick = async () => {
 // ---------- Raw DS2 sender ----------
 // timeoutMs: how long to wait for the whole reply. Default 1500 ms for diagnostic
 // calls. The DS2 flash *prepare* (07 06) can hold its response for many seconds
-// while the ECU finishes the erase before answering (the real MS4x Flasher gives
-// it a 60 s window), so flash routines pass a long timeout — too short a window
+// while the ECU finishes the erase before answering (allow
+// up to 60 s), so flash routines pass a long timeout — too short a window
 // catches a premature/partial reply and misreads the status.
 // A DS2 reply is [addr, len, data..., xor] where `len` counts the whole reply
 // frame and the XOR of all `len` bytes is 0. Once a complete, checksum-valid
@@ -922,7 +923,7 @@ $("diffBtn").onclick = async () => {
   }
   say(blocks === 0 && x.length === y.length ? "Files identical." : `${blocks} difference block(s).`);
 };
-// ---------- MS42 memory layout (from the ms4x.net MS42 page) ----------
+// ---------- MS42 memory layout (source: CREDITS.md) ----------
 const MS42 = {
   size: 0x80000,
   sections: [
@@ -1075,7 +1076,7 @@ $("notes").oninput = () => store("notes:" + $("profile").value, $("notes").value
 // ---------- MS42 checksums (software 0110C6 layout) ----------
 // CRC-16, polynomial 0x8005, reflected input and output, no final XOR.
 // Each block has a table entry in the file: [crc LE16][count LE16][start LE32, end LE32] x count.
-// Worked out from the 16 stock 0110C6 files in the ms4x-net/ms42 repo.
+// Worked out from the 16 stock 0110C6 files in dumps/.
 const CRC_TAB = (() => {
   const t = new Uint16Array(256);
   for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xA001 : c >>> 1; t[i] = c; }
@@ -1669,7 +1670,7 @@ $("csFix").onclick = () => {
     const s = ms45Status(fixed);
     if (!(s.crcOk && s.mo3Ok)) { say("Re-check failed after correction; nothing was saved."); return; }
     say("Re-checked: calibration CRC-32 and MO3 both OK; nothing else was changed.");
-    say("The RSA signature at 0x174 is NOT recomputed and is now stale. This file only suits flash paths that do not verify the signature (the open MS45 flasher). Program/boot checksums live outside the calibration and are untouched. See findings/17.");
+    say("The RSA signature at 0x174 is NOT recomputed and is now stale. This file only suits flash paths that do not verify the signature. Program/boot checksums live outside the calibration and are untouched. See findings/17.");
     if (!preWriteCheck(dump, fixed)) return;
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([fixed], { type: "application/octet-stream" }));
@@ -1843,7 +1844,7 @@ function reportVersion(v, d) {
     say(`Siemens MS45 (BMW M54/N52, PowerPC).  Software family: ${s.family}    (${s.scope})`);
     say(`  Calibration CRC-32: stored ${h32(s.crcStored)}, calculated ${h32(s.crcCalc)}  ${s.crcOk ? "OK" : "MISMATCH"}.`);
     say(`  MO3 code sum @ 0x${s.off.toString(16).toUpperCase()}: ${s.mo3Ok ? "OK" : "MISMATCH"}.` + (s.switchOff ? "  The ECU's own calibration check is switched OFF in this file." : ""));
-    say("'Verify checksums' and 'Fix calibration checksum' correct these two sums on a 116 KB calibration read or a 1 MB full read. The RSA signature (0x174) and the program/boot checksums are NOT recomputed: a corrected file only suits flash paths that don't verify the signature (the open MS45 flasher). See findings/17.");
+    say("'Verify checksums' and 'Fix calibration checksum' correct these two sums on a 116 KB calibration read or a 1 MB full read. The RSA signature (0x174) and the program/boot checksums are NOT recomputed: a corrected file only suits flash paths that don't verify the signature. See findings/17.");
     const e = catalog.find(c => c.ms45 === s.family);
     say(e ? `Software ${s.family}: press "Find best match" in the map viewer to select its definition (${e.name}).`
           : `No built-in map definition for software ${s.family}. The built-in MS45 ones have other addresses, so don't use them on this file.`);
@@ -1909,7 +1910,7 @@ function reportVersion(v, d) {
   }
   if (v.doubled) { say("Bosch Motronic EPROM image: this 64 KB file holds the same 32 KB read twice. Press 'Save 32 KB half' and inspect that copy to use its maps and checksum."); return; }
   if (v.calOnly) { say(`32 KB file. If it is an MS42 calibration-only file its software ID reads "${v.calVer || "unknown"}"; ignore that for older DME EPROM images (M1.x, M3.x), which have no such field.`); return; }
-  if (!v.ident) { say("Software: no MS42/MS43 ident string at 0x3F80, so this isn't a recognised 512 KB MS4x dump (older DME files are fine for the map viewer)."); return; }
+  if (!v.ident) { say("Software: no MS42/MS43 ident string at 0x3F80, so this isn't a recognised 512 KB MS42 or MS43 dump (older DME files are fine for the map viewer)."); return; }
   say("Ident string (0x3F80): " + v.ident);
   say(`ECU family: ${v.family || "unknown"}    Calibration software ID: ${v.calVer || "unknown"}`);
   const known = v.family && KNOWN_VERSIONS[v.family] && KNOWN_VERSIONS[v.family].includes(v.calVer);
@@ -1930,7 +1931,7 @@ $("jmpBoot").onclick = () => {
 
 // ---------- Live data (documented DS2 commands) ----------
 const LIVE_BAT_OFFSET = { "1429764": 20, "1430844": 20, "7526753": 20, "7500255": 20, "7511570": 22, "7519308": 22, "7545150": 22, "7551615": 22, "1438877": 28 };
-const BAT_MUL = 0.1015625;   // ms4x.net Logger.S; the Arduino DS2 library uses 0.1
+const BAT_MUL = 0.1015625;   // some sources use 0.1; see CREDITS.md
 function ds2Parse(r) {
   if (r.length < 4) return { ok: false, why: "reply too short" };
   if (r[1] !== r.length) return { ok: false, why: `length byte ${r[1]} but ${r.length} bytes received` };
@@ -1965,7 +1966,7 @@ const LIVE_MS42 = [["MOTORDREHZAHL", 0, 2, 1.0, 0.0, "1/min"], ["MOTORTEMPERATUR
 // reply builder (program 430056 = 7519308, identical in 430069 = 7551615); value names are the ms430ds0 results. findings/23.
 const LIVE_MS43 = [["MOTORDREHZAHL", 0, 2, 1.0, 0.0, "1/min"], ["GESCHWINDIGKEIT", 2, 1, 1.0, 0.0, "km/h"], ["PWG_WINKEL", 3, 2, 0.00183105, 0.0, "°"], ["DKP_WINKEL", 5, 2, 0.00183105, 0.0, "°"], ["LMM_MASSE", 7, 2, 0.25, 0.0, "kg/h"], ["AN_LUFTTEMPERATUR", 9, 1, 0.75, -48.0, "°C"], ["MOTORTEMPERATUR", 10, 1, 0.75, -48.0, "°C"], ["OEL_TEMPERATUR", 11, 1, 0.79607843, -48.0, "°C"], ["KUEHLW_AUSL_TEMPERATUR", 12, 1, 0.75, -48.0, "°C"], ["ZUENDWINKEL", 13, 1, -0.375, 72.0, "°"], ["EINSPRITZZEIT", 14, 2, 0.00533333, 0.0, "ms"], ["LL_INTEGRATOR", 16, -2, 0.00152588, 0.0, "%"], ["LL_STELLER_TV", 18, 2, 0.00152588, 0.0, "%"], ["VANOS_NW_LAGE_EINLASS", 20, 1, 0.375, 60.0, "°CRK"], ["VANOS_NW_LAGE_AUSLASS", 21, 1, -0.375, -60.0, "°CRK"], ["KL15", 22, 1, 0.10196078, 0.0, "V"], ["LAMBDA_INTEGRATOR_1", 23, 2, 1.52588e-05, 0.5, ""], ["LAMBDA_INTEGRATOR_2", 25, 2, 1.52588e-05, 0.5, ""], ["LS_VKAT_HEIZUNG_TV_1", 27, 1, 0.390625, 0.0, "%"], ["LS_VKAT_HEIZUNG_TV_2", 28, 1, 0.390625, 0.0, "%"], ["LS_NKAT_HEIZUNG_TV_1", 29, 1, 0.390625, 0.0, "%"], ["LS_NKAT_HEIZUNG_TV_2", 30, 1, 0.390625, 0.0, "%"], ["LAST", 31, 2, 0.02119478, 0.0, "mg/stroke"], ["K_MW_2", 33, 2, 7.7821e-05, 0.0, "V"], ["K_MW_5", 35, 2, 7.7821e-05, 0.0, "V"], ["DREHZAHL_E_LUEFTER_VON_AC", 37, 1, 0.390625, 0.0, "%"], ["LUFTDRUCK", 38, 2, 0.08292149, 0.0, "hPa"], ["UBATT", 40, 1, 0.10196078, 0.0, "V"]];   // a byte count of -2 is a signed 16-bit value
 // Each family's 12 0B 03 reply has a fixed payload length, set by its firmware, so the reply itself says which layout it uses.
-// bat is the byte ms4x.net documents as battery voltage. On the MS43 that is the ignition-switched supply (KL15); the battery
+// bat is the byte documented as battery voltage. On the MS43 that is the ignition-switched supply (KL15); the battery
 // voltage behind the main relay (UBATT) is byte 40. The two agree closely with the ignition on.
 // M5.2: positions read from the DME's own reply builder (bank 2, 0xEA2C, pointer table 0x7AE4) in the EU 0261203667 / 1438877
 // program; RAM names and scales from findings/11_M52_maps.md. findings/03 M5_2_memory_and_kline_notes.md. A bench DME with no
@@ -2368,7 +2369,7 @@ function preWriteCheck(orig, out) {
     if (okSz.length && !okSz.includes(out.length)) warn.push(`this definition is for a ${okSz.join(" or ")}-byte image but the file is ${out.length} bytes`);
     const hit = [];
     for (const [a, b] of changedRanges(orig, out)) for (const c of (xdf.checksums || [])) if (a <= c.end && b >= c.start) hit.push(`${c.title || "checksum"} (${hx(c.start)}-${hx(c.end)}, stored at ${hx(c.store)})`);
-    if (hit.length) warn.push("your edits fall inside a checksum range: " + [...new Set(hit)].join("; ") + ". This page cannot calculate that checksum, so you must correct it with your flashing tool or TunerPro, otherwise the ECU may refuse to run");
+    if (hit.length) warn.push("your edits fall inside a checksum range: " + [...new Set(hit)].join("; ") + ". This page cannot calculate that checksum, so you must correct it with another tool, otherwise the ECU may refuse to run");
     else warn.push("this page does not know how this DME's checksum works, so it could not check or correct one; confirm your tool does that");
     if (!xdf.legacy) warn.push("this page cannot calculate or correct this ECU's checksums. An edited file will normally be rejected by the ECU until the checksums are corrected in another tool; check that tool's own instructions before writing");
     else warn.push("this is an older-DME definition. Nothing here has been tested against a real dump from this ECU, and the byte order and scaling are taken from the definition as written; check the 'Definition fit' line and compare values with a known-good file before flashing");
@@ -2401,7 +2402,7 @@ function preWriteCheck(orig, out) {
     const s = ms45Status(out);
     if (!s.crcOk) stop.push(`the calibration CRC-32 is wrong (stored ${h32(s.crcStored)}, should be ${h32(s.crcCalc)}). Use "Fix calibration checksum"`);
     if (!s.mo3Ok) stop.push('the MO3 code sum is wrong. Use "Fix calibration checksum"');
-    warn.push("the RSA signature at calibration 0x174 is not recomputed here (it needs BMW's private key) and is now stale; this file only suits flash paths that do not verify it, such as the open MS45 flasher");
+    warn.push("the RSA signature at calibration 0x174 is not recomputed here (it needs BMW's private key) and is now stale; this file only suits flash paths that do not verify it");
     warn.push("program and boot checksums live outside the calibration and were not touched; if you changed program or boot code this file is not complete");
     warn.push("the MS45 calibration checksums match real reads, but a file corrected here has not been run on an ECU");
   } else if (v.calOnly) {
@@ -3311,7 +3312,7 @@ function treeChanged() {
   const list = tuneChanges();
   box.innerHTML = list.length ? `<details open><summary><b>Changed (${list.length})</b></summary>${list.map(x => itemButton(x.i)).join("")}</details>` : "";
 }
-// Old TunerPro "XDF 1.11" text definitions are rewritten as 1.50-style XML so one decoder handles everything.
+// Old "XDF 1.11" text definitions are rewritten as 1.50-style XML so one decoder handles everything.
 function legacyToXml(text) {
   const X = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const secs = []; let curS = null;
@@ -3388,7 +3389,7 @@ $("xdfLoad").onclick = async () => {
   const f = $("xdfFile").files[0];
   if (!f) { say("Pick a .xdf definition file."); return; }
   const parsed = xdfParse(await f.text(), f.name);
-  if (!parsed) { say("That doesn't look like a TunerPro XDF file."); return; }
+  if (!parsed) { say("That doesn't look like an XDF file."); return; }
   xdfActivate(parsed, f.name); xdf.own = true;
 };
 function xdfActivate(parsed, label) {
@@ -3434,7 +3435,7 @@ async function catInit() {
     catalog.sort((a, b) => (a.mask + a.app).localeCompare(b.mask + b.app));
     sel.innerHTML = catalog.map((e, i) => `<option value="${i}">${esc(e.mask)} - ${esc(e.app)} (${e.binSize / 1024} KB)</option>`).join("");
     const nChk = catalog.filter(e => e.checked).length;
-    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the M1.x and M3.x ones named by software number, the MS42, MS45, BMS43 and BMS46 ones, most MS41 and MS43 ones and the S54 ones whose hardware matches a published dump, among others). The entries say when no real file of that software was available, and the older-DME ones that name no chip, calibration or software number are as supplied and untested here.`;
+    $("xdfBuiltinNote").textContent = `${catalog.length} built-in definitions. ${nChk} were checked against real dumps (the M1.x and M3.x ones named by software number, the MS42, MS45, BMS43 and BMS46 ones, most MS41 and MS43 ones and the S54 ones whose hardware matches an available dump, among others). The entries say when no real file of that software was available, and the older-DME ones that name no chip, calibration or software number are as supplied and untested here.`;
   } catch (err) {
     sel.innerHTML = '<option value="">(not available)</option>';
     $("xdfBuiltinNote").textContent = "Built-in definitions need the xdf folder beside this page and a web server (they can't load from a file:// address): " + err.message + ". You can still load a .xdf file yourself.";
@@ -3656,8 +3657,8 @@ $("mapSave").onclick = async () => {
 //  MS41/MS42/MS43 are DS2; the ECU's resident bootloader does the erase/
 //  program. So the bricking-critical piece is the FLASH PROCEDURE: the exact
 //  DS2 telegrams, addressing and security unlock. For MS43 these are now
-//  RESOLVED (findings/19) from two independent public flashers (nfsx/ms42-wiki
-//  and a decompile of the MS4x Flasher) and proved to round-trip against a
+//  RESOLVED (findings/19) from two independent
+//  implementations (CREDITS.md) and proved to round-trip against a
 //  simulated ECU. The MS43 FULL flash is now bench-proven once on a real ECU
 //  (software 430056, 2026-12-30, 38400 baud — recovered a non-running DME, both
 //  block-valid markers set, app answered); that is one ECU, bench only. The writer
@@ -3690,8 +3691,7 @@ const FLASH_DRIVERS = {
       program: [0x10000, 0x6FFFF],                   // -> flash 0x90000
       cal:     [0x70000, 0x7FFFF]                    // -> flash 0x70000 (1:1)
     },
-    // file offset -> ECU flash address (findings/19, from the real MS4x Flasher
-    // read/write map, cross-checked with nfsx/ms42-wiki).
+    // file offset -> ECU flash address (findings/19).
     flashMap: [
       { file: [0x00000, 0x0DFFF], flash: 0x00000 },  // boot/EWS/low : 1:1, read-only
       { file: [0x10000, 0x6FFFF], flash: 0x90000 },  // program      : file +0x80000
@@ -3706,8 +3706,8 @@ const FLASH_DRIVERS = {
     // 4-byte "block-valid" marker (90 48 24 42 / 42 24 48 90). They are NOT
     // written with a 07 02 data write — the ECU REFUSES that with status 0xB0
     // (seen on a real MS43 2026-12-30: a full write with no truncation got 0xB0
-    // at flash 0x0EFFB0, the last block of the program region). The decompiled
-    // MS4x Flasher never writes them either: WriteFull writes only 393200 program
+    // at flash 0x0EFFB0, the last block of the program region). A full
+    // write is therefore only 393200 program
     // bytes (file 0x10000 -> 0x6FFEF) and 65519 cal bytes (0x70000 -> 0x7FFEE),
     // stopping before the marker. The marker is set by the trailing 07 0F FINALIZE
     // routine (EraseFlash verify=true), which commits the sector. A cal write that
@@ -3716,8 +3716,8 @@ const FLASH_DRIVERS = {
     // (0x7FFF0 42 24 48 90 -> FF). So: truncate the data writes (writeEnd) AND
     // finalize. The real CRC16 sit lower, inside the written range (findings/10).
     writeEnd: { program: 0x6FFEF, cal: 0x7FFEE },   // last byte WRITTEN; the 16-byte marker above is set by the finalize
-    // Exact per-step DS2 flash sequence, faithful to the decompiled MS4x Flasher
-    // (Ms43Flasher.WriteFull / WritePartial, EcuFlasherBase). Each step: erase-arm
+    // Exact per-step DS2 flash sequence
+    // (findings/19). Each step: erase-arm
     // (07 0F <erase>), prepare the sector (07 06 <prepare>, which can hold its
     // reply up to 60 s while the physical erase runs), then write the region's
     // file range (markers excluded via writeEnd). After the last step, finalize
@@ -3735,8 +3735,7 @@ const FLASH_DRIVERS = {
     // seed/key" was true for READ only). The algorithm is weak and fully public
     // — not a secret BMW key — but the handshake is mandatory; erase returns
     // status 0xA2 without it. seed 90 "BMW" <nonce>; key[i] = (f[(nonce+i)%f[1]]
-    // + f[18+i] + f[41+i]) & 0xFF. (findings/19; grantUser/ms4x-flasher
-    // SecurityAccess.cs; nfsx/ms42-wiki.)
+    // + f[18+i] + f[41+i]) & 0xFF. (findings/19)
     security:   {
       seedReq: function (nonce) { return [0x90, 0x42, 0x4D, 0x57, nonce & 0xFF]; },
       keyFromSeed: function (frame, nonce) {                 // frame = full DS2 reply incl. addr,len,xor
@@ -3745,7 +3744,7 @@ const FLASH_DRIVERS = {
         return k;
       }
     },
-    // DS2 flash routine, RESOLVED from two independent public implementations
+    // DS2 flash routine, RESOLVED from two independent implementations
     // (findings/19): the SGBD's "erase 06 / write 07" is really one 0x07 routine
     // with a sub-function byte, plus a separate 0x06 memory read. Telegram =
     // 12 <len> <data...> <xor>; addresses are 24-bit big-endian ECU FLASH
@@ -3778,7 +3777,7 @@ const FLASH_DRIVERS = {
     },
     protect:    ["program", "maps"],                 // only cal is writable here
     writeModes: { cal: ["cal"] },                    // no full-flash: boot = PPC bootmode (BDM)
-    security:   null,                                // KWP2000 flash is open (flasher uses no login)
+    security:   null,                                // KWP2000 flash is open (no login)
     // KWP2000 flash command set, authoritative from ms450ds0.prg (findings/,
     // disassembled with best2dis.py). Target FF = functional addressing.
     //   FLASH_LOESCHEN           82 FF F1 11 01                       (erase)
@@ -3820,7 +3819,7 @@ const FLASH_DRIVERS = {
     identMustBe: "MS42",
     note: "DS2 ECU — no MS43-style 0x27 OBD programming session. The page " +
           "prepares + checksum-fixes the image; write it in boot-mode / on " +
-          "the bench (e.g. MS4x Flasher)."
+          "the bench."
   },
 
   // ---- MS41 : Siemens, M52. DS2 diag; boot-mode/bench writes. --------------
@@ -4053,8 +4052,8 @@ async function portReopen(bps) {
   await port.open({ baudRate: bps, dataBits: 8, parity: "even", stopBits: 1 });
 }
 // Experimental: raise the K-line to a faster programming baud. The switch telegram
-// (91 <b2 b1 b0> 00, 24-bit bps big-endian) is DECODED from the MS4x Flasher
-// (Baudrate.cs) but NOT proven on silicon here — so it is opt-in, done BEFORE any
+// (91 <b2 b1 b0> 00, 24-bit bps big-endian) is decoded (findings/19)
+// but NOT proven on silicon here — so it is opt-in, done BEFORE any
 // destructive step, verified by a read at the new rate, and the caller falls back
 // to 9600 on any failure (nothing is written yet, so a refusal is harmless).
 async function ds2SetBaud(drv, bps) {
@@ -4069,7 +4068,7 @@ async function ds2SetBaud(drv, bps) {
   if (!chk || chk.length !== 1) throw new Error("no answer after the baud switch");
 }
 // verify=false: start/erase a sector (return on 0xA0). verify=true: the FINALIZE
-// routine the real MS4x Flasher runs once after the last write (EraseFlash(cal,true)).
+// routine, run once after the last write.
 // It is the same 0x07 0F telegram but it does NOT re-erase — it commits the
 // programmed block so the boot marks it valid; on 0xA0 it must report resp[8]==1.
 async function ds2Erase(drv, flashAddr, verify = false) {
@@ -4095,7 +4094,7 @@ async function ds2Erase(drv, flashAddr, verify = false) {
 }
 async function ds2Routine(drv, bytes, what, flashAddr, timeoutMs = 1500) {   // prepare/write: require resp[8]==1
   // timeoutMs: prepare passes a long value (the ECU holds the prepare response for
-  // seconds while it finishes erasing; the real MS4x Flasher gives it a 60 s window).
+  // seconds while it finishes erasing; allow up to 60 s).
   // A short window caught a premature/partial reply — seen as 0xB8, then a desynced
   // 0x06 — on a real MS43, 2026-12.
   // Tolerate a transient "busy / not ready" negative (0xA1, or 0xB8 as seen on a
@@ -4460,7 +4459,7 @@ async function flRun() {
 
     // 3. erase + write, following the exact per-ECU sequence.
     if (ds2) {
-      // MS43 DS2: faithful to the decompiled MS4x Flasher (drv.ds2WriteSeq).
+      // MS43 DS2: the sequence in drv.ds2WriteSeq (findings/19).
       // Per step: erase-arm (07 0F) -> prepare the sector (07 06, long timeout)
       // -> write the region's file range (markers EXCLUDED via writeEnd, because
       // the ECU refuses a direct write to them with 0xB0). After the last step a
@@ -4802,7 +4801,7 @@ const PATCH_BUILTIN_MS42 = {
 };
 // MS43 software 430056 (5WK90015/5WK90017) has two EWS-delete options. Both were
 // confirmed against a genuine stock 430056 reference read and both recompute to
-// valid boot/program/cal CRC16. Method A is the standard public-patcher trampoline
+// valid boot/program/cal CRC16. Method A is the standard trampoline
 // (recommended); Method B writes the same authorise-and-return stub in place at the
 // immobiliser routine entry (as found in a captured running 430056 tune). Same
 // result. verified=false (not bench-tested on a car here) — tick the unverified box.
@@ -4811,7 +4810,7 @@ const PATCH_BUILTIN_MS43_430056 = {
   target: "Siemens MS43 (software 430056, 5WK90015/5WK90017)",
   patches: [
     { id: "ews_bypass_430056", name: "EWS delete — Method A: standard public EWS delete (recommended)",
-      description: "Program-side EWS delete for 430056. Method A: redirect the EWS-check call to a stub written in free space (the standard public-patcher trampoline). Recommended. Same result as Method B; both recompute boot/program/cal CRC16. Originals confirmed against a genuine stock 430056 read, NOT bench-tested on a car here — tick the unverified box and test on your own ECU. See findings/22.",
+      description: "Program-side EWS delete for 430056. Method A: redirect the EWS-check call to a stub written in free space (the standard trampoline). Recommended. Same result as Method B; both recompute boot/program/cal CRC16. Originals confirmed against a genuine stock 430056 read, NOT bench-tested on a car here — tick the unverified box and test on your own ECU. See findings/22.",
       applies_to: { family: "MS43", cal_ver: "430056" }, verified: false, touches_mon: false,
       edits: [
         { section: "program", offset: 0x57D76, original: "DA 0B 40 20", patched: "DA 0D B2 3B", note: "Jump: redirect the EWS-check call to the stub" },
